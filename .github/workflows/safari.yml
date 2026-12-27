@@ -7,19 +7,19 @@ permissions:
 jobs:
   safari:
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Run the release's Safari test on an alternate macOS image
+      - name: Check for WebGL, active game and automatic income in a fresh Safari session
         shell: bash
         run: |
           sudo safaridriver --enable
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install --quiet selenium pillow
-          python .github/pages/check_site.py safari 2>&1 | tee browser.log
+          python -u .github/pages/safari_tick.py 2>&1 | tee browser.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
