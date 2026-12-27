@@ -1,0 +1,77 @@
+name: Publish EVOTAP Web release
+on:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+
+concurrency:
+  group: evotap-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - name: Fetch and verify the latest stable single-threaded export
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -er .tag_name "$RUNNER_TEMP/release.json")
+          digest=$(jq -er '.assets[] | select(.name=="EVOTAP-Web.zip") | .digest' "$RUNNER_TEMP/release.json")
+          gh release download "$tag" -p EVOTAP-Web.zip -D "$RUNNER_TEMP"
+          echo "${digest#sha256:}  $RUNNER_TEMP/EVOTAP-Web.zip" | sha256sum --check
+          python3 - <<'PY'
+          import os, re, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"]) / "EVOTAP-Web.zip") as z:
+              files = set(z.namelist())
+              required = {"index.html", "index.js", "index.pck", "index.wasm"}
+              if not required <= files or not all(re.fullmatch(r"index\.[A-Za-z0-9._-]+", f) for f in files):
+                  raise ValueError("Expected a flat Godot index.* export")
+              if b"GODOT_THREADS_ENABLED = false" not in z.read("index.html"):
+                  raise ValueError("Export must be single-threaded")
+              if not z.read("index.wasm").startswith(b"\x00asm") or not z.read("index.pck"):
+                  raise ValueError("Missing or invalid game data")
+              z.extractall(".")
+          PY
+          touch .nojekyll
+          git add -- .nojekyll index.*
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish EVOTAP Web $tag"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Request Pages build explicitly for the bot push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/pages/builds"
+          gh api --method POST "$api"
+          for i in {1..40}; do
+            result=$(gh api "$api/latest")
+            if [[ $(jq -r .commit <<< "$result") == "$(git rev-parse HEAD)" ]]; then
+              case $(jq -r .status <<< "$result") in
+                built) exit 0 ;;
+                errored) echo "$result"; exit 1 ;;
+              esac
+            fi
+            sleep 8
+          done
+          exit 1
+
+  check:
+    needs: publish
+    uses: ./.github/workflows/check-pages.yml
