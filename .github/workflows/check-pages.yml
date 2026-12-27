@@ -1,0 +1,51 @@
+name: Check live EVOTAP
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: ['.github/pages/check_site.py', '.github/workflows/check-pages.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: HTTPS and WebGL 2 in ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            browser: chrome
+          - os: macos-15
+            browser: safari
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch latest stable Web export for byte comparison
+        if: matrix.browser == 'chrome'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern EVOTAP-Web.zip
+      - name: Enable WebDriver on the ephemeral macOS runner
+        if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - name: Verify the deployed game
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --quiet selenium pillow
+          python .github/pages/check_site.py ${{ matrix.browser }} 2>&1 | tee browser.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-${{ matrix.browser }}
+          path: |
+            browser.log
+            ${{ matrix.browser }}.png
+          retention-days: 7
