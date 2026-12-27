@@ -55,5 +55,5 @@ jobs:
           name: pages-${{ matrix.browser }}
           path: |
             browser.log
-            ${{ matrix.browser }}.png
+            ${{ matrix.browser }}*.png
           retention-days: 7

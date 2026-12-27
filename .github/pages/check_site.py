@@ -1,4 +1,5 @@
 """Check the real Pages URL against the release and launch Godot in a browser."""
+import base64
 import hashlib
 import io
 import sys
@@ -57,6 +58,31 @@ def open_browser(browser):
     return webdriver.Chrome(options=options)
 
 
+def rendered_frame(driver):
+    # WebDriver screenshots can omit a composited GPU layer in Safari.
+    # Sample the WebGL canvas before the compositor clears the drawing buffer.
+    image = driver.execute_async_script("""
+        const done = arguments[arguments.length - 1];
+        const src = document.querySelector('#canvas');
+        const dst = document.createElement('canvas');
+        dst.width = 390;
+        dst.height = 844;
+        const ctx = dst.getContext('2d');
+        let frames = 0;
+        function readFrame() {
+            ctx.drawImage(src, 0, 0, dst.width, dst.height);
+            const first = ctx.getImageData(190, 8, 1, 1).data;
+            if (++frames < 12 && first[2] < 100) {
+                requestAnimationFrame(readFrame);
+            } else {
+                done(dst.toDataURL('image/png').split(',')[1]);
+            }
+        }
+        requestAnimationFrame(readFrame);
+    """)
+    return base64.b64decode(image)
+
+
 def check_render(browser):
     with open_browser(browser) as driver:
         if browser == "safari":
@@ -80,10 +106,27 @@ def check_render(browser):
                 const gl = document.querySelector('canvas').getContext('webgl2');
                 return [navigator.userAgent, gl.getParameter(gl.VERSION), gl.isContextLost()];
             """)
-            print(info, flush=True)
+            print("::notice::Godot loader finished, active canvas:", info, flush=True)
             assert "WebGL 2" in info[1] and not info[2]
 
-            WebDriverWait(driver, 60).until(lambda d: scene_visible(d.get_screenshot_as_png()))
+            if browser == "safari":
+                driver.set_script_timeout(20)
+                for _ in range(10):
+                    frame = rendered_frame(driver)
+                    if scene_visible(frame):
+                        with open("safari-canvas.png", "wb") as file:
+                            file.write(frame)
+                        print("::notice::Safari rendered the EVOTAP scene in the WebGL canvas")
+                        break
+                    if scene_visible(driver.get_screenshot_as_png()):
+                        print("::notice::Safari rendered the EVOTAP scene in the viewport")
+                        break
+                    time.sleep(1)
+                else:
+                    colors = Image.open(io.BytesIO(frame)).convert("RGB").resize((60, 120)).getcolors(7200)
+                    raise RuntimeError(f"Unrecognized canvas colors: {sorted(colors, reverse=True)[:5]}")
+            else:
+                WebDriverWait(driver, 60).until(lambda d: scene_visible(d.get_screenshot_as_png()))
             print("PASS: secure context, WebGL 2, Godot scene", flush=True)
         finally:
             driver.save_screenshot(browser + ".png")
