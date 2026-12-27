@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import io
+import subprocess
 import sys
 import time
 import urllib.request
@@ -70,16 +71,20 @@ def rendered_frame(driver):
         const ctx = dst.getContext('2d');
         let frames = 0;
         function readFrame() {
-            ctx.drawImage(src, 0, 0, dst.width, dst.height);
-            const first = ctx.getImageData(190, 8, 1, 1).data;
-            if (++frames < 12 && first[2] < 100) {
-                requestAnimationFrame(readFrame);
-            } else {
-                done(dst.toDataURL('image/png').split(',')[1]);
-            }
+            try {
+                ctx.drawImage(src, 0, 0, dst.width, dst.height);
+                const first = ctx.getImageData(190, 8, 1, 1).data;
+                if (++frames < 4 && first[2] < 100) {
+                    requestAnimationFrame(readFrame);
+                } else {
+                    done(dst.toDataURL('image/png').split(',')[1]);
+                }
+            } catch (e) { done({error: String(e)}); }
         }
         requestAnimationFrame(readFrame);
     """)
+    if isinstance(image, dict):
+        raise RuntimeError(image["error"])
     return base64.b64decode(image)
 
 
@@ -110,16 +115,34 @@ def check_render(browser):
             assert "WebGL 2" in info[1] and not info[2]
 
             if browser == "safari":
-                driver.set_script_timeout(20)
+                # Safari can pause requestAnimationFrame for occluded runner windows.
+                driver.switch_to.window(driver.current_window_handle)
+                subprocess.run(["osascript", "-e", 'tell application "Safari" to activate'],
+                               timeout=15, check=False)
+                driver.find_element("id", "canvas").click()
+                driver.execute_script("""
+                    window.sampleCount = 0;
+                    function count() {
+                        if (++window.sampleCount < 60) requestAnimationFrame(count);
+                    }
+                    requestAnimationFrame(count);
+                """)
+                time.sleep(4)
+                state = driver.execute_script("""
+                    return [document.visibilityState, document.hasFocus(), window.sampleCount,
+                            innerWidth, innerHeight, document.querySelector('canvas').width];
+                """)
+                print("::notice::Visibility, focus, frames, viewport and canvas width:", state, flush=True)
+                driver.set_script_timeout(45)
                 for _ in range(10):
+                    if scene_visible(driver.get_screenshot_as_png()):
+                        print("::notice::Safari rendered the EVOTAP scene in the viewport")
+                        break
                     frame = rendered_frame(driver)
                     if scene_visible(frame):
                         with open("safari-canvas.png", "wb") as file:
                             file.write(frame)
                         print("::notice::Safari rendered the EVOTAP scene in the WebGL canvas")
-                        break
-                    if scene_visible(driver.get_screenshot_as_png()):
-                        print("::notice::Safari rendered the EVOTAP scene in the viewport")
                         break
                     time.sleep(1)
                 else:
