@@ -20,7 +20,7 @@ jobs:
       contents: write
       pages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: gh-pages
       - name: Fetch and verify the latest stable single-threaded export

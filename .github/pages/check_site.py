@@ -36,6 +36,15 @@ def verify_release():
                     time.sleep(10)
 
 
+def scene_visible(screenshot):
+    # The sky, coin and lawn must all be visible after the splash screen.
+    pixels = list(Image.open(io.BytesIO(screenshot))
+                  .convert("RGB").resize((60, 120)).getdata())
+    return (sum(b > 190 and g > 140 and r < 100 for r,g,b in pixels) > 400
+            and sum(r > 160 and g > 90 and b < 80 for r,g,b in pixels) > 120
+            and sum(g > 140 and r < 160 and b < 120 for r,g,b in pixels) > 150)
+
+
 def open_browser(browser):
     if browser == "safari":
         return webdriver.Safari()
@@ -55,8 +64,18 @@ def check_render(browser):
         driver.get(URL)
         try:
             assert driver.execute_script("return window.isSecureContext")
+            info = driver.execute_script("""
+                const gl = document.createElement('canvas').getContext('webgl2');
+                return [navigator.userAgent, !!gl, !!window.WebAssembly];
+            """)
+            print("::notice::User agent, WebGL 2 and WASM:", info, flush=True)
+            assert info[2], "WebAssembly unavailable"
             WebDriverWait(driver, 90).until(lambda d: d.execute_script(
-                "return !document.querySelector('#status') && !!document.querySelector('canvas')"))
+                "return document.querySelector('#status-notice')?.textContent || "
+                "(!document.querySelector('#status') && !!document.querySelector('canvas'))"))
+            notice = driver.execute_script("return document.querySelector('#status-notice')?.textContent")
+            if notice:
+                raise RuntimeError(notice)
             info = driver.execute_script("""
                 const gl = document.querySelector('canvas').getContext('webgl2');
                 return [navigator.userAgent, gl.getParameter(gl.VERSION), gl.isContextLost()];
@@ -64,15 +83,7 @@ def check_render(browser):
             print(info, flush=True)
             assert "WebGL 2" in info[1] and not info[2]
 
-            def rendered(d):
-                # The sky, coin and lawn must all be visible after the splash screen.
-                pixels = list(Image.open(io.BytesIO(d.get_screenshot_as_png()))
-                              .convert("RGB").resize((60, 120)).getdata())
-                return (sum(b > 190 and g > 140 and r < 100 for r,g,b in pixels) > 400
-                        and sum(r > 160 and g > 90 and b < 80 for r,g,b in pixels) > 120
-                        and sum(g > 140 and r < 160 and b < 120 for r,g,b in pixels) > 150)
-
-            WebDriverWait(driver, 60).until(rendered)
+            WebDriverWait(driver, 60).until(lambda d: scene_visible(d.get_screenshot_as_png()))
             print("PASS: secure context, WebGL 2, Godot scene", flush=True)
         finally:
             driver.save_screenshot(browser + ".png")
@@ -83,4 +94,8 @@ def check_render(browser):
 if __name__ == "__main__":
     if sys.argv[1] == "chrome":
         verify_release()
-    check_render(sys.argv[1])
+    try:
+        check_render(sys.argv[1])
+    except Exception as error:
+        print("::error::", type(error).__name__, str(error).replace("\n", " ")[:350])
+        raise
