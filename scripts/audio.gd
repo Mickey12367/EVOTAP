@@ -1,0 +1,36 @@
+extends Node
+var sounds = []
+var players = []
+var index = 0
+
+
+func _ready():
+	for hz in [1250, 520, 760, 1680, 960, 398, 680]:
+		var wav = AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = 22050
+		var bytes = PackedByteArray()
+		bytes.resize(8820)
+		for i in 4410:
+			var t = i / 22050.
+			var a = t * TAU * hz
+			var sweep = 0. if hz == 1250 else hz * .75 * t * t * TAU
+			bytes.encode_s16(
+				i * 2, int(10500 * exp(-27 * t) * (sin(a + sweep) + .32 * sin(a * 2.41)))
+			)
+		wav.data = bytes
+		sounds.append(wav)
+		var p = AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+
+
+func play(id, state):
+	if not state.volume:
+		return
+	var p = players[index]
+	index = (index + 1) % players.size()
+	p.stream = sounds[id]
+	p.volume_db = linear_to_db(state.volume * .01) + (3 if id == 3 else 0)
+	p.pitch_scale = randf_range(.96, 1.04)
+	p.play()

@@ -1,0 +1,28 @@
+# Godot 4 caches and generated translations
+.godot/
+.import/
+*.translation
+
+# Local exports and generated Android build
+/build/
+/android/build/
+*.apk
+*.aab
+*.idsig
+*.pck
+
+# Local credentials and signing keys
+export_credentials.cfg
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+.env.local
+
+# Blender, Python and OS caches
+*.blend[0-9]*
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
