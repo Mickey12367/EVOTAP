@@ -48,3 +48,17 @@ const STAGES = 7
 
 static func world_percent(stage, portion):
 	return floori(100. * (stage - 1 + portion) / STAGES)
+
+
+# Index order matches the egg weights. Only owned, modelled species appear.
+const PET_NAMES = [["Рыжик", "Ginger"], ["Плюша", "Fluffy"], ["Чип", "Chip"]]
+const PET_RARITY = [0, 1, 2, 2, 3, 4, 5, 6]
+const RARITY = [
+	["Обычный", "Common", "738298"],
+	["Необычный", "Uncommon", "159758"],
+	["Редкий", "Rare", "117acf"],
+	["Эпический", "Epic", "8439d8"],
+	["Легендарный", "Legendary", "c77a05"],
+	["Мифический", "Mythic", "e33141"],
+	["Секретный", "Secret", "b344ca"]
+]

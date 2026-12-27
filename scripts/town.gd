@@ -4,31 +4,47 @@ var moving = []
 var sun = DirectionalLight3D.new()
 var cam = Camera3D.new()
 var time = 0.
+var center_y = 3.45
+var quality = 1
+var extras = []
+var groups = {}
+var instances = {}
+var spheres = SphereMesh.new()
+var block = BoxMesh.new()
+var ground
+var bowl
+var birds = []
+var spray = []
 const W = "fff8ed"
 const B = "224785"
+const CLOUD = "f5fbff"
+
+
+func paint(c):
+	if not mats.has(c):
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(c)
+		mat.roughness = .73
+		mats[c] = mat
+	return mats[c]
+
+
+func model(key, x, y, z, s = 1.):
+	var o = load("res://assets/" + key + ".glb").instantiate()
+	add_child(o)
+	o.position = Vector3(x, y, z)
+	o.scale = Vector3.ONE * s
+	if key in ["sunflower", "bench"]:
+		if not instances.has(key):
+			instances[key] = []
+		instances[key].append(o)
+	return o
 
 
 func part(p, d, c, k = 0, a = 0.):
 	var o = MeshInstance3D.new()
-	if k == 1:
-		var m = SphereMesh.new()
-		m.radial_segments = 14
-		m.rings = 8
-		m.height = 1
-		o.mesh = m
-	elif k == 2:
-		var m = CylinderMesh.new()
-		m.height = 1
-		m.radial_segments = 64 if d[0] > 2 else 16
-		o.mesh = m
-	else:
-		o.mesh = BoxMesh.new()
-	if not mats.has(c):
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(c)
-		mat.roughness = .54
-		mats[c] = mat
-	o.material_override = mats[c]
+	o.mesh = spheres if k else block
+	o.material_override = paint(c)
 	o.position = Vector3(p[0], p[1], p[2])
 	o.scale = Vector3(d[0], d[1], d[2])
 	o.rotation.z = a
@@ -36,151 +52,215 @@ func part(p, d, c, k = 0, a = 0.):
 	return o
 
 
+# Tiles, windows, hedges and grass are batched by mesh, tint and detail tier.
+func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0.):
+	var key = [c, round_shape, tier]
+	if not groups.has(key):
+		groups[key] = []
+	groups[key].append(
+		Transform3D(Basis(Vector3.BACK, angle).scaled_local(Vector3(w, h, d)), Vector3(x, y, z))
+	)
+
+
+func flush():
+	for key in instances:
+		var nodes = instances[key]
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = nodes[0].get_node("Part").mesh
+		mm.instance_count = nodes.size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, nodes[i].transform)
+			nodes[i].queue_free()
+		var obj = MultiMeshInstance3D.new()
+		obj.multimesh = mm
+		add_child(obj)
+	instances.clear()
+	for key in groups:
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = spheres if key[1] else block
+		mm.instance_count = groups[key].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, groups[key][i])
+		var obj = MultiMeshInstance3D.new()
+		obj.multimesh = mm
+		obj.material_override = paint(key[0])
+		if key[2]:
+			extras.append([obj, key[2]])
+		add_child(obj)
+	groups.clear()
+
+
+func contact(x, z, y, w, d, c = "18452080"):
+	var o = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(w, d)
+	o.mesh = plane
+	var key = "shadow" + c
+	if not mats.has(key):
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://assets/shaders/contact.gdshader")
+		mat.set_shader_parameter("tint", Color(c))
+		mats[key] = mat
+	o.material_override = mats[key]
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.position = Vector3(x, y, z)
+	add_child(o)
+	return o
+
+
+func layout_world():
+	var v = get_viewport().get_visible_rect().size
+	cam.size = 10. * v.x / 1080.
+	center_y = 3.149 + clampf((v.y - 1920.) / 445., 0., 1.) * .56
+	cam.position = Vector3(0, center_y, 0) + cam.basis.z * 30
+
+
 func _ready():
+	spheres.radial_segments = 16
+	spheres.rings = 9
+	spheres.height = 1.
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = 10
-	cam.rotation.x = -.32
-	cam.position = Vector3(0, 3.35, 0) + cam.basis.z * 30
+	cam.rotation.x = -.306
 	add_child(cam)
+	layout_world()
+	get_viewport().size_changed.connect(layout_world)
 	var e = Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("2acbff")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("fffaff")
-	e.ambient_light_energy = .31
+	e.ambient_light_color = Color("eff5ff")
+	e.ambient_light_energy = .35
 	cam.environment = e
 	add_child(sun)
-	sun.rotation_degrees = Vector3(-47, -32, 0)
-	sun.light_energy = .38
-	sun.shadow_enabled = true
+	sun.rotation_degrees = Vector3(-51, -33, 0)
+	sun.light_color = Color("fff4df")
+	sun.light_energy = .353
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_opacity = .49
-	sun.shadow_bias = .06
-	sun.directional_shadow_max_distance = 60
-	part([0, -.17, 10], [22, .32, 43], "60ce30")
-	part([0, 0, -4.1], [18, .05, 2.4], "e3d8d8")
-	part([0, 0, -8], [16, .06, 1.3], "9cabce")
-	for i in 9:
-		var x = i * 1.52 - 6
-		var h = [3, 3.7, 2, 4, 2.5, 3.6, 2.7, 3.1, 4][i]
-		part([x, h / 2, -10], [1.45, h, 1], ["61bbff", "85dff9", "539aea"][i % 3])
-		part([x, h, -10], [1.51, .17, 1.12], "98dcff")
+	sun.shadow_opacity = .42
+	sun.shadow_bias = .046
+	sun.directional_shadow_max_distance = 58
+	var sky = part([0, 5, -21], [95, 75, 1], W)
+	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sky.material_override = ShaderMaterial.new()
+	sky.material_override.shader = preload("res://assets/shaders/sky.gdshader")
+	ground = part([0, -.17, 10], [80, .32, 46], "78d841")
+	ground.material_override = ShaderMaterial.new()
+	ground.material_override.shader = preload("res://assets/shaders/turf.gdshader")
+	skyline()
+	plaza()
+	garden()
+	flush()
+
+
+func skyline():
+	for i in 27:
+		var x = i * 1.52 - 19.76
+		var h = .81 + [2.5, 2.1, 1.65, 2.5, 1.91, 2.8, 2.09, 2.56][i % 8]
+		var c = ["7bb9ee", "89d7f0", "65a2e3", "90c9f8"][i % 4]
+		batch(x, h / 2, -11.62, 1.422, h, 1.14, c)
+		batch(x, h, -11.62, 1.51, .125, 1.28, "bce8ff")
+		if i % 2:
+			batch(x + .17, h + .21, -11.5, .71, .36, .723, c, false, 1)
 		for j in 4:
-			for s in [-1, 1]:
-				part(
-					[x + s * .33, h - .44 - j * .61, -9.48],
-					[.35, .38, .04],
-					["ffde80", "529ddf", "b1efff"][(i + j + s + 3) % 3]
+			for s in [-1, 0, 1]:
+				batch(
+					x + s * .392, h - .352 - j * .486, -11.039, .264, .307, .041, "bce8ff", false, 1
 				)
-	for i in 5:
-		for j in 3:
-			moving.append(
-				[
-					part(
-						[i * 3 + j * .62 - 6, 5.2 + sin(i * 4) + .25 * (j % 2), -9],
-						[1.49, .62 + .45 * (j % 2), 1],
-						W,
-						1
-					),
-					0
-				]
+				batch(
+					x + s * .392,
+					h - .352 - j * .486,
+					-11.008,
+					.209,
+					.266,
+					.033,
+					["ffdf95", "579bd7", "b2efff"][(i + j + s + 3) % 3]
+				)
+			if (i + j) % 3 == 0:
+				batch(x, h - .537 - j * .486, -10.98, 1.209, .067, .244, "bce8ff", false, 1)
+				batch(x, h - .461 - j * .486, -10.9, 1.15, .122, .054, "77c5e8", false, 1)
+	for i in 14:
+		var x = i * 3.35 - 21.2
+		var cloud = Node3D.new()
+		add_child(cloud)
+		cloud.position = Vector3(x, 4.16 + 1.35 * sin(i * 1.72), -13.)
+		for j in 4:
+			var tuft = part([0, 0, 0], [1.32, .56 + .503 * sin(j * .99), .856], CLOUD, 1)
+			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tuft.reparent(cloud, false)
+			tuft.position = Vector3((j - 1.5) * .49, .067 * (j % 3), 0)
+		moving.append([cloud, 0])
+	for x in [-17, -12, -8.7, -5.7, -1.47, .47, 1.9, 4.84, 8.35, 11.43, 16.3]:
+		grow(x, -9.6, .83 + .14 * cos(x))
+	for i in 3:
+		var car = model("car", 0, .025, -8.59, .79)
+		moving.append([car, 4, i])
+	for i in 3:
+		for s in [-1, 1]:
+			var wing = part([0, 0, -12], [.187, .039, .127], "39629b", 1)
+			birds.append([wing, i, s])
+			extras.append([wing, 2])
+
+
+func plaza():
+	batch(0, .01, -8.55, 48, .032, 1.39, "9cabce")
+	batch(0, .005, -4.91, 48, .04, 2.1, "c1bdce")
+	for i in range(-23, 24):
+		for j in range(3):
+			batch(
+				i + .5 * (j % 2),
+				.034,
+				-5.59 + j * .687,
+				.98,
+				.035,
+				.651,
+				["e9e1eb", "e0d9e7", "d8d6e5"][(i + j + 24) % 3]
 			)
-	for x in [-4.7, -1.3, .5, 2.2, 4.6]:
-		part([x, 1, -7], [.25, 2, .25], "975737", 2)
-		for j in 3:
-			moving.append(
-				[
-					part(
-						[x + .43 * (j - 1), 1.95 + .54 * (j % 2), -7],
-						[1.23, 1.43, 1.25],
-						["60c828", "90ed34", "54bb28"][j],
-						1
-					),
-					1
-				]
-			)
+		for z in [-6.01, -3.81]:
+			batch(i, .051, z, .985, .137, .174, "f6ebdf")
+	var bank = model("bank", -3.029, 0, -8.07, 1.077)
+	bank.rotation.y = .075
+	contact(-3.06, -7.27, .061, 4.3, 1.97)
+	bowl = model("fountain", 3.39, 0, -7.792, 1.01)
+	contact(3.39, -7.73, .064, 3.05, 2.74)
+	var water = ShaderMaterial.new()
+	water.shader = preload("res://assets/shaders/water.gdshader")
+	for key in ["Water", "Jet", "Ripple"]:
+		bowl.get_node(key).material_override = water
+	for i in 16:
+		var drop = part([0, 0, 0], [.052, .085, .052], "aeffff", 1)
+		spray.append(drop)
+		extras.append([drop, 1 + i % 2])
 	for s in [-1, 1]:
-		var x = s * 4.58
-		part([x, 1.25, -4.87], [.11, 2.5, .11], B, 2)
-		part([x, 2.55, -4.87], [.25, .25, .25], B, 1)
-		moving.append([part([x - s * .31, 2, -4.85], [.51, .81, .085], "ffcb10"), 2])
-		x = s * 4.1
-		for j in [-1, 1]:
-			part([x + j * .44, .24, -3.3], [.11, .48, .42], "905427")
+		var lamp = model("lamp", 4.634 * s, .05, -6.2, 1.014)
+		lamp.rotation.y = PI if s > 0 else 0.
+		moving.append([lamp.get_node("Flag"), 2])
+		model("bench", s * 4.154, .07, -4.41, 1.01).rotation.y = -s * .217
+		contact(s * 4.154, -4.41, .061, 1.924, 1.06)
+		for x in [6.8, 12.41, 16.4]:
+			model("bench", x * s, 0, -3.32)
+			model("lamp", (x + 1.159) * s, 0, -4.72)
+			grow((x + .616) * s, -6.823, .91)
+	for x in [-4.25, -1.91]:
+		batch(x, .218, -6.64, .736, .371, .523, "b9c9df")
+		batch(x, .427, -6.64, .819, .071, .584, W)
 		for j in 3:
-			part(
-				[x, .46 + j * .2, -3.3 - mini(j, 1) * .27],
-				[1.34, .14, .53 if j == 0 else .14],
-				"ed933b"
-			)
-		for i in 14:
-			x = s * (4.22 + .56 * sin(i * 7))
-			var z = i * .61 - 2.7
-			part([x, .2, z], [.65, .62, .65], "50bf2d", 1)
-			if i % 3 == 0:
-				for j in 6:
-					part(
-						[x + .18 * cos(j * PI / 3), .68 + .18 * sin(j * PI / 3), z],
-						[.21, .23, .17],
-						"ffdf12",
-						1
-					)
-				part([x, .68, z + .09], [.24, .24, .15], "ab5723", 1)
-	part([-2.86, 1.14, -6], [2.96, 2.28, 1.31], "b6cef6")
-	part([-2.86, .8, -5.3], [.94, 1.6, .18], "1475d7")
-	for s in [-1, 1]:
-		part([-2.86 + s * .11, .8, -5.17], [.072, .26, .1], "ffcf00")
-		part([-2.86 + s * 1.15, 1, -5.22], [.36, 2, .36], W, 2)
-		part([-2.86 + s * .8, 2.84, -5.86], [1.98, .2, 1.8], W, 0, -s * .54)
-	for j in 3:
-		part([-2.86, .05 + .1 * j, -5.1], [3 - j * .17, .14, 1.1 - .2 * j], "d8e0ff")
-	part([-2.86, 2.23, -5.85], [3.29, .35, 1.91], W)
-	part([-2.86, 2.24, -4.83], [1.65, .56, .14], "ffdfa9")
-	for j in 2:
-		var l = Label3D.new()
-		l.font = preload("res://assets/Nunito.ttf")
-		l.text = ["БАНК", "₽"][j]
-		l.font_size = 90
-		l.pixel_size = [.0048, .009][j]
-		l.modulate = [Color(B), Color.GOLD][j]
-		l.outline_size = 4
-		l.position = Vector3(-2.86, 2.24 + j * .78, -4.72)
-		add_child(l)
-	part([3.32, .26, -5.56], [2, .52, 2], "dbe2f7", 2)
-	part([3.32, .54, -5.56], [1.83, .07, 1.83], "12bdff", 2)
-	for j in 17:
-		var t = j * PI / 16
-		moving.append(
-			[
-				part(
-					[3.32 + .58 * cos(t), .57 + sin(t) * 1.03, -5.56], [.19, .42, .19], "53e8ff", 1
-				),
-				3
-			]
-		)
-	for j in 2:
-		moving.append(
-			[part([0, .31 + .29 * j, -8], [1.32 - .54 * j, .37, .75], ["fb5656", W][j]), 4]
-		)
-	for j in 3:
-		part(
-			[0, .14 + j * .16, 0],
-			[9 - j * .04, .32, 9 - j * .04],
-			["008676", "08bdac", "29e5d6"][j],
-			2
-		)
+			model("sunflower", x + .22 * (j - 1), .448, -6.61, .371 + .094 * (j % 2))
+	model("podium", 0, 0, 0)
+	contact(0, .086, .013, 10.96, 10.93, "00583ea9")
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = BoxMesh.new()
-	mm.instance_count = 28
-	for j in 28:
-		var t = j * TAU / 28
+	mm.mesh = block
+	mm.instance_count = 26
+	for j in 26:
+		var t = j * TAU / 26
 		mm.set_instance_transform(
 			j,
 			Transform3D(
-				Basis(Vector3.UP, t).scaled_local(Vector3(.57, .023, .174)),
-				Vector3(sin(t) * 4.07, .63, cos(t) * 4.07)
+				Basis(Vector3.UP, t).scaled_local(Vector3(.625, .019, .167)),
+				Vector3(sin(t) * 4.095, .648, cos(t) * 4.095)
 			)
 		)
 	var ring = MultiMeshInstance3D.new()
@@ -191,18 +271,95 @@ func _ready():
 	add_child(ring)
 
 
+func grow(x, z, s):
+	var tree = model("tree", x, 0, z, s)
+	moving.append([tree.get_node("Crown"), 1, x])
+	contact(x, z, .025, s * 2.7, s * 2.)
+
+
+func garden():
+	for s in [-1, 1]:
+		for i in 7:
+			var x = s * (5.69 + i * 2.28)
+			grow(x, -1.91 + sin(i * 3), .756 + .17 * cos(i * 4))
+			if i % 3 != 1:
+				grow(x + .507 * s, 3.366 + sin(x * 1.35), .68 + .173 * cos(x))
+		for j in 53:
+			var z = -3. + fmod(j * .635, 10.2)
+			var x = s * (4.73 + absf(sin(j * .75)) * 1.36 + (j / 13) * 3.05)
+			for k in 3:
+				var r = .359 + .239 * absf(sin(k + j))
+				batch(x + .22 * k, .134, z, r, r * 1.27, r, ["48b534", "60c639", "91dc4c"][k], true)
+		for j in range(27):
+			var x = s * (4.25 + (j % 8) * 1.48)
+			var z = -2.044 + floorf(j / 8.) * 2.954 + .693 * sin(j * 1.73 + s)
+			if x * x + z * z > 23.65 and (j % 4 != 2 or absf(x) < 5):
+				model("sunflower", x, 0, z, .721 + sin(j) * .16)
+		model("sunflower", s * 4.602, 0, .49, 1.)
+		for j in 191:
+			var x = s * fmod(j * 1.3987, 16.)
+			var z = fmod(j * .681, 12.) - 3.52
+			if x * x + z * z > 23.5:
+				for k in [-1, 1]:
+					batch(
+						x + k * .063,
+						.096,
+						z,
+						.123,
+						.285,
+						.145,
+						"54b930",
+						true,
+						1 + (j % 2),
+						-k * .397
+					)
+
+
+func set_quality(q):
+	# The compatibility renderer uses a different additive pass without shadows.
+	cam.environment.ambient_light_energy = .572 if q == 0 else .314
+	sun.light_energy = .513 if q == 0 else .214
+	for key in mats:
+		if key.begins_with("fur"):
+			mats[key].set_shader_parameter("gloss", [.18, .47, .77][int(q)])
+
+	quality = int(q)
+	sun.shadow_enabled = quality > 0
+	sun.shadow_opacity = .37 if quality == 1 else .49
+	sun.shadow_blur = 1.6 if quality == 2 else 1.
+	for a in extras:
+		a[0].visible = quality >= a[1]
+	for n in ["Water", "Jet", "Ripple"]:
+		bowl.get_node(n).visible = quality > 0 or n != "Ripple"
+
+
 func _process(dt):
 	time += dt
 	for a in moving:
 		var o = a[0]
 		match a[1]:
 			0:
-				o.position.x = wrapf(o.position.x + .11 * dt, -7.5, 7.5)
+				o.position.x = wrapf(o.position.x + .093 * dt, -23., 23.)
 			1:
-				o.rotation.z = .09 * sin(time + o.position.x)
+				o.rotation.z = .058 * sin(time + a[2])
 			2:
-				o.rotation.y = .35 * sin(time * 3)
-			3:
-				o.position.y += dt * .32 * sin(time * 6 + o.position.x * 8)
+				o.rotation.x = .174 * sin(time * 3. + 1.)
 			4:
-				o.position.x = wrapf(time * 2, -16, 16)
+				o.position.x = wrapf(time * 1.41 + a[2] * 16., -24., 24.)
+	for i in spray.size():
+		if not spray[i].visible:
+			continue
+		var u = fmod(time * 2. + i * .3394, 1.)
+		var r = .77 + .24 * u
+		spray[i].position = (
+			bowl.position + Vector3(cos(i * 2.4) * r, .51 + .16 * sin(u * PI), sin(i * 2.4) * r)
+		)
+	if quality == 2:
+		for a in birds:
+			var flap = .67 * sin(time * 7 + a[1])
+			a[0].position = Vector3(
+				wrapf(time * 1.06, -21., 21.) - a[1] * .429 + a[2] * .078,
+				4.24 + a[1] * .199 + .071 * sin(flap),
+				-12.5
+			)
+			a[0].rotation.z = a[2] * flap

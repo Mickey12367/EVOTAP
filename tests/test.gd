@@ -70,6 +70,8 @@ func run():
 		main.ui.change(k)
 		await process_frame
 	main.ui.open(2)
+	await create_timer(.2).timeout
+	main.game.state.fx = true
 	var ev = InputEventScreenTouch.new()
 	ev.pressed = true
 	ev.position = main.world.cam.unproject_position(main.world.coin.position)
@@ -77,6 +79,9 @@ func run():
 		main._unhandled_input(ev)
 	assert(main.game.state.taps == 500)
 	assert(main.effects.size() == 10)
+	assert(main.effects.all(func(item): return item.life > 0))
+	await create_timer(.82).timeout
+	assert(main.world.coin.scale.is_equal_approx(Vector3.ONE * 1.006))
 	# Let the audio mixer drain the burst before shutting down the test runner.
 	await create_timer(.6).timeout
 	main.queue_free()

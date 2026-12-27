@@ -54,19 +54,19 @@ func price(i):
 	return x
 
 
-func boost():
-	return N.unpack(state.global).mul(N.new(1 + R.BOOST * state.levels[4]))
+func boost(levels = state.levels):
+	return N.unpack(state.global).mul(N.new(1 + R.BOOST * levels[4]))
 
 
-func tap():
-	return boost().mul(N.new((25 if demo else R.TAP) * (1 + state.levels[0])))
+func tap(levels = state.levels):
+	return boost(levels).mul(N.new((25 if demo else R.TAP) * (1 + levels[0])))
 
 
-func passive():
+func passive(levels = state.levels):
 	var v = 119.94 if demo else 0.
 	for i in state.active:
 		v += R.PET[int(i)]
-	return boost().mul(N.new((v + R.AUTO * state.levels[1]) * (1 + R.BANK * state.levels[2])))
+	return boost(levels).mul(N.new((v + R.AUTO * levels[1]) * (1 + R.BANK * levels[2])))
 
 
 func earn(v):
@@ -86,7 +86,7 @@ func hit(r = randf()):
 	streak += 1
 	idle = 0
 	state.taps += 1
-	crit = r < minf(R.MAX_CRIT, R.CRIT + R.STEP * state.levels[3])
+	crit = r < crit_chance(state.levels)
 	var v = tap().mul(N.new(combo() * (R.POWER if crit else 1)))
 	earn(v)
 	return v
@@ -137,39 +137,74 @@ func save():
 	state.total = total.pack()
 	state.last = Time.get_unix_time_from_system()
 	var raw = JSON.stringify(state, "", true, true)
+	var checksum = raw.sha256_text()
+	if OS.has_feature("web") and PATH == "user://evotap":
+		# IDBFS flushes asynchronously. Keep the latest purchase through an immediate reload.
+		var payload = JSON.stringify(checksum + "\n" + raw)
+		(
+			JavaScriptBridge
+			. eval(
+				(
+					"""(function(){try {
+				localStorage.setItem('EVOTAP.save.v2', %s);
+			} catch(e) { /* Safari may restrict storage. Keep the normal file path. */ }})()"""
+					% payload
+				)
+			)
+		)
 	for suffix in ["", ".bak"]:
 		var f = FileAccess.open(PATH + suffix, FileAccess.WRITE)
 		if f:
-			f.store_line(raw.sha256_text())
+			f.store_line(checksum)
 			f.store_line(raw)
 			f.close()
+
+
+func decode_save(checksum, raw):
+	if raw.sha256_text() != checksum:
+		return null
+	var data = JSON.parse_string(raw)
+	if (
+		not data is Dictionary
+		or not data.has_all(["money", "total", "version"])
+		or data.version > 2
+	):
+		return null
+	return data
 
 
 func restore():
 	if demo:
 		return
+	var data = null
 	for suffix in ["", ".bak"]:
 		var f = FileAccess.open(PATH + suffix, FileAccess.READ)
-		if not f:
-			continue
-		var checksum = f.get_line()
-		var raw = f.get_line()
-		if raw.sha256_text() != checksum:
-			continue
-		var data = JSON.parse_string(raw)
-		if (
-			not data is Dictionary
-			or not data.has_all(["money", "total", "version"])
-			or data.version > 2
-		):
-			continue
-		state.merge(data, true)
-		if state.version == 1:
-			state.active = state.pets.slice(0, R.SLOTS)
-		state.version = 2
-		money = N.unpack(state.money)
-		total = N.unpack(state.total)
+		if f:
+			var checksum = f.get_line()
+			data = decode_save(checksum, f.get_line())
+			if data != null:
+				break
+	if OS.has_feature("web") and PATH == "user://evotap":
+		var payload = (
+			JavaScriptBridge
+			. eval(
+				"""(function(){try{return localStorage.getItem('EVOTAP.save.v2')}catch(e){return null}})()"""
+			)
+		)
+		if payload is String:
+			var lines = payload.split("\n", true, 1)
+			if lines.size() == 2:
+				var backup = decode_save(lines[0], lines[1])
+				if backup != null and (data == null or backup.get("last", 0) > data.get("last", 0)):
+					data = backup
+	if data == null:
 		return
+	state.merge(data, true)
+	if state.version == 1:
+		state.active = state.pets.slice(0, R.SLOTS)
+	state.version = 2
+	money = N.unpack(state.money)
+	total = N.unpack(state.total)
 
 
 # Future unlocks only. No navigation into unfinished worlds in v0.1.
@@ -197,3 +232,31 @@ func transition(index, bonus):
 	state.levels = snapshot[2].duplicate()
 	state.stage = snapshot[3]
 	save()
+
+
+# Project the next level without mutating inventory, currency or save data.
+func benefit(i, increment = 0):
+	var levels = state.levels.duplicate()
+	levels[i] += increment
+	match i:
+		0:
+			return tap(levels).fmt()
+		1:
+			return passive(levels).fmt()
+		2:
+			return "+%d%%" % roundi(levels[2] * R.BANK * 100)
+		3:
+			return "%d%%" % roundi(100 * crit_chance(levels))
+		_:
+			return "×" + String.num(1 + R.BOOST * levels[4], 2).trim_suffix(".0").replace(".", ",")
+
+
+func crit_chance(levels):
+	return minf(R.MAX_CRIT, R.CRIT + R.STEP * levels[3])
+
+
+func team_bonus():
+	var sum = 0.
+	for id in state.active:
+		sum += R.PET[int(id)]
+	return N.new(sum).mul(boost()).mul(N.new(1 + R.BANK * state.levels[2]))
