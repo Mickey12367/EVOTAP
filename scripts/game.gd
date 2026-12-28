@@ -1,6 +1,12 @@
 extends RefCounted
 const N = preload("res://scripts/big.gd")
 const R = preload("res://scripts/rules.gd")
+const C = preload("res://scripts/catalog.gd")
+const P = preload("res://scripts/progression.gd")
+const U = preload("res://scripts/upgrades.gd")
+const Store = preload("res://scripts/storage.gd")
+var showcase = false
+var read_only = false
 var money = N.new()
 var total = N.new()
 var demo = false
@@ -9,11 +15,30 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var state = {
-	"version": 2,
+	"version": 3,
+	"level": 1,
+	"xp": 0,
+	"claimed": [],
+	"avatar": -1,
+	"nickname": "",
+	"crits": 0,
+	"peak": 0,
+	"playtime": 0.0,
+	"rebirths": 0,
+	"legacy_taps": 0,
+	"tutorial": false,
+	"cat_notice": false,
+	"slots": 1,
+	"new_pets": [],
+	"pet_levels": [1, 1, 1, 1, 1],
+	"auto_quality": false,
+	"show_fps": false,
+	"denomination": 0,
+	"businesses": {},
 	"levels": [0, 0, 0, 0, 0],
 	"taps": 0,
-	"pets": [0],
-	"active": [0],
+	"pets": [],
+	"active": [],
 	"stage": 1,
 	"global": [1, 0],
 	"world": 0,
@@ -29,29 +54,28 @@ var state = {
 }
 
 
-func _init(show = false):
+func _init(show = false, fresh = false):
 	demo = show
 	if OS.has_feature("web"):
 		state.quality = 0
-	if demo:
+	showcase = demo and not fresh
+	if showcase:
+		state.tutorial = true
+		state.cat_notice = true
+		state.slots = 5
+		state.denomination = 6
 		money = N.new(8640)
 		total = N.new(68000)
-		state.pets = [0, 1, 2]
+		state.pets = [0, 1, 2, 3, 4]
 		state.active = [0, 1, 2]
 
 
 func price(i):
-	var x = N.new(650 if demo and i == 0 else R.COST[i])
-	var base = N.new(R.RATE[i])
-	var n = int(state.levels[i])
-	while n > 0:
-		if n % 2:
-			x = x.mul(base)
-		n >>= 1
-		base = base.mul(base)
-	if x.e < 2:
-		return N.new(roundf(x.m * pow(1000, x.e) * 100) / 100)
-	return x
+	return U.price(i, int(state.levels[i]), showcase)
+
+
+func quote(i, mode = 1):
+	return U.quote(self, i, mode)
 
 
 func boost(levels = state.levels):
@@ -59,11 +83,11 @@ func boost(levels = state.levels):
 
 
 func tap(levels = state.levels):
-	return boost(levels).mul(N.new((25 if demo else R.TAP) * (1 + levels[0])))
+	return boost(levels).mul(N.new((25 if showcase else R.TAP) * (1 + levels[0])))
 
 
 func passive(levels = state.levels):
-	var v = 119.94 if demo else 0.
+	var v = 119.90 if showcase else 0.
 	for i in state.active:
 		v += R.PET[int(i)]
 	return boost(levels).mul(N.new((v + R.AUTO * levels[1]) * (1 + R.BANK * levels[2])))
@@ -86,13 +110,20 @@ func hit(r = randf()):
 	streak += 1
 	idle = 0
 	state.taps += 1
-	crit = r < crit_chance(state.levels)
+	crit = (state.taps > 1 or showcase) and r < crit_chance(state.levels)
+	if crit:
+		state.crits += 1
+	state.peak = maxi(state.peak, streak)
+	if state.taps >= 4:
+		state.tutorial = true
+	P.event(state, "crit" if crit else "tap")
 	var v = tap().mul(N.new(combo() * (R.POWER if crit else 1)))
 	earn(v)
 	return v
 
 
 func tick(dt):
+	state.playtime += dt
 	idle += dt
 	if idle > R.GRACE:
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
@@ -103,18 +134,75 @@ func tick(dt):
 
 
 func progress():
-	var n = total.div(N.new(100000 if demo else R.GOAL))
+	var n = total.div(N.new(100000 if showcase else R.GOAL))
 	return 1. if n.e > 0 else minf(1, n.m * pow(1000, n.e))
 
 
-func buy(i):
-	var cost = price(i)
-	if money.cmp(cost) < 0:
+func spend(cost):
+	var compare = money.cmp(cost)
+	if compare < 0:
 		return false
-	money = money.sub(cost)
-	state.levels[i] += 1
+	money = N.new() if compare == 0 else money.sub(cost)
+	return true
+
+
+func buy(i, mode = 1):
+	if i < 0 or i >= 5 or not mode in U.MODES:
+		return false
+	var q = quote(i, mode)
+	if not q.ok or not spend(q.cost):
+		return false
+	state.levels[i] = q.level
+	P.event(state, "upgrade", q.n)
 	save()
 	return true
+
+
+func adopt():
+	if state.pets.has(0) or not spend(N.new(C.COST)):
+		return false
+	state.pets.append(0)
+	state.new_pets.append(0)
+	state.cat_notice = true
+	if state.active.size() < state.slots:
+		state.active.append(0)
+	P.event(state, "new_pet")
+	save()
+	return true
+
+
+func equip(id):
+	if not state.pets.has(id):
+		return false
+	if state.active.has(id):
+		state.active.erase(id)
+	elif state.active.size() < state.slots:
+		state.active.append(id)
+	else:
+		return false
+	save()
+	return true
+
+
+func avatar(id):
+	if id != -1 and not state.pets.has(id):
+		return false
+	state.avatar = id
+	save()
+	return true
+
+
+func claim(level = 0):
+	var received = false
+	if level == 0:
+		for i in range(2, state.level + 1):
+			if P.claim(self, i):
+				received = true
+	else:
+		received = P.claim(self, level)
+	if received:
+		save()
+	return received
 
 
 func gift():
@@ -131,84 +219,16 @@ var PATH = "user://evotap"
 
 
 func save():
-	if demo:
-		return
-	state.money = money.pack()
-	state.total = total.pack()
-	state.last = Time.get_unix_time_from_system()
-	var raw = JSON.stringify(state, "", true, true)
-	var checksum = raw.sha256_text()
-	if OS.has_feature("web") and PATH == "user://evotap":
-		# IDBFS flushes asynchronously. Keep the latest purchase through an immediate reload.
-		var payload = JSON.stringify(checksum + "\n" + raw)
-		(
-			JavaScriptBridge
-			. eval(
-				(
-					"""(function(){try {
-				localStorage.setItem('EVOTAP.save.v2', %s);
-			} catch(e) { /* Safari may restrict storage. Keep the normal file path. */ }})()"""
-					% payload
-				)
-			)
-		)
-	for suffix in ["", ".bak"]:
-		var f = FileAccess.open(PATH + suffix, FileAccess.WRITE)
-		if f:
-			f.store_line(checksum)
-			f.store_line(raw)
-			f.close()
-
-
-func decode_save(checksum, raw):
-	if raw.sha256_text() != checksum:
-		return null
-	var data = JSON.parse_string(raw)
-	if (
-		not data is Dictionary
-		or not data.has_all(["money", "total", "version"])
-		or data.version > 2
-	):
-		return null
-	return data
+	Store.save(self)
 
 
 func restore():
-	if demo:
-		return
-	var data = null
-	for suffix in ["", ".bak"]:
-		var f = FileAccess.open(PATH + suffix, FileAccess.READ)
-		if f:
-			var checksum = f.get_line()
-			data = decode_save(checksum, f.get_line())
-			if data != null:
-				break
-	if OS.has_feature("web") and PATH == "user://evotap":
-		var payload = (
-			JavaScriptBridge
-			. eval(
-				"""(function(){try{return localStorage.getItem('EVOTAP.save.v2')}catch(e){return null}})()"""
-			)
-		)
-		if payload is String:
-			var lines = payload.split("\n", true, 1)
-			if lines.size() == 2:
-				var backup = decode_save(lines[0], lines[1])
-				if backup != null and (data == null or backup.get("last", 0) > data.get("last", 0)):
-					data = backup
-	if data == null:
-		return
-	state.merge(data, true)
-	if state.version == 1:
-		state.active = state.pets.slice(0, R.SLOTS)
-	state.version = 2
-	money = N.unpack(state.money)
-	total = N.unpack(state.total)
+	Store.restore(self)
 
 
 # Future unlocks only. No navigation into unfinished worlds in v0.1.
 func rebirth(factor):
+	state.rebirths += 1
 	state.global = N.unpack(state.global).mul(factor).pack()
 	money = N.new()
 	state.levels = [0, 0, 0, 0, 0]
@@ -256,7 +276,15 @@ func crit_chance(levels):
 
 
 func team_bonus():
+	return team_base().mul(team_factor())
+
+
+func team_factor():
+	return boost().mul(N.new(1 + R.BANK * state.levels[2]))
+
+
+func team_base():
 	var sum = 0.
 	for id in state.active:
 		sum += R.PET[int(id)]
-	return N.new(sum).mul(boost()).mul(N.new(1 + R.BANK * state.levels[2]))
+	return N.new(sum)

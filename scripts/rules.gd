@@ -12,7 +12,7 @@ const POWER = 5
 const COMBO = {10: 1.5, 25: 2, 50: 3, 100: 5, 200: 10}
 const GRACE = 1.5
 const DECAY = 25
-const PET = [.01, .02, .03]
+const PET = preload("res://scripts/catalog.gd").BASE
 const DAILY = 2
 const GOAL = 100.
 const SLOTS = 5
@@ -51,8 +51,8 @@ static func world_percent(stage, portion):
 
 
 # Index order matches the egg weights. Only owned, modelled species appear.
-const PET_NAMES = [["Рыжик", "Ginger"], ["Плюша", "Fluffy"], ["Чип", "Chip"]]
-const PET_RARITY = [0, 1, 2, 2, 3, 4, 5, 6]
+const PET_NAMES = preload("res://scripts/catalog.gd").NAMES
+const PET_RARITY = preload("res://scripts/catalog.gd").RARITY
 const RARITY = [
 	["Обычный", "Common", "738298"],
 	["Необычный", "Uncommon", "159758"],

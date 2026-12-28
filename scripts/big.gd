@@ -42,6 +42,8 @@ func div(b):
 
 
 func cmp(b):
+	if e == b.e and absf(m - b.m) <= 1e-12 * absf(m):
+		return 0
 	return signf(sub(b).m)
 
 
