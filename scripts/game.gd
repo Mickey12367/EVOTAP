@@ -5,7 +5,6 @@ const C = preload("res://scripts/catalog.gd")
 const P = preload("res://scripts/progression.gd")
 const U = preload("res://scripts/upgrades.gd")
 const Store = preload("res://scripts/storage.gd")
-var showcase = false
 var read_only = false
 var money = N.new()
 var total = N.new()
@@ -57,8 +56,7 @@ func _init(show = false, fresh = false):
 	demo = show
 	if OS.has_feature("web"):
 		state.quality = 0
-	showcase = demo and not fresh
-	if showcase:
+	if demo and not fresh:
 		state.tutorial = true
 		state.cat_notice = true
 		state.slots = 5
@@ -70,7 +68,7 @@ func _init(show = false, fresh = false):
 
 
 func price(i):
-	return U.price(i, int(state.levels[i]), showcase)
+	return U.price(i, int(state.levels[i]))
 
 
 func quote(i, mode = 1):

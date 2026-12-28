@@ -14,20 +14,18 @@ static func power(base, n):
 	return result
 
 
-static func price(id, level, _showcase):
-	var value = N.new(R.COST[id]).mul(
-		power(N.new(R.RATE[id]), level)
-	)
+static func price(id, level):
+	var value = N.new(R.COST[id]).mul(power(N.new(R.RATE[id]), level))
 	if value.e < 2:
 		return N.new(roundf(value.m * pow(1000, value.e) * 100) / 100)
 	return value
 
 
-static func total(id, level, n, showcase):
+static func total(id, level, n):
 	var cost = N.new()
 	# Early prices round individually to kopecks, exactly as in the single-purchase shop.
 	while n > 0:
-		var unit = price(id, level, showcase)
+		var unit = price(id, level)
 		if unit.e >= 2 and n > 1:
 			var series = power(N.new(R.RATE[id]), n).sub(N.new(1)).div(N.new(R.RATE[id] - 1.))
 			return cost.add(unit.mul(series))
@@ -43,15 +41,15 @@ static func quote(g, id, mode):
 	if mode == -1:
 		var lo = 0
 		var hi = 1
-		while total(id, start, hi, g.showcase).cmp(g.money) <= 0:
+		while total(id, start, hi).cmp(g.money) <= 0:
 			lo = hi
 			hi *= 2
 		while hi - lo > 1:
 			var mid = (hi + lo) >> 1
-			if total(id, start, mid, g.showcase).cmp(g.money) <= 0:
+			if total(id, start, mid).cmp(g.money) <= 0:
 				lo = mid
 			else:
 				hi = mid
 		n = lo
-	var cost = total(id, start, n, g.showcase)
+	var cost = total(id, start, n)
 	return {"n": n, "level": start + n, "cost": cost, "ok": n > 0 and cost.cmp(g.money) <= 0}

@@ -21,6 +21,7 @@ func _ready():
 	if OS.has_feature("web"):
 		leave = JavaScriptBridge.create_callback(
 			func(_args):
+				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
 				perf.reset()
 				game.save()
 		)

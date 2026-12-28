@@ -40,4 +40,5 @@ func run():
 		data.sort()
 		timings[label] = data[2]
 	print("CPU ", JSON.stringify(timings))
+	await create_timer(.4).timeout
 	quit()

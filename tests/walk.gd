@@ -34,9 +34,9 @@ func run():
 			if frame == 36:
 				pet.aim = Vector2(-2.61, 1.64)
 			pet.advance(.05, w.pets, 2)
-			w.cam.size = [4.24, 4.2, 4.36, 5.08, 1.98][i]
+			w.cam.size = [4.24, 4.2, 1.94, 4.25, 5.54][i]
 			w.cam.position = (
-				pet.position + Vector3(0, [.816, .768, .364, .783, .965][i], 0) + w.cam.basis.z * 9.
+				pet.position + Vector3(0, [.816, .768, .364, .783, 1.16][i], 0) + w.cam.basis.z * 9.
 			)
 			await process_frame
 			await RenderingServer.frame_post_draw

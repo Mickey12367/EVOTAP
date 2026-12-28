@@ -15,6 +15,7 @@ var restore = []
 var stop_button
 var scale_3d = 1.
 var running = false
+var hidden = false
 
 
 func reset():
@@ -65,7 +66,7 @@ func begin(m, mode):
 	m.test_hits = 0
 	m.ui.open(2)
 	stop_button = m.ui.button(m.ui, 300, 510, 480, 88, "b73551", finish.bind(m))
-	m.ui.label(stop_button, "■ STOP", 0, 0, 480, 88, 40)
+	m.ui.label(stop_button, "STOP", 0, 0, 480, 88, 40)
 	next(m)
 
 
@@ -137,7 +138,7 @@ func measure(m, now, dt):
 		"limit": m.game.state.fps,
 		"window": str(v.size),
 		"target3D": str(Vector2i(Vector2(v.size) * v.scaling_3d_scale)),
-		"scale": v.scaling_3d_scale,
+		"scale": snappedf(v.scaling_3d_scale, .01),
 		"fps": snappedf(times.size() / sec, .01),
 		"p95ms": ordered[ceili(.95 * times.size()) - 1],
 		"godotMs": times.duplicate()
@@ -179,6 +180,8 @@ func rate(now, duration):
 
 
 func sample(m):
+	if hidden:
+		return
 	var now = Time.get_ticks_usec()
 	var dt = now - last
 	last = now
@@ -201,8 +204,7 @@ func sample(m):
 		)
 		if running:
 			stop_button.get_child(0).text = (
-				"■ STOP   %d  /  %ds"
-				% [results.size() + 1, ceili((warm + 20000000 - now) * .000001)]
+				"STOP   %d  /  %ds" % [results.size() + 1, ceili((warm + 20000000 - now) * .000001)]
 			)
 	if s.auto_quality and now / 1000 >= cooldown:
 		var vp = m.get_viewport()

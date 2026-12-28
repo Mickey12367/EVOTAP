@@ -1467,6 +1467,9 @@ func benchmark():
 	row(tr2("200 тапов · 20/с", "200 taps · 20/s"), controller.stress)
 	var field = place(popup, TextEdit.new(), 55, row_y, 840, 477)
 	field.editable = false
+	field.add_theme_stylebox_override("read_only", style("142c51", 25))
+	field.add_theme_color_override("font_readonly_color", Color.WHITE)
+	field.add_theme_color_override("font_placeholder_color", Color("d8edff"))
 	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	field.add_theme_font_size_override("font_size", 32)
 	field.text = probe.report()
