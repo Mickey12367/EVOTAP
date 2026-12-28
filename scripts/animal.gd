@@ -1,0 +1,241 @@
+extends Node3D
+const C = preload("res://scripts/catalog.gd")
+enum { IDLE, WALK, SIT, LIE_DOWN, REST, SLEEP, LOOK_AROUND, GROOM, PLAY, INTERACT, ARRIVE }
+const DUR = [
+	[3, 10], [3, 12], [5, 20], [1, 1.35], [10, 30], [20, 60], [3, 6], [3, 7], [3, 6], [3, 6], [2, 9]
+]
+const MODELS = [
+	preload("res://assets/ginger.glb"),
+	preload("res://assets/corgi.glb"),
+	preload("res://assets/chip.glb"),
+	preload("res://assets/luna.glb"),
+	preload("res://assets/shepherd.glb")
+]
+var id
+var sk
+var bone = {}
+var state = IDLE
+var remain = 0.
+var clock = 0.
+var step_phase = 0.
+var speed = 0.
+var radius
+var aim = Vector2.ZERO
+var rest = 0.
+var sit = 0.
+var groom = 0.
+var play = 0.
+var stride = 0.
+var pose_delta = 0.
+var body_origin
+var shadow
+var rng = RandomNumberGenerator.new()
+var rich = false
+var facing = 0.
+var ground_y = 0.
+
+
+static func material():
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/coat.gdshader")
+	mat.set_shader_parameter("fibres", preload("res://assets/fibres.png"))
+	mat.set_shader_parameter("normal_tex", preload("res://assets/fur_normal.png"))
+	return mat
+
+
+func setup(species, mat, index = 0):
+	id = species
+	rng.seed = randi() + index * 123
+	clock = rng.randf_range(0, 6)
+	remain = rng.randf_range(3., 9.)
+	var model = MODELS[id].instantiate()
+	add_child(model)
+	sk = model.find_children("*", "Skeleton3D", true, false)[0]
+	var mesh = model.find_children("*", "MeshInstance3D", true, false)[0]
+	mesh.material_override = mat
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in sk.get_bone_count():
+		bone[sk.get_bone_name(i)] = i
+	body_origin = sk.get_bone_rest(bone.Body).origin
+
+
+func point():
+	return Vector2(position.x, position.z)
+
+
+func allowed(p):
+	if rich:
+		return p.length() <= 4.36 - radius and p.y >= -.36
+	return absf(p.x) <= 4.43 - radius and p.y >= -1.42 + radius and p.y < 4.53 - radius
+
+
+func clear_at(p, team, gap = 0.):
+	if not allowed(p):
+		return false
+	for other in team:
+		if (
+			other != self
+			and p.distance_squared_to(other.point()) < pow(radius + other.radius + gap, 2)
+		):
+			return false
+	return true
+
+
+func route(team):
+	var best = -1.
+	for trial in 18:
+		var target = Vector2(rng.randf_range(-3.9, 3.9), rng.randf_range(-.34, 3.86))
+		var distance = point().distance_to(target)
+		if distance < .88 or distance > remain * C.SPEED[id] or not clear_at(target, team, .085):
+			continue
+		var ok = true
+		for other in team:
+			if other == self:
+				continue
+			var nearest = Geometry2D.get_closest_point_to_segment(other.point(), point(), target)
+			if other.point().distance_to(nearest) < radius + other.radius + .018:
+				ok = false
+		if ok and distance > best:
+			aim = target
+			best = distance
+	return best > 0.
+
+
+func enter(next, team):
+	state = next
+	remain = rng.randf_range(DUR[next][0], DUR[next][1])
+	speed = 0.
+	if next == WALK or next == PLAY:
+		if not route(team):
+			state = LOOK_AROUND
+	if next == INTERACT:
+		var closest = 10.
+		for other in team:
+			var d = point().distance_to(other.point())
+			if other != self and d < closest:
+				closest = d
+				aim = other.point()
+		if closest >= 10.:
+			state = LOOK_AROUND
+
+
+func choose(team):
+	if state == LIE_DOWN:
+		enter(SLEEP if rng.randf() < .35 else REST, team)
+	elif state in [REST, SLEEP, ARRIVE]:
+		enter(LOOK_AROUND, team)
+	elif state == WALK:
+		enter([GROOM, LOOK_AROUND, IDLE, INTERACT, SIT][rng.randi_range(0, 4)], team)
+	else:
+		enter(
+			[WALK, SIT, WALK, PLAY, GROOM, LIE_DOWN, LOOK_AROUND, WALK, INTERACT, IDLE][
+				rng.randi_range(0, 9)
+			],
+			team
+		)
+
+
+func advance(dt, team, tier):
+	remain -= dt
+	clock += dt
+	if remain <= 0:
+		choose(team)
+	var walking = state in [WALK, PLAY, ARRIVE]
+	var diff = aim - point()
+	if walking or state == INTERACT:
+		facing = atan2(diff.x, diff.y)
+		rotation.y = rotate_toward(rotation.y, facing, dt * (3.25 if id == 2 else 2.27))
+	var ds = 0.
+	if walking and absf(angle_difference(rotation.y, facing)) < .09:
+		var cap = C.SPEED[id] * (1.78 if state in [PLAY, ARRIVE] else 1.)
+		speed = move_toward(speed, minf(cap, sqrt(diff.length() * 3.)), dt * 1.95)
+		ds = minf(diff.length(), speed * dt)
+		var next = point() + diff.normalized() * ds
+		if state == ARRIVE or clear_at(next, team):
+			position.x = next.x
+			position.z = next.y
+			step_phase += ds / (scale.x * [.82, .645, .325, .78, 1.16][id])
+			if diff.length() < .046:
+				enter(LOOK_AROUND, team)
+		else:
+			ds = 0.
+			enter(IDLE, team)
+	stride = move_toward(stride, float(ds > 0.), dt * 7.)
+	rest = move_toward(rest, float(state in [LIE_DOWN, REST, SLEEP]), dt * .994)
+	sit = move_toward(sit, float(state == SIT), dt * 1.4)
+	groom = move_toward(groom, float(state == GROOM), dt * 1.8)
+	play = move_toward(play, float(state == PLAY), dt * 2.)
+	position.y = (
+		lerpf(0., ground_y, smoothstep(-2.2, -1.15, position.z)) if state == ARRIVE else ground_y
+	)
+	if shadow:
+		shadow.position = Vector3(position.x, position.y + .01, position.z)
+		shadow.rotation.y = rotation.y
+	pose_delta += dt
+	if ds > 0 or pose_delta >= [.087, .049, .016][tier]:
+		pose_delta = 0.
+		pose()
+
+
+func bend(key, x, y = 0., z = 0.):
+	sk.set_bone_pose_rotation(bone[key], Quaternion.from_euler(Vector3(x, y, z)))
+
+
+func pose():
+	var dog = id == 1 or id == 4
+	var ham = id == 2
+	var pulse = sin(clock * (6.9 if ham else 3.8))
+	var breathe = sin(clock * (4.8 if ham else 2.15))
+	var sleep = state == SLEEP
+	var glance = sin(clock * 1.708) * (.63 if state == LOOK_AROUND else .15)
+	var sniff = (.27 + .14 * pulse) if dog and state == WALK else 0.
+	var tuck = (.31 if ham else .54) * rest
+	var reach = groom * (.688 + .19 * pulse)
+	var rear = play * .17 if not ham else maxf(play * .33, groom * .48)
+	var crouch = body_origin.y * (tuck + sit * .233)
+	sk.set_bone_pose_position(
+		bone.Body,
+		(
+			body_origin
+			+ Vector3(0, .01 * breathe - crouch + .019 * stride * sin(4 * PI * step_phase), 0)
+		)
+	)
+	bend("Body", -.315 * sit - rear, .21 * rest, .023 * stride * pulse)
+	bend("Chest", -.046 * breathe - .12 * sit, .36 * rest)
+	bend(
+		"Head",
+		.137 + .177 * sit + sniff + .13 * breathe + .194 * rest + reach * .46 + rear * .82,
+		glance - .28 * groom + .57 * rest,
+		.14 * pulse * groom + .048 * breathe
+	)
+	var blink = sleep or sin(clock * 1.73) > .996
+	for side in ["L", "R"]:
+		var sign_side = 1. if side == "R" else -1.
+		sk.set_bone_pose_scale(bone["Eye" + side], Vector3(1, .085 if blink else 1., 1.))
+		bend(
+			"Ear" + side,
+			.134 * maxf(0., sin(clock * 4.3 + sign_side)) ** 8,
+			.094 * breathe * sign_side
+		)
+		for prefix in ["Fore", "Hind"]:
+			var front = prefix == "Fore"
+			var limb = prefix + side
+			var phase = fposmod(step_phase + (.5 if front == (side == "L") else 0.), 1.)
+			# Half-cycle on the ground, half returning. Match the planted paw to travel.
+			var swing = (phase * 2. - .5) if phase < .5 else (.5 - smoothstep(.5, 1., phase))
+			var lift = sin(maxf(0., phase - .5) * TAU) * stride
+			var reach_lift = reach if (ham and front or side == "L" and front != dog) else 0.
+			var fold = rest * .98 + (.93 if not front else -.18) * sit + lift * .43
+			var theta = swing * stride * [.82, .645, .325, .78, 1.16][id] * .5 / body_origin.y
+			var bend_upper = theta - fold - .96 * reach_lift
+			bend(limb, bend_upper, 0., sign_side * .12 * rest)
+			bend("Shin" + limb, fold * 1.78 - .907 * reach_lift)
+			bend("Foot" + limb, -bend_upper - fold * 1.78)
+	var wag = sin(clock * (5.6 if dog else 1.64)) * (.103 if sleep else .29 if dog else .157)
+	for i in 4:
+		bend("Tail" + str(i), .064 * sin(clock + i * .44), .17 + wag + .295 * rest)
+	if dog:
+		sk.set_bone_pose_scale(bone.Tongue, Vector3(1, .61 + .39 * pulse, 1))
+	if ham:
+		sk.set_bone_pose_scale(bone.Nose, Vector3.ONE * (1. + .118 * sin(clock * 15.)))
+		sk.set_bone_pose_scale(bone.Seed, Vector3.ONE * maxf(.001, groom))
