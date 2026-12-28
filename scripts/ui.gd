@@ -67,7 +67,8 @@ func title(i):
 			"Сброс",
 			"Удалить всё?",
 			"Питомец",
-			"Деморежим"
+			"Деморежим",
+			"FPS"
 		],
 		[
 			"Shop",
@@ -82,7 +83,8 @@ func title(i):
 			"Reset",
 			"Delete all?",
 			"Pet",
-			"Demo"
+			"Demo",
+			"FPS"
 		]
 	)[i]
 
@@ -163,7 +165,7 @@ func build():
 		remove_child(n)
 		n.queue_free()
 	mouse_filter = MOUSE_FILTER_IGNORE
-	diagnostics = label(self, "", 0, 0, 560, 40, 30, WHITE, 6)
+	diagnostics = label(self, "", 0, 0, 1040, 40, 34, WHITE, 6)
 	var avatar = button(self, 22, 22, 171, 171, "ffd529", open.bind(8), 90, 10)
 	controller = get_parent().get_parent()
 	avatar.clip_children = CLIP_CHILDREN_DISABLED
@@ -207,7 +209,7 @@ func build():
 			portal.pivot_offset = portal.size * .5
 	combo = label(self, "", 250, 0, 580, 65, 43, "ffed39", 15)
 	footer = place(self, Control.new(), 0, 0, 1080, 505)
-	var track = box(footer, 119, 5, 842, 101, INK, 51, 5)
+	var track = button(footer, 119, 5, 842, 101, INK, open.bind(3), 51, 5, 0)
 	box(track, 16, 15, 810, 71, "253f78", 37)
 	bar = box(track, 16, 15, 1, 71, "35fba7", 37)
 	meter = label(track, "", 0, 0, 842, 101, 55, WHITE, 14)
@@ -283,7 +285,7 @@ func layout():
 	footer.position.y = v.y - 505
 	combo.position.y = 451
 	combo.position.x = 250
-	diagnostics.position = Vector2(260, v.y - 555)
+	diagnostics.position = Vector2(20, v.y - 555)
 	if is_instance_valid(backdrop):
 		backdrop.position = -position
 		backdrop.size = get_viewport_rect().size
@@ -340,7 +342,14 @@ func refresh():
 	upgrade.get_parent().modulate = (
 		Color.WHITE if game.money.cmp(cost) >= 0 else Color(.77, .85, .85)
 	)
-	meter.text = tr2("Эволюция ", "Evolution ") + str(floori(game.progress() * 100)) + "%"
+	var caption = tr2("Эволюция ", "Evolution ") + str(floori(game.progress() * 100)) + "%"
+	if game.eligible():
+		caption = tr2("Эволюция → ", "Evolve → ") + game.face(state.stage + 1)
+	if game.final_stage():
+		caption = tr2("Мир завершён", "World complete")
+	fit(meter, caption, 55)
+	if page == 3 and is_instance_valid(growth_readout):
+		refresh_growth()
 	combo.text = (
 		("×" + str(game.combo()) + "   •   " + str(game.streak)) if game.streak >= 10 else ""
 	)
@@ -435,12 +444,16 @@ func hide_panel():
 	if not is_instance_valid(prev):
 		return
 	prev.mouse_filter = MOUSE_FILTER_IGNORE
+	for v in prev.find_children("*", "SubViewport", true, false):
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	prev.hide()
 	prev.queue_free()
 	veil.queue_free()
 
 
 func open(i):
+	if controller.perf.running and i != 2:
+		return
 	rarity_badges.clear()
 	shop_lines.clear()
 	quote_key = []
@@ -470,13 +483,13 @@ func open(i):
 	backdrop = place(self, ColorRect.new(), 0, 0, 1080, 1920)
 	backdrop.color = Color("071939a8")
 	backdrop.mouse_filter = MOUSE_FILTER_STOP
-	modal_height = [1550, 1540, 0, 1164, 1305, 850, 1224, 1716, 1540, 659, 659, 1340, 1595][i]
+	modal_height = [1550, 1540, 0, 1430, 1305, 850, 1224, 1716, 1540, 659, 659, 1340, 1790, 1600][i]
 	popup = box(self, 65, 0, 950, modal_height, "e8f5ff", 68, 13, 16)
 	popup.pivot_offset = popup.size * .5
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, "228bfa", 49, 0, 6)
-	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7][i], 22, 11, 113)
+	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7][i], 22, 11, 113)
 	fit(label(header, "", 136, 0, 627, 128, 70, WHITE, 11), title(i), 70)
 	label(
 		button(header, 777, 14, 108, 98, "ff4757", open.bind(2), 43, 5, 6),
@@ -510,35 +523,46 @@ func open(i):
 			var city = box(popup, 55, 198, 840, 341, "84dcff", 42)
 			city.clip_children = CLIP_CHILDREN_ONLY
 			picture(city, "square" if world.rich else "yard", 0, -24, 840, 384)
-			label(
-				city,
-				(
-					tr2("Городская площадь", "City square")
-					if world.rich
-					else tr2("Старый двор", "Old yard")
-				),
-				0,
-				196,
-				840,
-				90,
-				59,
-				WHITE,
-				14
+			fit(
+				label(city, "", 0, 196, 840, 90, 59, WHITE, 14),
+				game.current()[6 + int(state.en)],
+				57
 			)
 			row_y = 566
-			row(tr2("Этап ", "Stage ") + str(int(state.stage)) + "  ·  " + meter.text)
-			row(tr2("Всего  ", "Total  ") + game.total.fmt())
-			row(tr2("Далее  ·  5 копеек в обновлении", "Next  ·  5 kopecks in a future update"))
-			row(title(0), open.bind(0), MINT)
+			row(game.face() + "   ·   " + tr2("Доход ×", "Income ×") + str(game.current()[5]))
+			growth_readout = row("").get_child(0)
+			growth_target = row("").get_child(0)
+			if not game.final_stage():
+				var next = C.DENOMINATIONS[state.stage]
+				evolve_button = row(
+					(
+						tr2("Эволюция → ", "Evolve → ")
+						+ game.face(state.stage + 1)
+						+ "   ·   ×"
+						+ str(next[5])
+					),
+					controller.advance.bind(state.stage, false),
+					MINT
+				)
+				skip_button = row(
+					tr2("Все этапы без анимации", "All available · skip animations"),
+					controller.advance.bind(state.stage, true)
+				)
+			else:
+				row(tr2("Продолжить игру", "Keep playing"), open.bind(2), MINT)
+			row(title(0), open.bind(0), BLUE)
+			refresh_growth()
 		8:
 			profile()
 		11:
 			inspect_pet()
 		12:
 			demo_panel()
+		13:
+			benchmark()
 		4:
 			icon(popup, 8, 387, 181, 176)
-			label(popup, "EVOTAP  v0.1.2", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.2.0", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -917,7 +941,7 @@ func inspect_pet():
 	cam.size = [2.19, 2.14, 1.46, 2.24, 2.86][id]
 	preview = preload("res://scripts/animal.gd").new()
 	view.add_child(preview)
-	preview.setup(id, preview.material())
+	preview.setup(id, preview.material(), 0, true)
 	var image = place(panel, TextureRect.new(), 0, 0, 836, 652)
 	image.texture = view.get_texture()
 	text_at(
@@ -1009,7 +1033,7 @@ func profile():
 			state.businesses.size(),
 			state.rebirths,
 			tr2("Империя денег", "Money Empire"),
-			game.N.new(C.DENOMINATIONS[state.denomination][0]).fmt()
+			game.face() + "  ·  %d/15" % state.stage
 		]
 		for j in values.size():
 			var item = box(popup, 44, 321 + j * 88, 862, 81, WHITE if j % 2 == 0 else "daedff", 32)
@@ -1027,7 +1051,7 @@ func profile():
 			if j == 2:
 				stats_money = value
 		if legacy:
-			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.1.2", "* Since version 0.1.2"))
+			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.2.0", "* Since version 0.2.0"))
 		return
 	if tab == 2:
 		rewards()
@@ -1176,18 +1200,20 @@ func demo_panel():
 		return
 	row(tr2("Новая игра без сохранения", "Sandbox · fresh start"), controller.simulate)
 	row(tr2("Покупка Рыжика · 5 ₽", "Try adoption · 5 ₽"), controller.simulate.bind(true), MINT)
-	for j in 2:
-		action(
-			popup,
-			49 + j * 432,
-			row_y,
-			420,
-			103,
-			tr2(["Старый двор", "Площадь"], ["Old yard", "City square"])[j],
-			controller.city.bind(bool(j)),
-			"7851c5"
-		)
-	row_y += 146
+	for j in 3:
+		for i in 5:
+			var stage = 1 + i + j * 5
+			action(
+				popup,
+				49 + i * 172,
+				row_y + j * 100,
+				163,
+				91,
+				game.face(stage),
+				controller.stage_demo.bind(stage),
+				MINT if state.stage == stage else "7851c5"
+			)
+	row_y += 310
 	text_at(popup, 44, row_y, 862, 69, 41, tr2("Питомцев на площадке", "Active pets"))
 	row_y += 80
 	for n in 6:
@@ -1206,7 +1232,7 @@ func demo_panel():
 	action(popup, 50, row_y, 416, 107, tr2("+1 уровень", "+1 level"), demo_level, MINT)
 	action(popup, 480, row_y, 420, 107, tr2("Награды", "Rewards"), demo_rewards, MINT)
 	row_y += 140
-	row(tr2("200 тапов · 20/с · FPS", "200 taps · 20/s · FPS"), controller.stress)
+	row(tr2("Тест FPS · iPhone", "FPS test · iPhone"), open.bind(13))
 	row(title(7), open.bind(7))
 	row(tr2("В обычную игру", "Exit demo"), controller.switch_mode, "7952cc")
 
@@ -1229,11 +1255,35 @@ func demo_team(ids):
 		open(2)
 
 
+var growth_readout
+var growth_target
+var evolve_button
+var skip_button
+
+
+func refresh_growth():
+	fit(growth_readout, world_percent() + "   ·   " + str(floori(game.progress() * 100)) + "%", 42)
+	if game.final_stage():
+		fit(growth_target, tr2("Денежный мир пройден", "Money world complete"), 46)
+		return
+	var next = C.DENOMINATIONS[state.stage]
+	fit(
+		growth_target,
+		next[6 + int(state.en)] + "   ·   " + tr2("Осталось ", "Left ") + game.remaining().fmt(),
+		41
+	)
+	evolve_button.modulate = Color.WHITE if game.eligible() else Color(.6, .65, .71)
+	evolve_button.mouse_filter = MOUSE_FILTER_STOP if game.eligible() else MOUSE_FILTER_IGNORE
+	skip_button.visible = (
+		state.stage < 14 and game.total.cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
+	)
+
+
 func world_percent():
 	return (
 		tr2("Этап ", "Stage ")
 		+ str(int(state.stage))
-		+ "    •    "
+		+ "/15    •    "
 		+ str(game.R.world_percent(state.stage, game.progress()))
 		+ tr2("% мира", "% of world")
 	)
@@ -1350,7 +1400,7 @@ func settings():
 		row_y += 230 if j == 3 else 137
 	row_y = 1536
 	row(title(9), open.bind(9), "f75465")
-	label(popup, "EVOTAP  0.1.2", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.2.0", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func set_quality(q):
@@ -1388,3 +1438,64 @@ func change(k):
 		hide_panel()
 		build()
 	apply_changes()
+
+
+func benchmark():
+	if not game.demo:
+		return
+	var probe = controller.perf
+	row(
+		tr2("Старт · покой + 15/с · 45 с", "Start · idle + 15/s · 45 s"),
+		probe.begin.bind(controller, 0),
+		MINT
+	)
+	row(tr2("Мои касания · 25 с", "Manual taps · 25 s"), probe.begin.bind(controller, 1))
+	row(tr2("Все 24 теста · 10 мин", "All 24 runs · 10 min"), probe.begin.bind(controller, 2))
+	for j in 3:
+		var factor = [1., .85, .7][j]
+		action(
+			popup,
+			55 + j * 282,
+			row_y,
+			270,
+			105,
+			"3D · %d%%" % roundi(factor * 100),
+			change_scale.bind(factor),
+			MINT if probe.scale_3d == factor else BLUE
+		)
+	row_y += 136
+	row(tr2("200 тапов · 20/с", "200 taps · 20/s"), controller.stress)
+	var field = place(popup, TextEdit.new(), 55, row_y, 840, 477)
+	field.editable = false
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.add_theme_font_size_override("font_size", 32)
+	field.text = probe.report()
+	field.placeholder_text = tr2(
+		"5 с на прогрев. Результаты появятся здесь.", "5 s warmup. Results appear here."
+	)
+	row_y += 505
+	action(
+		popup,
+		55,
+		row_y,
+		410,
+		111,
+		tr2("Копировать", "Copy"),
+		func():
+			DisplayServer.clipboard_set(field.text)
+			field.select_all()
+	)
+	action(
+		popup,
+		480,
+		row_y,
+		415,
+		111,
+		tr2("Все кадры", "All frames"),
+		func(): field.text = probe.report(true)
+	)
+
+
+func change_scale(factor):
+	controller.perf.scale_3d = factor
+	open(13)

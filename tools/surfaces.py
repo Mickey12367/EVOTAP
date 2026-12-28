@@ -18,3 +18,5 @@ n = np.stack(
 )
 n /= np.linalg.norm(n, axis=-1, keepdims=True)
 Image.fromarray(((n + 1) * 127.5).astype("uint8")).save("assets/fur_normal.png")
+roughness = np.clip(201 + fibres * 58, 95, 254)
+Image.fromarray(roughness.astype("uint8")).save("assets/coat_roughness.png")

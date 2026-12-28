@@ -1,7 +1,7 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 3
-const KEY = "EVOTAP.save.v3"
+const V = 4
+const KEY = "EVOTAP.save.v4"
 
 
 static func web(key, payload = null):
@@ -69,7 +69,7 @@ static func recover(d, raw):
 	var changes = decode(raw, true)
 	if (
 		changes == null
-		or d.version != V
+		or d.version < 3
 		or changes.base != d.get("last", 0.)
 		or changes.taps <= d.taps
 	):
@@ -113,7 +113,7 @@ static func restore(g):
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
 	if g.PATH == "user://evotap":
-		candidates.append_array([web(KEY), web("EVOTAP.save.v2")])
+		candidates.append_array([web(KEY), web("EVOTAP.save.v3"), web("EVOTAP.save.v2")])
 	var d = null
 	var original
 	for raw in candidates:
@@ -127,19 +127,19 @@ static func restore(g):
 		return
 	var recovered = false
 	if OS.has_feature("web") and g.PATH == "user://evotap":
-		recovered = recover(d, web(KEY + ".delta"))
+		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v3"
+		var backup = g.PATH + ".pre-v4"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
 		if g.PATH == "user://evotap" and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v3"):
-				web("EVOTAP.pre-v3", original)
-			ok = ok or decode(web("EVOTAP.pre-v3")) != null
+			if not web("EVOTAP.pre-v4"):
+				web("EVOTAP.pre-v4", original)
+			ok = ok or decode(web("EVOTAP.pre-v4")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -160,12 +160,13 @@ static func restore(g):
 		"fps",
 		"world",
 		"rebirths",
-		"denomination"
 	]:
 		s[key] = int(s[key])
 	for key in ["levels", "pets", "active", "claimed", "new_pets", "pet_levels"]:
 		s[key] = s[key].map(func(i): return int(i))
-	if migrating:
+	s.erase("denomination")
+	s.stage = clampi(s.stage, 1, 15)
+	if d.version < 3:
 		s.slots = 5
 		s.tutorial = true
 		s.cat_notice = s.pets.has(0)
@@ -174,7 +175,7 @@ static func restore(g):
 			P.event(s, "upgrade", n)
 		P.event(s, "new_pet", s.pets.size())
 		s.legacy_taps = s.taps
-		s.version = V
+	s.version = V
 	s.slots = clampi(maxi(s.slots, s.active.size()), 1, 5)
 	if not s.pets.has(s.avatar):
 		s.avatar = -1

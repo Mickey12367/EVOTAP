@@ -36,14 +36,27 @@ func build(world):
 			if z == -6.18 and j in [-5, -4, -3, -2]:
 				continue
 			w.batch(
-				j, .06 + .017 * sin(j * 17), z, .989, .132, .11, SILL, false, 0, .026 * cos(j * 2.9)
+				j,
+				.06 if w.stage >= 3 else .06 + .017 * sin(j * 17),
+				z,
+				.989,
+				.132,
+				.11,
+				SILL,
+				false,
+				0,
+				0. if w.stage >= 3 else .026 * cos(j * 2.9)
 			)
-		if j % 3 == 0:
+		if j % 3 == 0 and w.stage < 3:
 			w.batch(j, .025, -7.6 + .32 * sin(j), 1.08, .012, .59, "69696c")
 	w.batch(0, .017, -3, 48, .081, 1.28, "adacaa")
 	w.model("sedan", -3.31, .04, -5.47, 1.14).rotation.y = -.194
 	w.contact(-3.49, -5.27, .06, 2.64, 1.38, "241914db")
-	for z in [-7.17, -2.84]:
+	if w.stage >= 3:
+		w.batch(0, .026, -7.31, 48, .011, 2.095, "62687b")
+		for i in range(-11, 12):
+			w.batch(i * 2, .034, -7.32, 1.02, .006, .071, "f8eed8")
+	for z in [-7.17, -2.84] if w.stage < 3 else []:
 		var x = 2.17 if z < -4 else -2.35
 		w.batch(x, .04 if z < -4 else .06, z, 1.27, .021, .48, "84949a", true)
 		w.batch(x + .1, .045 if z < -4 else .067, z, .97, .019, .34, "b4ced4", true)
@@ -51,12 +64,29 @@ func build(world):
 	playground()
 	for side in [-1, 1]:
 		for off in [0., 6., 11.]:
-			bench(side * (3.74 + off))
-			lantern(side * (4.73 + off), -4.08)
+			if w.stage >= 2:
+				w.model("bench", side * (3.74 + off), .062, -3, .96)
+				w.contact(side * (3.74 + off), -3, .067, 2.22, 1.29)
+			else:
+				bench(side * (3.74 + off))
+			if w.stage >= 2:
+				w.model("lamp", side * (4.73 + off), 0, -4.08, .89).rotation.y = (
+					PI if side > 0 else 0
+				)
+			else:
+				lantern(side * (4.73 + off), -4.08)
 			tree(side * (5.48 + off), -5.3, 1.19)
 			tree(side * (5.66 + off), 1.64, .89)
 			tree(side * (2.35 + off), -9.05, .72)
 		plants(side)
+	if w.stage >= 5:
+		w.ground.material_override = w.paint("88cb57")
+		for side in [-1, 1]:
+			for i in 8:
+				w.model("sunflower", side * 4.68, 0, -1.92 + i * .76, .54)
+				w.batch(side * 4.92, .17, -1.92 + i * .76, .67, .51, .73, "44a646", true)
+		for i in range(-23, 24):
+			w.batch(i, .065, -3, .98, .014, 1.204, "efd5b3")
 	court()
 	# Low drifting clouds and weathered rooftop antennae.
 	for i in 12:
@@ -86,7 +116,11 @@ func build(world):
 func house(x, brick):
 	var z = -10.64
 	var height = 4.63 if brick else 4.52
-	w.part([x, height * .5, -11.79], [6.91, height, 2.3], "b78167" if brick else "decab0")
+	w.part(
+		[x, height * .5, -11.79],
+		[6.91, height, 2.3],
+		("e6a980" if brick else "98cbe5") if w.stage >= 4 else "b78167" if brick else "decab0"
+	)
 	w.batch(x, .142, z, 6.91, .307, .077, "89817e")
 	w.batch(x, height, -11.79, 6.98, .116, 2.48, PIPE)
 	for k in range(-4, 5):
@@ -110,7 +144,17 @@ func house(x, brick):
 				w.batch(u - .473, y, z, .019, .815, .027, "ada293", false, 1)
 			w.batch(u, y, z + .03, .61, .596, .08, trim)
 			w.batch(
-				u, y, z + .08, .533, .521, .048, ["69849a", "75919c", "e9ce93", "526477"][alt % 4]
+				u,
+				y,
+				z + .08,
+				.533,
+				.521,
+				.048,
+				(
+					["4e84ac", "97dafe", "fff0ac", "ffca61"][alt % 4]
+					if w.stage >= 4
+					else ["69849a", "75919c", "e9ce93", "526477"][alt % 4]
+				)
 			)
 			w.batch(u + .049, y, z + .119, .027, .539, .046, trim)
 			w.batch(u, y + .129, z + .119, .544, .021, .043, trim, false, 1)
@@ -229,6 +273,19 @@ func plants(s):
 
 
 func court():
+	if w.stage == 6:
+		for i in range(-7, 8):
+			for j in 11:
+				w.batch(
+					.59 * i,
+					.047,
+					-1.8 + j * .572,
+					.577,
+					.144,
+					.56,
+					["e9c9b2", "ffeedb", "c7cad4"][posmod(abs(i) + j, 3)]
+				)
+		return
 	for j in 5:
 		for i in range(-3, 4):
 			if j == 4 and abs(i) == 3:

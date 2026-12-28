@@ -19,7 +19,11 @@ func _ready():
 	add_child(audio)
 	start("--demo" in OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
-		leave = JavaScriptBridge.create_callback(func(_args): game.save())
+		leave = JavaScriptBridge.create_callback(
+			func(_args):
+				perf.reset()
+				game.save()
+		)
 		var browser = JavaScriptBridge.get_interface("window")
 		browser.addEventListener("pagehide", leave)
 		browser.addEventListener("blur", leave)
@@ -45,6 +49,7 @@ func start(demo, clear = false, fresh = false):
 	critical = false
 
 	if world:
+		world.set_process(false)
 		world.queue_free()
 		ui.get_parent().queue_free()
 	effects.clear()
@@ -60,9 +65,10 @@ func start(demo, clear = false, fresh = false):
 		game.restore()
 	journal_taps = game.state.taps
 	world = preload("res://scripts/actors.gd").new()
-	world.rich = game.showcase
+	world.stage = game.state.stage
+	world.rich = world.stage >= 7
 	add_child(world)
-	world.setup(world.rich, game.state.active)
+	world.setup(game.state.active)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	ui = preload("res://scripts/ui.gd").new()
@@ -93,18 +99,62 @@ func set_team(ids):
 
 
 func city(rich):
+	stage_demo(7 if rich else 1)
+
+
+func stage_demo(stage):
 	if not game.demo:
 		return
-	var state = game.state
-	state.denomination = 6 if rich else 0
+	game.state.stage = stage
+	rebuild()
+
+
+func rebuild():
+	world.set_process(false)
+	world.hide()
+	world.cam.clear_current(false)
 	world.queue_free()
 	world = preload("res://scripts/actors.gd").new()
-	world.rich = rich
+	world.stage = game.state.stage
+	world.rich = world.stage >= 7
 	add_child(world)
-	world.setup(rich, state.active)
+	world.cam.make_current()
+	world.setup(game.state.active)
 	ui.world = world
 	apply_settings()
 	ui.open(2)
+	ui.refresh()
+
+
+func advance(expected, skip):
+	if not game.evolve(expected, skip):
+		return
+	rebuild()
+	audio.play(4, game.state)
+	if not skip:
+		var transition = ui.box(ui, 0, 0, 1080, ui.size.y, "214376", 0)
+		transition.mouse_filter = Control.MOUSE_FILTER_STOP
+		ui.label(
+			transition,
+			game.face() + "  ·  " + game.current()[6 + int(game.state.en)],
+			0,
+			ui.size.y * .42,
+			1080,
+			150,
+			51
+		)
+		(
+			transition
+			. create_tween()
+			. tween_property(transition, "modulate:a", 0., .61)
+			. finished
+			. connect(transition.queue_free)
+		)
+		transition.gui_input.connect(
+			func(ev):
+				if ev is InputEventMouseButton and ev.pressed:
+					transition.queue_free()
+		)
 
 
 func simulate(funded = false):
@@ -152,7 +202,8 @@ func render_quality(tier):
 	world.coat.set_shader_parameter("detail", .5 * tier)
 	for mat in world.metals:
 		mat.set_shader_parameter("detail", .5 * tier)
-	get_viewport().msaa_3d = [0, 1, 2][int(tier)]
+	get_viewport().msaa_3d = 0
+	get_viewport().scaling_3d_scale = 1.
 
 
 func _notification(what):
@@ -168,6 +219,8 @@ func _notification(what):
 		)
 	):
 		game.save()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		perf.reset()
 
 
 func _process(dt):
@@ -243,7 +296,7 @@ func _unhandled_input(ev):
 	var pos = ev.position
 	var center = world.cam.unproject_position(world.coin.position)
 	var d = (pos - center) / 1080.
-	if d.length() > .23:
+	if (absf(d.x) > .37 or absf(d.y) > .20) if world.stage >= 9 else d.length() > .23:
 		for p in world.pets:
 			if pos.distance_to(world.cam.unproject_position(p.position)) < 116:
 				audio.play(6, game.state)
@@ -259,7 +312,7 @@ func strike(x):
 	world.react(x * (1.55 if game.crit else 1.), game.crit)
 	if noise <= 0:
 		noise = .047
-		audio.play(3 if game.crit else 0, game.state)
+		audio.play(7 if world.stage >= 9 else 3 if game.crit else 0, game.state)
 		if game.state.vibrate and OS.has_feature("mobile"):
 			Input.vibrate_handheld(12)
 	if not game.state.fx:

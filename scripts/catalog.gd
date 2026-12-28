@@ -22,22 +22,23 @@ const MESH = ["ginger", "corgi", "chip", "luna", "shepherd"]
 const SIZE = [1., 1.08, .72, 1., 1.12]
 const SPEED = [.71, .89, .97, .56, .94]
 const RADIUS = [.89, .9, .55, .88, 1.15]
+# Face value, finish, model, plaza, cumulative earned RUB, absolute income, RU, EN
 const DENOMINATIONS = [
-	[.01, "aged_nickel", "kopeck", 0],
-	[.05, "dark_silver", "", 1],
-	[.10, "worn_brass", "", 1],
-	[.50, "brass", "", 2],
-	[1, "steel", "", 2],
-	[2, "polished_steel", "", 3],
-	[5, "bright_metal", "coin", 4],
-	[10, "gold", "", 5],
-	[50, "paper", "", 5],
-	[100, "paper", "", 5],
-	[200, "paper", "", 5],
-	[500, "paper", "", 6],
-	[1000, "paper", "", 6],
-	[2000, "paper", "", 6],
-	[5000, "paper", "", 6]
+	[0.01, "aged_nickel", "kopeck", 0, 0, 1, "Старый двор", "Old yard"],
+	[0.05, "dark_silver", "mint2", 1, 100, 1.8, "Новые лавки", "New benches"],
+	[0.1, "worn_brass", "mint3", 1, 600, 3, "Ремонт дороги", "Road repairs"],
+	[0.5, "brass", "mint4", 2, 3000, 6, "Светлая улица", "Bright street"],
+	[1, "steel", "mint5", 2, 15000, 12, "Зелёный двор", "Green courtyard"],
+	[2, "polished_steel", "mint6", 3, 60000, 25, "Площадь", "Plaza"],
+	[5, "bright_metal", "mint7", 4, 250000, 55, "Банковский сквер", "Bank square"],
+	[10, "gold", "mint8", 5, 1000000, 120, "Новый квартал", "New district"],
+	[50, "paper", "note9", 5, 4000000, 280, "Офисный центр", "Office park"],
+	[100, "paper", "note10", 5, 16000000, 650, "Торговая улица", "Market street"],
+	[200, "paper", "note11", 5, 64000000, 1600, "Деловой район", "Business district"],
+	[500, "paper", "note12", 6, 256000000, 4000, "Высотки", "High rises"],
+	[1000, "paper", "note13", 6, 1000000000, 10000, "Мегаполис", "Metropolis"],
+	[2000, "paper", "note14", 6, 4000000000, 25000, "Мраморная площадь", "Marble square"],
+	[5000, "paper", "note15", 6, 16000000000, 65000, "Башня EVOTAP", "EVOTAP Tower"]
 ]
 const PLAZAS = [
 	"worn_concrete", "repaired_concrete", "pavers", "stone", "decorative", "marble", "gilded"

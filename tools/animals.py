@@ -20,6 +20,7 @@ def weight(a, b, t):
 
 
 def loft(rings, c, key, along="y", sides=16):
+    sides = max(6, round(sides * 0.62)) if field else sides + 4
     start = len(verts)
     for i, (axis, u, v, rx, ry) in enumerate(rings):
         for j in range(sides):
@@ -46,6 +47,8 @@ def loft(rings, c, key, along="y", sides=16):
 
 
 def egg(x, y, z, w, d, h, c, key="Head", n=12, r=8, shape=1):
+    if field:
+        r = max(4, r // 2 + 1)
     rows = []
     for i in range(r + 1):
         a = (i / r - 0.5) * 3.11
@@ -98,19 +101,19 @@ def animal(id, name):
     dark = "231925"
     iris = ["8ec652", "83491c", "653b2a", "eea12c", "985525"][id]
     shoulder, rump, length, w = [
-        (0.69, 0.65, 1.02, 0.244),
-        (0.55, 0.53, 1.10, 0.305),
+        (0.74, 0.717, 1.14, 0.21),
+        (0.51, 0.505, 1.32, 0.258),
         (0.34, 0.36, 0.63, 0.304),
-        (0.654, 0.64, 1.01, 0.305),
-        (0.88, 0.787, 1.26, 0.31),
+        (0.618, 0.623, 1.07, 0.293),
+        (0.945, 0.844, 1.4, 0.327),
     ][id]
     neck = -length * 0.42
     hy, hz, hw, hd, hh = [
-        (-0.62, 1.042, 0.353, 0.318, 0.327),
-        (-0.628, 0.932, 0.396, 0.346, 0.378),
-        (-0.337, 0.522, 0.311, 0.254, 0.237),
-        (-0.61, 1.008, 0.423, 0.361, 0.37),
-        (-0.794, 1.29, 0.34, 0.327, 0.352),
+        (-0.694, 0.984, 0.257, 0.269, 0.235),
+        (-0.789, 0.785, 0.246, 0.284, 0.239),
+        (-0.327, 0.437, 0.243, 0.233, 0.193),
+        (-0.649, 0.906, 0.338, 0.31, 0.283),
+        (-0.85, 1.257, 0.276, 0.323, 0.298),
     ][id]
     bone("Root", (0, 0, 0))
     bone("Body", (0, 0, shoulder), "Root")
@@ -152,15 +155,28 @@ def animal(id, name):
             a = (u - 0.5) * pi
             y = length * (u * 1.48 - 0.74)
             bulge = (1 - abs(u * 2 - 1) ** 3) ** 0.48 + 0.017
-            radius = w * bulge * (0.964 + 0.129 * cos(u * tau * 2))
+            radius = (
+                w
+                * bulge
+                * (
+                    1.01
+                    - 0.21 * exp(-(((u - 0.61) / 0.135) ** 2))
+                    + 0.13 * exp(-(((u - 0.28) / 0.12) ** 2))
+                )
+            )
             spine = shoulder * (1 - u) + rump * u
             rows.append(
                 (
                     y,
                     0,
-                    spine + 0.036 * cos(a * 2.7),
+                    spine + 0.046 * cos(a * 2.7) + 0.035 * sin(u * 7),
                     radius,
-                    bulge * (0.306 if dog else 0.251 if fold else 0.233)
+                    bulge
+                    * (
+                        (0.389 - 0.118 * u)
+                        if dog
+                        else 0.269 if fold else 0.207 if tabby else 0.234
+                    )
                     + 0.055 * cos(a * 2) ** 2,
                 )
             )
@@ -187,14 +203,48 @@ def animal(id, name):
         x, y, z = p
         if dog and z > hz + 0.135:
             return shadow
-        if tabby and i >= 10 and abs(x) < 0.04:
+        if tabby and i >= 7 and (abs(x) < 0.03 or abs(abs(x) - 0.098) < 0.026):
             return shadow
         if (corgi and abs(x) < 0.057) or z < hz - hh * 0.58:
             return pale
         return fur
 
-    egg(0, hy, hz, hw, hd, hh, face, n=24, r=16, shape=0.86 if fold or corgi else 1)
-    muzzle = 0.30 if dog else 0.15 if corgi else 0.027
+    # Jaw, cheeks, orbit, brow and crown. Offset jaw towards the muzzle.
+    skull = []
+    for z, breadth, depth, offset in [
+        (-1, 0.16, 0.29, -0.28),
+        (-0.86, 0.52, 0.67, -0.23),
+        (-0.64, 0.76, 0.88, -0.11),
+        (-0.43, 0.95, 0.97, -0.04),
+        (-0.18, 1, 1, 0),
+        (0.04, 0.97, 0.99, 0.02),
+        (0.22, 0.945, 0.98, 0.04),
+        (0.37, 0.95, 0.99, 0.05),
+        (0.58, 0.88, 0.92, 0.07),
+        (0.78, 0.69, 0.76, 0.07),
+        (0.93, 0.44, 0.49, 0.09),
+        (1, 0.09, 0.13, 0.09),
+    ]:
+        cheek = 1 + (0.09 if fold or ham else -0.115 if dog or corgi else -0.045) * exp(
+            -(((z + 0.39) / 0.33) ** 2)
+        )
+        skull.append(
+            (hz + hh * z, 0, hy + hd * offset, hw * breadth * cheek, hd * depth)
+        )
+    loft(skull, face, "Head", "z", 24)
+    if tabby or dog:
+        for side in (-1, 1):
+            egg(
+                side * w * 0.64,
+                neck + 0.132,
+                shoulder + 0.041,
+                w * 0.49,
+                0.169,
+                0.241 if dog else 0.193,
+                shadow if dog else fur,
+                "Chest",
+            )
+    muzzle = 0.335 if dog else 0.196 if corgi else 0.011
     nose_y = hy - hd - muzzle - 0.076
     nz = hz - hh * (0.258 if ham else 0.215)
     for sign, side in [(-1, "L"), (1, "R")]:
@@ -202,9 +252,9 @@ def animal(id, name):
         x = sign * hw * 0.672
         bone(ear, (x, hy, hz + hh * 0.549), "Head")
         if ham:
-            egg(x, hy + 0.041, hz + 0.191, 0.109, 0.055, 0.116, "ac6542", ear)
-            egg(x, hy - 0.002, hz + 0.194, 0.081, 0.027, 0.087, "eea39e", ear)
-            egg(sign * 0.174, hy - 0.103, hz - 0.105, 0.168, 0.141, 0.15, pale)
+            egg(x, hy + 0.041, hz + 0.191, 0.077, 0.042, 0.084, "ac6542", ear)
+            egg(x, hy - 0.002, hz + 0.194, 0.054, 0.024, 0.059, "eea39e", ear)
+            egg(sign * 0.142, hy - 0.103, hz - 0.071, 0.134, 0.138, 0.124, pale)
         elif fold:
             loft(
                 [
@@ -219,11 +269,11 @@ def animal(id, name):
                 "z",
             )
         else:
-            eh = 0.415 if dog else 0.39 if corgi else 0.253
+            eh = 0.353 if dog else 0.31 if corgi else 0.209
             for inside in [False, True]:
                 base = hz + hh * 0.595
                 offset = 0.074 if inside else 0
-                ex = 0.184 if corgi else 0.152
+                ex = 0.127 if corgi else 0.112
                 erows = []
                 for u, f in [
                     (0, 0.72),
@@ -258,32 +308,22 @@ def animal(id, name):
         ey = hy - hd * 0.864
         ez = hz + hh * 0.061
         bone(eye, (ex, ey, ez), "Head")
-        rad = 0.047 if ham else 0.077 if fold else 0.063
-        egg(ex, ey, ez, rad * 1.16, 0.045, rad * 1.17, dark, eye)
-        egg(ex, ey - 0.023, ez, rad, 0.033, rad, iris, eye)
+        rad = 0.029 if ham else 0.049 if fold else 0.035 if dog or corgi else 0.039
+        egg(ex, ey, ez, rad * 1.16, 0.024, rad * 0.94, dark, eye)
+        egg(ex, ey - 0.014, ez, rad, 0.017, rad * 0.86, iris, eye)
         egg(
             ex - sign * 0.006,
-            ey - 0.043,
+            ey - 0.026,
             ez + 0.007,
             rad * (0.58 if cat else 0.827),
-            0.022,
-            rad * 0.884,
+            0.011,
+            rad * 0.747,
             "1d1620",
             eye,
         )
         egg(
-            ex - 0.016, ey - 0.062, ez + 0.031, 0.016, 0.009, 0.017, "fffefa", eye, 8, 6
+            ex - 0.011, ey - 0.037, ez + 0.012, 0.007, 0.004, 0.007, "fffefa", eye, 8, 6
         )
-        if not ham:
-            strand(
-                [
-                    (ex - sign * 0.049, ey - 0.003, ez + 0.099),
-                    (ex, ey + 0.012, ez + 0.119),
-                    (ex + sign * 0.069, ey + 0.047, ez + 0.091),
-                ],
-                0.016,
-                pale if dog else shadow,
-            )
         if cat or ham:
             egg(
                 sign * hw * 0.184,
@@ -314,64 +354,41 @@ def animal(id, name):
                         (sx * 2.2, hy - hd - 0.052, nz - 0.031 * k),
                         (sx * 3.67, hy - hd + 0.023, nz + 0.046 - 0.054 * k),
                     ],
-                    0.005,
+                    0.003,
                     "ffefda",
                 )
-            if tabby:
-                for k in range(3):
-                    strand(
-                        [
-                            (sign * 0.068 * k, hy - 0.039, hz + 0.326),
-                            (sign * 0.074 * k, hy - 0.17, hz + 0.284 - 0.013 * k),
-                            (
-                                sign * 0.09 * k,
-                                hy - 0.253 + 0.015 * k,
-                                hz + 0.213 - 0.024 * k,
-                            ),
-                        ],
-                        0.025,
-                        shadow,
-                    )
-                for k in range(2):
-                    strand(
-                        [
-                            (0.335 * sign, hy - 0.116, hz - 0.014 - k * 0.059),
-                            (0.283 * sign, hy - 0.196, hz - 0.033 - k * 0.061),
-                            (0.219 * sign, hy - 0.247, hz - 0.045 - k * 0.061),
-                        ],
-                        0.019,
-                        shadow,
-                    )
-        strand(
+    if cat or ham:
+        loft(
             [
-                (0, nose_y + 0.004, nz - 0.056),
-                (sign * 0.041, nose_y + 0.002, nz - 0.091),
-                (sign * 0.078, nose_y + 0.01, nz - 0.069),
+                (nose_y + 0.007, 0, nz - 0.012, 0.028, 0.022),
+                (hy - hd - 0.043, 0, nz - 0.008, 0.056, 0.052),
+                (hy - hd + 0.032, 0, nz + 0.012, 0.082, 0.084),
+                (hy - hd + 0.089, 0, hz, 0.09, 0.121),
             ],
-            0.012,
-            dark,
+            fur,
+            "Head",
         )
     if corgi or dog:
         loft(
             [
                 (nose_y + 0.021, 0, nz - 0.039, 0.108, 0.073),
-                (nose_y + 0.113, 0, nz - 0.061, 0.159, 0.117),
-                (hy - 0.246, 0, nz - 0.064, 0.199, 0.16),
+                (nose_y + 0.113, 0, nz - 0.035, 0.133, 0.095),
+                (hy - 0.246, 0, nz - 0.029, 0.187, 0.145),
                 (hy - 0.115, 0, hz - 0.069, 0.212, 0.176),
             ],
             shadow if dog else pale,
             "Head",
         )
-        egg(0, nose_y + 0.111, nz - 0.155, 0.113, 0.109, 0.071, dark)
+        egg(0, nose_y + 0.178, nz - 0.149, 0.112, 0.147, 0.058, dark)
         bone("Tongue", (0, nose_y + 0.041, nz - 0.143), "Head")
-        egg(0, nose_y + 0.042, nz - 0.202, 0.075, 0.037, 0.081, "fc797d", "Tongue")
+        egg(0, nose_y + 0.072, nz - 0.174, 0.054, 0.044, 0.066, "fc797d", "Tongue")
     egg(
         0,
         nose_y,
         nz,
-        0.046 if cat or ham else 0.105,
+        0.035 if cat or ham else 0.086,
         0.031 if cat or ham else 0.057,
-        0.037 if cat or ham else 0.069,
+        0.026 if cat or ham else 0.06,
         "a04e43" if cat or ham else dark,
         "Nose",
     )
@@ -388,10 +405,10 @@ def animal(id, name):
             shin = "Shin" + key
             foot = "Foot" + key
             bone(key, (x, y, z), "Chest" if front else "Body")
-            k = 0.041 if front else -0.095
+            k = 0.066 if front else -0.117 if dog else -0.083
             bone(shin, (x, y + k, z * 0.51), key)
             bone(foot, (x, y, 0.071), shin)
-            r = 0.055 if ham else 0.082 if cat else 0.092
+            r = 0.045 if ham else 0.067 if tabby else 0.082 if cat else 0.094
 
             def limb(p):
                 f = p[2] / z
@@ -402,10 +419,10 @@ def animal(id, name):
             profile = [
                 (0.063, 0, 0.65),
                 (0.186, 0.012, 0.766),
-                (0.334, 0.023 if front else 0.084, 0.84),
+                (0.334, 0.023 if front else 0.145 if dog else 0.068, 0.84),
                 (0.516, k, 1.13),
                 (0.67, k, 1.29 if front else 1.86),
-                (0.863, 0, 1.56 if front else 1.94),
+                (0.863, 0, 1.61 if front else 2.06),
                 (1.0, 0, 1.39),
                 (1.174, 0, 0.53),
             ]
@@ -453,6 +470,7 @@ def animal(id, name):
                     8,
                     5,
                 )
+            egg(x, y - 0.037, 0.012, r * 0.72, r * 0.78, 0.011, "794b49", foot, 8, 4)
     tl = 0.119 if ham else 0.337 if corgi else 0.91 if dog else 0.935
     tr = 0.044 if ham else 0.137 if corgi or fold else 0.105 if dog else 0.075
     start = length * 0.547
@@ -461,7 +479,14 @@ def animal(id, name):
         return (
             0,
             start + tl * t,
-            rump + (0.053 if ham else -0.425 * t if dog else 0.405 * t * t),
+            rump
+            + (
+                0.053
+                if ham
+                else (
+                    -0.61 * sin(t * 1.72) if dog else 0.37 * t * t - 0.112 * sin(t * pi)
+                )
+            ),
         )
 
     for j in range(4):
@@ -496,8 +521,23 @@ def animal(id, name):
     for f in mesh.polygons:
         f.use_smooth = True
     attr = mesh.color_attributes.new(name="Coat", type="FLOAT_COLOR", domain="POINT")
+    from mathutils.bvhtree import BVHTree
+
+    tree = BVHTree.FromPolygons(verts, faces)
+    rays = [
+        Vector((cos(i * 2.4), sin(i * 2.4), (i % 7 - 3) * 0.48)).normalized()
+        for i in range(18)
+    ]
     for i, c in enumerate(colors):
-        attr.data[i].color = c
+        v = mesh.vertices[i]
+        start = v.co + v.normal * 0.003
+        hits = sum(
+            1
+            for ray in rays
+            if v.normal.dot(ray) > 0.1
+            and tree.ray_cast(start, ray, 0.145)[0] is not None
+        )
+        attr.data[i].color = tuple(k * (1 - 0.055 * hits) for k in c[:3]) + (1.0,)
     coords = mesh.uv_layers.new(name="FurUV")
     for loop in mesh.loops:
         coords.data[loop.index].uv = uv[loop.vertex_index]
@@ -529,11 +569,13 @@ def animal(id, name):
             if value:
                 obj.vertex_groups[key].add([i], value, "REPLACE")
     b.ops.export_scene.gltf(
-        filepath=str(out / "assets" / (name + ".glb")),
+        filepath=str(out / "assets" / (name + ("" if field else "_detail") + ".glb")),
         export_animations=False,
         export_yup=True,
         export_vertex_color="ACTIVE",
     )
+    if field:
+        return
     for motion in ["Walk", "Look", "Groom", "Rest"]:
         arm.animation_data_create()
         arm.animation_data.action = b.data.actions.new(name + "_" + motion)
@@ -574,4 +616,5 @@ def animal(id, name):
 
 
 for i, key in enumerate(["ginger", "corgi", "chip", "luna", "shepherd"]):
-    animal(i, key)
+    for field in [False, True]:
+        animal(i, key)

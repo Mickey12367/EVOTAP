@@ -12,39 +12,61 @@ var coin_shadow
 var metals = []
 
 
-func setup(demo, active):
+func setup(active):
 	coin = Node3D.new()
-	var model = load("res://assets/" + C.DENOMINATIONS[6 if demo else 0][2] + ".glb").instantiate()
 	add_child(coin)
-	coin.add_child(model)
-	model.rotation.x = PI / 2
-	for n in model.get_children():
-		var key = str(n.name)
-		if key.begins_with("Five"):
-			n.visible = demo
-		if key.begins_with("One"):
-			n.visible = !demo
+	var key = C.DENOMINATIONS[stage - 1][2]
+	if stage >= 9:
+		var sheet = MeshInstance3D.new()
+		var plane = PlaneMesh.new()
+		plane.orientation = PlaneMesh.FACE_Z
+		plane.size = Vector2(6.4, 3.2)
+		plane.subdivide_width = 32
+		plane.subdivide_depth = 4
+		sheet.mesh = plane
 		var mat = ShaderMaterial.new()
-		mat.shader = (
-			preload("res://assets/shaders/mint.gdshader")
-			if demo
-			else preload("res://assets/shaders/nickel.gdshader")
-		)
-		var layer = {"Field": 0, "Recess": 1, "Reed": 3, "Fillet": 4}.get(key, 5)
-		if key.ends_with("Shade"):
-			layer = 1
-		if key.ends_with("Stamp"):
-			layer = 2
-		mat.set_shader_parameter("layer", layer)
-		n.material_override = mat
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mat.shader = preload("res://assets/shaders/paper.gdshader")
+		mat.set_shader_parameter("face_tex", load("res://assets/" + key + "_0.png"))
+		mat.set_shader_parameter("reverse_tex", load("res://assets/" + key + "_1.png"))
+		sheet.material_override = mat
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		coin.add_child(sheet)
 		metals.append(mat)
+	else:
+		var model = load("res://assets/" + key + ".glb").instantiate()
+		coin.add_child(model)
+		model.rotation.x = PI / 2
+		for n in model.get_children():
+			var mat = ShaderMaterial.new()
+			mat.shader = preload("res://assets/shaders/nickel.gdshader")
+			var layer = (
+				{"Field": 0, "Recess": 1, "Reed": 3, "Fillet": 4, "OneShade": 1, "OneStamp": 2}
+				. get(str(n.name), 5)
+			)
+			mat.set_shader_parameter("layer", layer)
+			mat.set_shader_parameter(
+				"finish",
+				[
+					Vector3.ONE,
+					Vector3(.66, .69, .78),
+					Vector3(1.13, .804, .386),
+					Vector3(1.4, 1.08, .48),
+					Vector3(.95, 1.04, 1.19),
+					Vector3(1.16, 1.23, 1.3),
+					Vector3(1.31, 1.32, 1.36),
+					Vector3(1.65, 1.16, .22)
+				][stage - 1]
+			)
+			n.material_override = mat
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			metals.append(mat)
 	coin_shadow = contact(0, 0, .66 if rich else .13, 3.8, 2.4, "005e736e" if rich else "332c348b")
 	set_pets(active)
 
 
 func set_pets(ids, arrival = false):
 	for pet in pets:
+		pet.hide()
 		pet.shadow.queue_free()
 		pet.queue_free()
 	pets.clear()
@@ -100,7 +122,7 @@ func _process(dt):
 	super(dt)
 	var previous = kick
 	kick = maxf(0, kick - dt * 5.2)
-	if previous > 0 and not rich:
+	if previous > 0:
 		for m in metals:
 			m.set_shader_parameter("flash", kick)
 	var pulse = kick * cos((1 - kick) * 5)
@@ -111,6 +133,8 @@ func _process(dt):
 		.421 + .045 * sin(time * .89) + tilt * pulse,
 		.025 * sin(time) - .067 * pulse
 	)
+	if stage >= 9:
+		coin.rotation.y *= .31
 	coin.scale = Vector3.ONE * (1.006 - (.083 + joy * .03) * pulse)
 	coin_shadow.scale = Vector3.ONE * (1. - .058 * hover + pulse * .084)
 	for pet in pets:

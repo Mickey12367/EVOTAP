@@ -43,11 +43,11 @@ static func roll(key, luck = 1., count = 1):
 	return result
 
 
-const STAGES = 7
+const STAGES = 15
 
 
 static func world_percent(stage, portion):
-	return floori(100. * (stage - 1 + portion) / STAGES)
+	return mini(100, floori(100. * (stage - 1 + portion) / (STAGES - 1)))
 
 
 # Index order matches the egg weights. Only owned, modelled species appear.

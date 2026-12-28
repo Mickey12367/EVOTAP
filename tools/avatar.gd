@@ -17,13 +17,13 @@ func run():
 	cam.environment.background_color = Color.TRANSPARENT
 	for i in 5:
 		var pet = load("res://scripts/animal.gd").new()
-		pet.setup(i, pet.material())
+		pet.setup(i, pet.material(), 0, true)
 		root.add_child(pet)
 		pet.rotation.y = -.31 if i % 2 else .29
 		pet.clock = .25
 		pet.pose()
 		cam.rotation.x = -.19
-		cam.size = [1.29, 1.44, .962, 1.29, 1.55][i]
+		cam.size = [1.16, 1.28, .936, 1.22, 1.48][i]
 		cam.position = Vector3(0, [.90, .85, .448, .85, 1.205][i], .44) + cam.basis.z * 6.
 		for j in 3:
 			await process_frame

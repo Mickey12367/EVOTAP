@@ -1,4 +1,5 @@
 extends Node3D
+var stage = 1
 var rich = true
 var mats = {}
 var moving = []
@@ -9,6 +10,8 @@ var center_y = 3.45
 var quality = 1
 var extras = []
 var groups = {}
+var colors = {}
+var palette = StandardMaterial3D.new()
 var instances = {}
 var spheres = SphereMesh.new()
 var block = BoxMesh.new()
@@ -60,7 +63,12 @@ func chunk(x):
 
 
 func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0.):
-	var key = [c, round_shape, tier, chunk(x)]
+	var custom = mats.get(c) is ShaderMaterial
+	var key = [c if custom else "", round_shape, tier, chunk(x)]
+	if not custom:
+		if not colors.has(key):
+			colors[key] = []
+		colors[key].append(Color(c))
 	if not groups.has(key):
 		groups[key] = []
 	groups[key].append(
@@ -83,20 +91,26 @@ func flush():
 		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(obj)
 	instances.clear()
+	palette.vertex_color_use_as_albedo = true
+	palette.roughness = .74
 	for key in groups:
 		var mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = spheres if key[1] else block
+		mm.use_colors = key[0] == ""
 		mm.instance_count = groups[key].size()
 		for i in mm.instance_count:
 			mm.set_instance_transform(i, groups[key][i])
+			if mm.use_colors:
+				mm.set_instance_color(i, colors[key][i])
 		var obj = MultiMeshInstance3D.new()
 		obj.multimesh = mm
 		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		obj.material_override = paint(key[0])
+		obj.material_override = palette if mm.use_colors else paint(key[0])
 		if key[2]:
 			extras.append([obj, key[2]])
 		add_child(obj)
+	colors.clear()
 	groups.clear()
 
 
@@ -167,7 +181,7 @@ func _ready():
 
 
 func skyline():
-	for i in 27:
+	for i in 27 if stage < 8 else 0:
 		var x = i * 1.52 - 19.76
 		var h = .81 + [2.5, 2.1, 1.65, 2.5, 1.91, 2.8, 2.09, 2.56][i % 8]
 		var c = ["7bb9ee", "89d7f0", "65a2e3", "90c9f8"][i % 4]
@@ -192,11 +206,13 @@ func skyline():
 			if (i + j) % 3 == 0:
 				batch(x, h - .537 - j * .486, -12.08, 1.209, .067, .244, "bce8ff", false, 1)
 				batch(x, h - .461 - j * .486, -12.0, 1.15, .122, .054, "77c5e8", false, 1)
+	if stage >= 8:
+		preload("res://scripts/district.gd").new().build(self, stage)
 	for i in 14:
 		var x = i * 3.35 - 21.2
 		var cloud = Node3D.new()
 		add_child(cloud)
-		cloud.position = Vector3(x, 4.16 + 1.35 * sin(i * 1.72), -13.)
+		cloud.position = Vector3(x, 4.16 + 1.35 * sin(i * 1.72), -18.)
 		for j in 4:
 			var tuft = part([0, 0, 0], [1.32, .56 + .503 * sin(j * .99), .856], CLOUD, 1)
 			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -207,6 +223,11 @@ func skyline():
 		grow(x, -11.48, .83 + .14 * cos(x))
 	for i in 3:
 		var car = model("car", 0, .025, -10.27, .79)
+		if stage >= 12:
+			car.scale = Vector3(.961, .689, .84)
+			for panel in car.find_children("*", "MeshInstance3D", true, false):
+				if panel.mesh.get_surface_count() > 0:
+					panel.set_surface_override_material(0, paint(["15243b", "d42438", "ffffff"][i]))
 		moving.append([car, 4, i])
 	for i in 3:
 		for s in [-1, 1]:
@@ -243,8 +264,9 @@ func plaza():
 	water.shader = preload("res://assets/shaders/water.gdshader")
 	for key in ["Water", "Jet", "Ripple"]:
 		bowl.get_node(key).material_override = water
-	for i in 16:
+	for i in 8:
 		var drop = part([0, 0, 0], [.052, .085, .052], "aeffff", 1)
+		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spray.append(drop)
 		extras.append([drop, 1 + i % 2])
 	for s in [-1, 1]:
@@ -262,7 +284,20 @@ func plaza():
 		batch(x, .427, -6.64, .819, .071, .584, W)
 		for j in 3:
 			model("sunflower", x + .22 * (j - 1), .448, -6.61, .371 + .094 * (j % 2))
-	model("podium", 0, 0, 0)
+	if stage >= 14:
+		var marble = CylinderMesh.new()
+		marble.top_radius = 4.49
+		marble.bottom_radius = 4.53
+		marble.height = .64
+		marble.radial_segments = 72
+		var plinth = MeshInstance3D.new()
+		plinth.mesh = marble
+		plinth.position.y = .32
+		plinth.material_override = ShaderMaterial.new()
+		plinth.material_override.shader = preload("res://assets/shaders/marble.gdshader")
+		add_child(plinth)
+	else:
+		model("podium", 0, 0, 0)
 	contact(0, .086, .013, 10.96, 10.93, "00583ea9")
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -281,6 +316,8 @@ func plaza():
 	ring.multimesh = mm
 	var white = StandardMaterial3D.new()
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if stage >= 14:
+		white.albedo_color = Color("f4b044" if stage == 15 else "678799")
 	ring.material_override = white
 	add_child(ring)
 

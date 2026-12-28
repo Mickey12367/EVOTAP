@@ -57,7 +57,7 @@ func run():
 		if i == 2:
 			continue
 		if i == 3:
-			await modal(450, 1030)
+			await modal(450, 1298)
 			assert(ui.page == 0)
 		if i == 0:
 			await click(main.world.cam.unproject_position(main.world.coin.position))

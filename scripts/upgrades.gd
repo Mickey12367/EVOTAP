@@ -14,8 +14,8 @@ static func power(base, n):
 	return result
 
 
-static func price(id, level, showcase):
-	var value = N.new(650 if showcase and id == 0 else R.COST[id]).mul(
+static func price(id, level, _showcase):
+	var value = N.new(R.COST[id]).mul(
 		power(N.new(R.RATE[id]), level)
 	)
 	if value.e < 2:

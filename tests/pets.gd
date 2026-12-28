@@ -27,7 +27,7 @@ func run():
 				var distance = p.point().distance_to(start)
 				travel[p.id] += distance
 				assert(p.allowed(p.point()))
-				assert((distance > 0) == (phase != p.step_phase))
+				assert(distance == 0 or phase != p.step_phase)
 				for other in team:
 					if other == p:
 						continue

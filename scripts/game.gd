@@ -15,7 +15,7 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var state = {
-	"version": 3,
+	"version": 4,
 	"level": 1,
 	"xp": 0,
 	"claimed": [],
@@ -33,7 +33,6 @@ var state = {
 	"pet_levels": [1, 1, 1, 1, 1],
 	"auto_quality": false,
 	"show_fps": false,
-	"denomination": 0,
 	"businesses": {},
 	"levels": [0, 0, 0, 0, 0],
 	"taps": 0,
@@ -63,9 +62,9 @@ func _init(show = false, fresh = false):
 		state.tutorial = true
 		state.cat_notice = true
 		state.slots = 5
-		state.denomination = 6
+		state.stage = 7
 		money = N.new(8640)
-		total = N.new(68000)
+		total = N.new()
 		state.pets = [0, 1, 2, 3, 4]
 		state.active = [0, 1, 2]
 
@@ -79,15 +78,15 @@ func quote(i, mode = 1):
 
 
 func boost(levels = state.levels):
-	return N.unpack(state.global).mul(N.new(1 + R.BOOST * levels[4]))
+	return N.unpack(state.global).mul(N.new((1 + R.BOOST * levels[4]) * current()[5]))
 
 
 func tap(levels = state.levels):
-	return boost(levels).mul(N.new((25 if showcase else R.TAP) * (1 + levels[0])))
+	return boost(levels).mul(N.new(R.TAP * (1 + levels[0])))
 
 
 func passive(levels = state.levels):
-	var v = 119.90 if showcase else 0.
+	var v = 0.
 	for i in state.active:
 		v += R.PET[int(i)]
 	return boost(levels).mul(N.new((v + R.AUTO * levels[1]) * (1 + R.BANK * levels[2])))
@@ -110,7 +109,7 @@ func hit(r = randf()):
 	streak += 1
 	idle = 0
 	state.taps += 1
-	crit = (state.taps > 1 or showcase) and r < crit_chance(state.levels)
+	crit = state.taps > 1 and r < crit_chance(state.levels)
 	if crit:
 		state.crits += 1
 	state.peak = maxi(state.peak, streak)
@@ -133,9 +132,50 @@ func tick(dt):
 		fraction = fmod(fraction, 1.)
 
 
+func current():
+	return C.DENOMINATIONS[state.stage - 1]
+
+
+func face(stage = state.stage):
+	var v = C.DENOMINATIONS[stage - 1][0]
+	if v < 1:
+		return str(roundi(v * 100)) + (" kop." if state.en else " коп.")
+	return str(int(v)) + " ₽"
+
+
+func final_stage():
+	return state.stage == C.DENOMINATIONS.size()
+
+
+func remaining():
+	if final_stage():
+		return N.new()
+	var value = N.new(C.DENOMINATIONS[state.stage][4]).sub(total)
+	return N.new() if value.m < 0 else value
+
+
+func eligible():
+	return not final_stage() and total.cmp(N.new(C.DENOMINATIONS[state.stage][4])) >= 0
+
+
 func progress():
-	var n = total.div(N.new(100000 if showcase else R.GOAL))
-	return 1. if n.e > 0 else minf(1, n.m * pow(1000, n.e))
+	if final_stage() or eligible():
+		return 1.
+	var start = current()[4]
+	var n = total.sub(N.new(start)).div(N.new(C.DENOMINATIONS[state.stage][4] - start))
+	return clampf(n.m * pow(1000, n.e), 0., 1.)
+
+
+func evolve(expected, skip = false):
+	if expected != state.stage or not eligible():
+		return false
+	while eligible():
+		state.stage += 1
+		P.event(state, "evolution")
+		if not skip:
+			break
+	save()
+	return true
 
 
 func spend(cost):
@@ -268,7 +308,12 @@ func benefit(i, increment = 0):
 		3:
 			return "%d%%" % roundi(100 * crit_chance(levels))
 		_:
-			return "×" + String.num(1 + R.BOOST * levels[4], 2).trim_suffix(".0").replace(".", ",")
+			return (
+				"×"
+				+ String.num((1 + R.BOOST * levels[4]) * current()[5], 2).trim_suffix(".0").replace(
+					".", ","
+				)
+			)
 
 
 func crit_chance(levels):

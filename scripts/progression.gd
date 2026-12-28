@@ -52,7 +52,12 @@ static func reward(g, level):
 	var tap_value = g.tap().mul(N.new(25))
 	var passive_value = g.passive().mul(N.new(10))
 	var base = passive_value if passive_value.cmp(tap_value) > 0 else tap_value
-	return base.mul(N.new(1. + .1 * level))
+	var award = base.mul(N.new(1. + .1 * level))
+	if not g.final_stage():
+		var cap = N.new((g.C.DENOMINATIONS[g.state.stage][4] - g.current()[4]) * .1)
+		if award.cmp(cap) > 0:
+			return cap
+	return award
 
 
 static func claim(g, level):

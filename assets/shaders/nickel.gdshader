@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 uniform int layer;
+uniform vec3 finish=vec3(1.0);
 uniform float detail;
 uniform float flash;
 varying vec3 local;
@@ -32,5 +33,5 @@ void fragment(){
   if(layer==4)value+=.174;
  }
  value+=.056*scuff+.125*flash*max(0.,1.-abs(p.x-.47*p.y+5.*flash-2.7)*1.8);
- ALBEDO=vec3(value)*mix(vec3(.81,.914,1.068),vec3(1.08,1.027,.958),h);
+ ALBEDO=finish*vec3(value)*mix(vec3(.81,.914,1.068),vec3(1.08,1.027,.958),h);
 }
