@@ -18,6 +18,14 @@ func run():
 	seed(1212)
 	if ver != "0.1.1":
 		m.set_team([0, 1, 2])
+	if "--repeat" in OS.get_cmdline_user_args():
+		for speed in [10, 15, 20]:
+			await sample(["repeat%d" % speed, 10, speed, 2])
+		if ver != "0.1.1":
+			m.simulate()
+			await sample(["yard", 12, 20, 2])
+		quit()
+		return
 	for spec in [
 		["idle", 300, 0, 2],
 		["regular", 300, 3, 2],
