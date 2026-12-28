@@ -235,10 +235,10 @@ def animal(id, name):
     if tabby or dog:
         for side in (-1, 1):
             egg(
-                side * w * 0.64,
+                side * w * (0.54 if tabby else 0.64),
                 neck + 0.132,
                 shoulder + 0.041,
-                w * 0.49,
+                w * (0.515 if tabby else 0.49),
                 0.169,
                 0.241 if dog else 0.193,
                 shadow if dog else fur,
@@ -414,6 +414,11 @@ def animal(id, name):
                 f = p[2] / z
                 if f < 0.26:
                     return weight(foot, shin, (f - 0.1) * 7)
+                if tabby and f > 0.65:
+                    u = min(1.0, (f - 0.65) / 0.49)
+                    return weight(
+                        key, "Chest" if front else "Body", u * u * (3 - 2 * u)
+                    )
                 return weight(shin, key, (f - 0.394) * 4.3)
 
             profile = [
@@ -426,6 +431,18 @@ def animal(id, name):
                 (1.0, 0, 1.39),
                 (1.174, 0, 0.53),
             ]
+            if tabby:
+                # Round the scapula and thigh into the parent volume.
+                profile[4:] = [
+                    (0.63, k, 1.26 if front else 1.67),
+                    (0.742, k * 0.69, 1.48 if front else 1.93),
+                    (0.84, k * 0.29, 1.61 if front else 2.01),
+                    (0.914, 0, 1.585 if front else 1.927),
+                    (1.01, 0, 1.33 if front else 1.59),
+                    (1.088, 0, 0.98),
+                    (1.151, 0, 0.54),
+                    (1.182, 0, 0.14),
+                ]
             loft(
                 [
                     (
@@ -444,7 +461,7 @@ def animal(id, name):
                 ),
                 limb,
                 "z",
-                12,
+                16 if tabby else 12,
             )
             toe = "ffb599" if ham else pale
             egg(
@@ -616,5 +633,7 @@ def animal(id, name):
 
 
 for i, key in enumerate(["ginger", "corgi", "chip", "luna", "shepherd"]):
+    if "--ginger-only" in os.sys.argv and i:
+        continue
     for field in [False, True]:
         animal(i, key)

@@ -243,12 +243,19 @@ func claim(level = 0):
 	return received
 
 
+func daily_reward():
+	var scaled = passive().mul(N.new(R.DAILY_SECONDS))
+	if scaled.e < 4:
+		scaled = N.new(roundf(scaled.m * pow(1000, scaled.e) * 100) / 100)
+	return N.new(R.DAILY) if scaled.cmp(N.new(R.DAILY)) < 0 else scaled
+
+
 func gift():
 	var day = floori(Time.get_unix_time_from_system() / 86400)
 	if state.gift >= day:
 		return false
 	state.gift = day
-	earn(N.new(R.DAILY))
+	earn(daily_reward())
 	save()
 	return true
 

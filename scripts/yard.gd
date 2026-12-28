@@ -61,7 +61,10 @@ func build(world):
 		w.batch(x, .04 if z < -4 else .06, z, 1.27, .021, .48, "84949a", true)
 		w.batch(x + .1, .045 if z < -4 else .067, z, .97, .019, .34, "b4ced4", true)
 		w.batch(x + .19, .053 if z < -4 else .076, z, .34, .01, .093, "eee7d7", true)
-	playground()
+	if w.stage == 6:
+		clock_square()
+	else:
+		playground()
 	for side in [-1, 1]:
 		for off in [0., 6., 11.]:
 			if w.stage >= 2:
@@ -274,6 +277,7 @@ func plants(s):
 
 func court():
 	if w.stage == 6:
+		w.batch(0, .043, 1.06, 8.845, .127, 6.273, "948679")
 		for i in range(-7, 8):
 			for j in 11:
 				w.batch(
@@ -286,6 +290,9 @@ func court():
 					["e9c9b2", "ffeedb", "c7cad4"][posmod(abs(i) + j, 3)]
 				)
 		return
+	# A continuous mortar bed sits just under the paving stones.
+	w.batch(0, .046, .486, 8.91, .121, 5.138, "817d76")
+	w.batch(0, .046, 3.711, 6.36, .121, 1.27, "817d76")
 	for j in 5:
 		for i in range(-3, 4):
 			if j == 4 and abs(i) == 3:
@@ -301,3 +308,65 @@ func court():
 				1.27,
 				["c9c5ba", "bcbcb5", "d2cdc1"][posmod(i * i + j * 5 + i * j, 3)]
 			)
+
+
+func clock_square():
+	# The playground parcel becomes a small civic clock with a stepped roof.
+	var x = 3.23
+	var z = -5.04
+	w.batch(x, .053, z, 2.52, .111, 1.79, "ccc6b3")
+	for i in 3:
+		w.batch(x, .154 + i * .113, z, 1.52 - i * .23, .125, 1.47 - i * .22, "f3e5cd")
+	w.batch(x, 1.54, z, .85, 2.27, .79, "b66046")
+	for side in [-1, 1]:
+		w.batch(x + .38 * side, 1.5, z + .408, .09, 2.19, .08, "ffdfad")
+	for i in 5:
+		w.batch(
+			x,
+			2.735 + i * .13,
+			z,
+			1.29 - .218 * i,
+			.138,
+			1.26 - .214 * i,
+			"304b62" if i % 2 == 0 else "46778b"
+		)
+	w.batch(x, 3.386, z, .138, .311, .138, "e5ac59", true)
+	for i in 2:
+		w.batch(
+			x,
+			2.11,
+			z + .435 + i * .043,
+			1.13 - .135 * i,
+			1.13 - .135 * i,
+			.107,
+			"273854" if not i else "fff4d7",
+			true
+		)
+	for i in 12:
+		var a = TAU * i / 12
+		w.batch(
+			x + .398 * sin(a),
+			2.11 + .398 * cos(a),
+			z + .54,
+			.042,
+			.087,
+			.024,
+			"253650",
+			false,
+			0,
+			-a
+		)
+	for a in [-1.04, .98]:
+		w.batch(
+			x + .153 * sin(a),
+			2.11 + .153 * cos(a),
+			z + .566,
+			.049,
+			.336,
+			.027,
+			"162c49",
+			false,
+			0,
+			-a
+		)
+	w.contact(x, z, .115, 1.94, 1.62)

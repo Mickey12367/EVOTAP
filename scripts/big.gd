@@ -70,3 +70,15 @@ func fmt():
 			s = String.chr(65 + n % 26) + s
 			n = floori(n / 26.) - 1
 	return String.num(x, 2).trim_suffix(".0").replace(".", ",") + s + " ₽"
+
+
+func detailed():
+	if e > 4:
+		return String.num(m, 14) + " × 10^" + str(3 * e) + " ₽"
+	var parts = ("%.2f" % (m * pow(1000, e))).split(".")
+	var major = parts[0]
+	var pos = major.length() - 3
+	while pos > 0:
+		major = major.insert(pos, " ")
+		pos -= 3
+	return major + ("," + parts[1] if parts[1] != "00" else "") + " ₽"

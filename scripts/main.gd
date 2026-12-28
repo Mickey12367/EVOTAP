@@ -21,6 +21,8 @@ func _ready():
 	if OS.has_feature("web"):
 		leave = JavaScriptBridge.create_callback(
 			func(_args):
+				if suite.running:
+					suite.restart = true
 				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
 				perf.reset()
 				game.save()
@@ -31,6 +33,7 @@ func _ready():
 		browser.document.addEventListener("visibilitychange", leave)
 
 
+var suite = preload("res://scripts/session_suite.gd").new()
 var perf = preload("res://scripts/performance.gd").new()
 var pending
 var batch_count = 0
@@ -57,6 +60,11 @@ func start(demo, clear = false, fresh = false):
 	if demo and game and not game.demo:
 		normal_game = game
 	game = Game.new(demo, fresh)
+	if (
+		OS.has_feature("web")
+		and JavaScriptBridge.eval("location.pathname.includes('/test-0.2.1/')", true)
+	):
+		game.PATH = "user://evotap-rc21"
 	if normal_game and not demo and not clear:
 		game = normal_game
 		normal_game = null
@@ -225,6 +233,8 @@ func _notification(what):
 
 
 func _process(dt):
+	if suite.running:
+		suite.tick(self)
 	game.tick(dt)
 	if (
 		OS.has_feature("web")
@@ -285,7 +295,7 @@ func size_y(i):
 
 
 func _unhandled_input(ev):
-	if not ui or ui.page >= 0 or is_instance_valid(ui.backdrop):
+	if suite.running or not ui or ui.page >= 0 or is_instance_valid(ui.backdrop):
 		return
 	if ev is InputEventMouseButton:
 		if ev.device == -1 or ev.button_index != 1:

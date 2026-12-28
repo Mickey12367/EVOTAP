@@ -14,6 +14,7 @@ const GRACE = 1.5
 const DECAY = 25
 const PET = preload("res://scripts/catalog.gd").BASE
 const DAILY = 2
+const DAILY_SECONDS = 60.
 const GOAL = 100.
 const SLOTS = 5
 const WORLDS = [["money", "egg"], ["metal", "container"], ["space", "capsule"]]

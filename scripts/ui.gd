@@ -68,7 +68,8 @@ func title(i):
 			"Удалить всё?",
 			"Питомец",
 			"Деморежим",
-			"FPS"
+			"FPS",
+			"Проверка просадки"
 		],
 		[
 			"Shop",
@@ -84,7 +85,8 @@ func title(i):
 			"Delete all?",
 			"Pet",
 			"Demo",
-			"FPS"
+			"FPS",
+			"Session stability"
 		]
 	)[i]
 
@@ -294,8 +296,36 @@ func layout():
 
 
 func fit(l, s, sz):
+	if "|" in s:
+		var parts = s.split("|", true, 1)
+		var text = parts[0] + "       " + parts[1]
+		if l.text == text:
+			return
+		fit(l, text, sz)
+		var arrow = l.get_node_or_null("EvolutionArrow")
+		if not arrow:
+			arrow = place(l, TextureRect.new(), 0, 0, 1, 1)
+			arrow.name = "EvolutionArrow"
+			arrow.texture = preload("res://assets/evolution.svg")
+			arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var fs = l.get_theme_font_size("font_size")
+		var x = (
+			(
+				l.size.x
+				+ F.get_string_size(parts[0], 0, -1, fs).x
+				- F.get_string_size(parts[1], 0, -1, fs).x
+			)
+			* .5
+		)
+		arrow.size = Vector2(1.34 * fs, 1.04 * fs)
+		arrow.position = Vector2(x, l.size.y * .51) - arrow.size * .5
+		arrow.show()
+		return
 	if l.text == s:
 		return
+	var old_arrow = l.get_node_or_null("EvolutionArrow")
+	if old_arrow:
+		old_arrow.hide()
 	l.text = s
 	l.add_theme_font_size_override(
 		"font_size",
@@ -344,7 +374,7 @@ func refresh():
 	)
 	var caption = tr2("Эволюция ", "Evolution ") + str(floori(game.progress() * 100)) + "%"
 	if game.eligible():
-		caption = tr2("Эволюция → ", "Evolve → ") + game.face(state.stage + 1)
+		caption = tr2("Эволюция|", "Evolve|") + game.face(state.stage + 1)
 	if game.final_stage():
 		caption = tr2("Мир завершён", "World complete")
 	fit(meter, caption, 55)
@@ -365,7 +395,7 @@ func animate(dt):
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
 	if tutorial.visible:
 		tutorial.position.y = size.y * .5 - 521 + 10 * sin(t * 3)
-	if is_instance_valid(preview):
+	if page == 11 and is_instance_valid(preview):
 		preview.rotation.y += dt * .68
 		preview.clock += dt
 		preview.pose()
@@ -436,7 +466,17 @@ func picture(parent, path, x, y, w, h):
 	return place(parent, tex, x, y, w, h)
 
 
+func stop_preview():
+	if not is_instance_valid(preview):
+		return
+	var view = preview.get_viewport()
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+	preview = null
+
+
 func hide_panel():
+	stop_preview()
 	var prev = popup
 	var veil = backdrop
 	popup = null
@@ -444,8 +484,6 @@ func hide_panel():
 	if not is_instance_valid(prev):
 		return
 	prev.mouse_filter = MOUSE_FILTER_IGNORE
-	for v in prev.find_children("*", "SubViewport", true, false):
-		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	prev.hide()
 	prev.queue_free()
 	veil.queue_free()
@@ -466,6 +504,7 @@ func open(i):
 	for j in selected.size():
 		selected[j].modulate = Color.WHITE if i == 2 or i == j else Color(.82, .87, 1)
 	if i == 2:
+		stop_preview()
 		if is_instance_valid(popup):
 			close_animation = create_tween()
 			close_animation.set_parallel()
@@ -483,13 +522,15 @@ func open(i):
 	backdrop = place(self, ColorRect.new(), 0, 0, 1080, 1920)
 	backdrop.color = Color("071939a8")
 	backdrop.mouse_filter = MOUSE_FILTER_STOP
-	modal_height = [1550, 1540, 0, 1430, 1305, 850, 1224, 1716, 1540, 659, 659, 1340, 1790, 1600][i]
+	modal_height = [
+		1550, 1540, 0, 1430, 1305, 850, 1224, 1716, 1540, 659, 659, 1340, 1790, 1600, 1640
+	][i]
 	popup = box(self, 65, 0, 950, modal_height, "e8f5ff", 68, 13, 16)
 	popup.pivot_offset = popup.size * .5
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, "228bfa", 49, 0, 6)
-	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7][i], 22, 11, 113)
+	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7][i], 22, 11, 113)
 	fit(label(header, "", 136, 0, 627, 128, 70, WHITE, 11), title(i), 70)
 	label(
 		button(header, 777, 14, 108, 98, "ff4757", open.bind(2), 43, 5, 6),
@@ -536,7 +577,7 @@ func open(i):
 				var next = C.DENOMINATIONS[state.stage]
 				evolve_button = row(
 					(
-						tr2("Эволюция → ", "Evolve → ")
+						tr2("Эволюция|", "Evolve|")
 						+ game.face(state.stage + 1)
 						+ "   ·   ×"
 						+ str(next[5])
@@ -560,9 +601,11 @@ func open(i):
 			demo_panel()
 		13:
 			benchmark()
+		14:
+			suite_panel()
 		4:
 			icon(popup, 8, 387, 181, 176)
-			label(popup, "EVOTAP  v0.2.0", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.2.1", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -599,7 +642,7 @@ func open(i):
 			if state.gift >= floori(Time.get_unix_time_from_system() / 86400):
 				row(tr2("Получено • до завтра!", "Claimed • see you tomorrow!"))
 			else:
-				row(tr2("Забрать  +", "Claim  +") + game.N.new(game.R.DAILY).fmt(), claim, MINT)
+				row(tr2("Забрать  +", "Claim  +") + game.daily_reward().detailed(), claim, MINT)
 		6:
 			world_map()
 		7:
@@ -936,12 +979,20 @@ func inspect_pet():
 	var cam = Camera3D.new()
 	view.add_child(cam)
 	cam.rotation.x = -.224
-	cam.position = Vector3(0, [.72, .66, .43, .67, .91][id], 0) + cam.basis.z * 6
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = [2.19, 2.14, 1.46, 2.24, 2.86][id]
 	preview = preload("res://scripts/animal.gd").new()
 	view.add_child(preview)
 	preview.setup(id, preview.material(), 0, true)
+	# Swept radius about the rig pivot, including the tail. Fit both axes.
+	var mesh = preview.find_children("*", "MeshInstance3D", true, false)[0]
+	var bounds = mesh.mesh.get_aabb()
+	var radius = 0.
+	for j in 8:
+		var point = bounds.get_endpoint(j)
+		radius = maxf(radius, Vector2(point.x, point.z).length())
+	cam.position = Vector3(0, bounds.get_center().y, 0) + cam.basis.z * 6
+	var vertical = bounds.size.y * cos(cam.rotation.x) + 2 * radius * absf(sin(cam.rotation.x))
+	cam.size = maxf(vertical, 2 * radius * view.size.y / view.size.x) * 1.12
 	var image = place(panel, TextureRect.new(), 0, 0, 836, 652)
 	image.texture = view.get_texture()
 	text_at(
@@ -1051,7 +1102,7 @@ func profile():
 			if j == 2:
 				stats_money = value
 		if legacy:
-			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.2.0", "* Since version 0.2.0"))
+			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.2.1", "* Since version 0.2.1"))
 		return
 	if tab == 2:
 		rewards()
@@ -1232,7 +1283,18 @@ func demo_panel():
 	action(popup, 50, row_y, 416, 107, tr2("+1 уровень", "+1 level"), demo_level, MINT)
 	action(popup, 480, row_y, 420, 107, tr2("Награды", "Rewards"), demo_rewards, MINT)
 	row_y += 140
-	row(tr2("Тест FPS · iPhone", "FPS test · iPhone"), open.bind(13))
+	action(popup, 50, row_y, 400, 112, tr2("Тест FPS", "FPS test"), open.bind(13))
+	action(
+		popup,
+		461,
+		row_y,
+		438,
+		112,
+		tr2("Проверка просадки", "Session stability"),
+		open.bind(14),
+		"7151bd"
+	)
+	row_y += 136
 	row(title(7), open.bind(7))
 	row(tr2("В обычную игру", "Exit demo"), controller.switch_mode, "7952cc")
 
@@ -1400,7 +1462,7 @@ func settings():
 		row_y += 230 if j == 3 else 137
 	row_y = 1536
 	row(title(9), open.bind(9), "f75465")
-	label(popup, "EVOTAP  0.2.0", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.2.1", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func set_quality(q):
@@ -1413,7 +1475,7 @@ func claim():
 	if game.gift():
 		open(2)
 		audio.play(4, state)
-		flash("+" + game.N.new(game.R.DAILY).fmt())
+		flash("+" + game.daily_reward().detailed())
 	else:
 		flash(tr2("Уже получено", "Already claimed"))
 
@@ -1502,3 +1564,75 @@ func benchmark():
 func change_scale(factor):
 	controller.perf.scale_3d = factor
 	open(13)
+
+
+func suite_panel():
+	if not game.demo:
+		return
+	var suite = controller.suite
+	row(
+		tr2("Все сценарии · 14 мин 05 с", "All scenarios · 14 min 05 s"),
+		suite.begin.bind(controller, false),
+		MINT
+	)
+	row(
+		tr2("Только запись D · 2 мин 20 с", "Replay D only · 2 min 20 s"),
+		suite.begin.bind(controller, true)
+	)
+	text_at(
+		popup,
+		55,
+		row_y,
+		840,
+		74,
+		37,
+		tr2("1 ₽ · Рыжик · высокая · лимит 60", "1 ₽ · Ginger · High · cap 60")
+	)
+	row_y += 78
+	text_at(
+		popup,
+		55,
+		row_y,
+		840,
+		74,
+		36,
+		tr2(
+			"Не сворачивайте игру. STOP завершит тест.", "Keep this tab visible. STOP ends the run."
+		)
+	)
+	row_y += 87
+	var field = place(popup, TextEdit.new(), 55, row_y, 840, 761)
+	field.editable = false
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.add_theme_stylebox_override("read_only", style("142c51", 25))
+	field.add_theme_font_size_override("font_size", 32)
+	field.add_theme_color_override("font_readonly_color", Color.WHITE)
+	field.text = (
+		suite.summary()
+		if suite.reports.size()
+		else tr2(
+			"Прогрев 5 с перед каждым тестом.\n\nБаза 20 с\nA   Без окон\nB   Осмотр кота\nC   Подарок без получения и с ним\nD   Демо, магазин, кот, подарок, рост\nE   20 осмотров подряд\n\nРезультаты появятся здесь.",
+			"5 s warmup before each test.\n\n20 s baseline\nA   No windows\nB   Cat preview\nC   Gift with and without claim\nD   Demo, shop, cat, gift, growth\nE   20 previews\n\nResults appear here."
+		)
+	)
+	row_y += 793
+	action(
+		popup,
+		55,
+		row_y,
+		415,
+		112,
+		tr2("Копировать", "Copy"),
+		func():
+			DisplayServer.clipboard_set(field.text)
+			field.select_all()
+	)
+	action(
+		popup,
+		480,
+		row_y,
+		415,
+		112,
+		tr2("Кадры JSON", "JSON frames"),
+		func(): field.text = JSON.stringify(suite.reports)
+	)
