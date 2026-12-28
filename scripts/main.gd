@@ -8,6 +8,7 @@ var autosave = 0.
 var effects = []
 var elapsed = 0.
 var impact
+var normal_game
 var leave
 
 
@@ -42,8 +43,13 @@ func start(demo, clear = false, fresh = false):
 		world.queue_free()
 		ui.get_parent().queue_free()
 	effects.clear()
+	if demo and game and not game.demo:
+		normal_game = game
 	game = Game.new(demo, fresh)
-	if clear:
+	if normal_game and not demo and not clear:
+		game = normal_game
+		normal_game = null
+	elif clear:
 		game.save()
 	else:
 		game.restore()
@@ -65,7 +71,7 @@ func start(demo, clear = false, fresh = false):
 	get_viewport().size_changed.connect(ui.layout)
 	apply_settings()
 	for i in 3:
-		var l = ui.label(ui.effects_layer, "", 0, 0, 391, 79, 51, "ffffff", 11)
+		var l = ui.label(ui.effects_layer, "", 0, 0, 346, 68, 51, "ffffff", 11)
 		l.pivot_offset = l.size * .5
 		l.hide()
 		effects.append({"l": l, "life": 0.})
@@ -118,7 +124,11 @@ func stress():
 
 func switch_mode():
 	game.save()
+	var language = game.state.en
 	start(!game.demo)
+	if game.demo and language:
+		game.state.en = language
+		ui.build()
 
 
 func reset():
@@ -182,13 +192,13 @@ func _process(dt):
 		a.life -= dt
 		a.l.visible = a.life > 0
 		a.l.modulate.a = clampf(a.life * 9, 0, 1)
-		a.l.position.y -= dt * 90
+		a.l.position.y -= dt * 28
 
 
 func show_sum():
 	var item = effects[lane]
 	var amount = "+" + pending.fmt() + (" ×%d" % batch_count if batch_count > 1 else "")
-	item.l.position = Vector2([8, 681, 345][lane], size_y(lane))
+	item.l.position = Vector2([9, 725, 367][lane], size_y(lane))
 	item.l.add_theme_color_override("font_color", Color.GOLD if critical else Color.WHITE)
 	ui.fit(item.l, amount, 54)
 	item.l.show()
@@ -202,7 +212,7 @@ func show_sum():
 
 func size_y(i):
 	var y = world.cam.unproject_position(world.coin.position).y - ui.position.y
-	return y - 321 if i == 2 else y - 221
+	return maxf(526, y - 325) if i == 2 else maxf(546, y - 208)
 
 
 func _unhandled_input(ev):
@@ -245,6 +255,7 @@ func strike(x):
 	pending = pending.add(v) if pending else v
 	critical = critical or game.crit
 	var center = world.cam.unproject_position(world.coin.position)
+	impact.premium = world.rich
 	impact.burst(
 		center - ui.position,
 		game.crit,

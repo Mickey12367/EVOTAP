@@ -66,6 +66,8 @@ func set_pets(ids, arrival = false):
 		var scale_factor = (
 			C.SIZE[id] * (1.24 if ids.size() == 1 else 1.04 if ids.size() < 4 else .877)
 		)
+		if id == 4 and rich:
+			scale_factor = minf(scale_factor, 1.052)
 		pet.scale = Vector3.ONE * scale_factor
 		pet.radius = C.RADIUS[id] * scale_factor
 		pet.position = Vector3(points[j][0], pet.ground_y, points[j][1])

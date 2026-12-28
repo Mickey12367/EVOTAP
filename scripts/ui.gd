@@ -33,6 +33,7 @@ var dot
 var tutorial
 var shown_level
 var notices = []
+var quote_key = []
 var notice_time = 0.
 var mode = 1
 var tab = 0
@@ -325,7 +326,7 @@ func refresh():
 	dot.visible = P.pending(state) > 0
 	tutorial.visible = not state.tutorial and page < 0
 	if is_instance_valid(stats_money):
-		stats_money.text = game.money.fmt()
+		fit(stats_money, game.money.fmt(), 42)
 	if is_instance_valid(pet_cost):
 		update_cost()
 
@@ -362,7 +363,11 @@ func animate(dt):
 		notice.text = ""
 		if notices:
 			move_child(notice, -1)
-			fit(notice, notices.pop_front(), 42)
+			var message = notices.pop_front()
+			notice.add_theme_color_override(
+				"font_color", Color("eeaffe") if message.begins_with("+") else Color("ffef99")
+			)
+			fit(notice, message, 42)
 			notice_time = 1.65
 	notice.position.y = maxf(0, popup.position.y - 78) if page >= 0 and popup else 382
 	notice.modulate.a = clampf(notice_time * 4, 0, 1)
@@ -436,6 +441,7 @@ func hide_panel():
 func open(i):
 	rarity_badges.clear()
 	shop_lines.clear()
+	quote_key = []
 	if page != i and not (i == 1 and page == 11):
 		tab = 0
 	notice_time = 0.
@@ -501,8 +507,22 @@ func open(i):
 		3:
 			var city = box(popup, 55, 198, 840, 341, "84dcff", 42)
 			city.clip_children = CLIP_CHILDREN_ONLY
-			picture(city, "square", 0, -24, 840, 384)
-			label(city, tr2("Империя денег", "Money Empire"), 0, 196, 840, 90, 59, WHITE, 14)
+			picture(city, "square" if world.rich else "yard", 0, -24, 840, 384)
+			label(
+				city,
+				(
+					tr2("Городская площадь", "City square")
+					if world.rich
+					else tr2("Старый двор", "Old yard")
+				),
+				0,
+				196,
+				840,
+				90,
+				59,
+				WHITE,
+				14
+			)
 			row_y = 566
 			row(tr2("Этап ", "Stage ") + str(int(state.stage)) + "  ·  " + meter.text)
 			row(tr2("Всего  ", "Total  ") + game.total.fmt())
@@ -519,7 +539,11 @@ func open(i):
 			label(popup, "EVOTAP  v0.1.2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
-				tr2("Каждый клик меняет мир.", "Every tap changes the world."),
+				(
+					tr2("Демо · прогресс не сохраняется", "Demo · progress is temporary")
+					if game.demo
+					else tr2("Каждый клик меняет мир.", "Every tap changes the world.")
+				),
 				55,
 				431,
 				840,
@@ -610,6 +634,10 @@ func buy_mode(amount):
 
 
 func refresh_shop():
+	var snapshot = [game.money.pack(), state.levels.duplicate(), mode]
+	if quote_key == snapshot:
+		return
+	quote_key = snapshot
 	fit(shop_balance, tr2("Баланс    ", "Balance    ") + game.money.fmt(), 52)
 	for i in shop_lines.size():
 		var line = shop_lines[i]
@@ -1070,9 +1098,12 @@ func rename_player(edit):
 
 
 func collect(level):
+	var before = game.money
 	if game.claim(level):
 		open(8)
-		flash(tr2("Награда получена!", "Reward claimed!"))
+		flash(
+			"+" + game.money.sub(before).fmt() + tr2(" · Награда получена!", " · Reward claimed!")
+		)
 
 
 func rewards():
@@ -1209,7 +1240,7 @@ func world_percent():
 func world_map():
 	var city = button(popup, 54, 197, 842, 437, "213c70", open.bind(2), 43, 0, 10)
 	city.clip_children = CLIP_CHILDREN_ONLY
-	picture(city, "square", 0, -39, 842, 386)
+	picture(city, "square" if world.rich else "yard", 0, -39, 842, 386)
 	box(city, 0, 309, 842, 143, "153160", 30)
 	label(city, tr2("Империя денег", "Money Empire"), 0, 216, 842, 92, 62, WHITE, 14)
 	map_title = label(city, world_percent(), 0, 326, 842, 94, 44)
@@ -1284,7 +1315,7 @@ func settings():
 		elif j == 3:
 			var options = tr2(["Низкая", "Средняя", "Высокая"], ["Low", "Medium", "High"])
 			for i in 3:
-				var active = i == state.quality
+				var active = i == state.quality and not state.auto_quality
 				var choice = button(
 					item,
 					22 + 272 * i,

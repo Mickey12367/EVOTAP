@@ -59,6 +59,7 @@ func run():
 	m.game.hit(1)
 	ui.refresh()
 	await shot("level")
+	await wait_for(46)
 	m.game.earn(m.game.N.new(5))
 	ui.open(1)
 	await shot("purchase")
@@ -126,6 +127,7 @@ func run():
 		cam.position = Vector3(0, 0, -4) + cam.basis.z * 30
 		await shot("plan%d" % j)
 	m.simulate()
+	m.game.state.tutorial = true
 	m.set_team(range(5))
 	for dim in [
 		Vector2i(360, 800),
@@ -140,6 +142,11 @@ func run():
 	]:
 		root.size = dim
 		await shot("screen%d" % dim.x + ("short" if dim.y == 722 else ""), 4)
+	m.game.state.show_fps = true
+	for frame in 36:
+		m.strike(.06)
+		await process_frame
+	await shot("taps", 1)
 	m.ui.change("en")
 	await shot("en-settings")
 	for j in [0, 1, 8, 12]:

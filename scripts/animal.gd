@@ -65,6 +65,8 @@ func point():
 
 func allowed(p):
 	if rich:
+		if id == 4 and absf(p.x) < 1.9 and p.y < .56:
+			return false
 		return p.length() <= 4.36 - radius and p.y >= -.36
 	if p.y > 3.013 - radius and absf(p.x) > 3.14 - radius:
 		return false
