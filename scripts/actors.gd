@@ -1,9 +1,7 @@
 extends "res://scripts/town.gd"
-const PETS = [
-	preload("res://assets/cat.glb"),
-	preload("res://assets/dog.glb"),
-	preload("res://assets/ham.glb")
-]
+const Animal = preload("res://scripts/animal.gd")
+const C = preload("res://scripts/catalog.gd")
+var coat = Animal.material()
 var coin
 var pets = []
 var time_idle = 0.
@@ -12,14 +10,11 @@ var tilt = 0.
 var joy = 0.
 var coin_shadow
 var metals = []
-var species = []
-var base_positions = []
-var pet_shadows = []
 
 
 func setup(demo, active):
 	coin = Node3D.new()
-	var model = preload("res://assets/coin.glb").instantiate()
+	var model = load("res://assets/" + C.DENOMINATIONS[6 if demo else 0][2] + ".glb").instantiate()
 	add_child(coin)
 	coin.add_child(model)
 	model.rotation.x = PI / 2
@@ -30,7 +25,11 @@ func setup(demo, active):
 		if key.begins_with("One"):
 			n.visible = !demo
 		var mat = ShaderMaterial.new()
-		mat.shader = preload("res://assets/shaders/mint.gdshader")
+		mat.shader = (
+			preload("res://assets/shaders/mint.gdshader")
+			if demo
+			else preload("res://assets/shaders/nickel.gdshader")
+		)
 		var layer = {"Field": 0, "Recess": 1, "Reed": 3, "Fillet": 4}.get(key, 5)
 		if key.ends_with("Shade"):
 			layer = 1
@@ -40,112 +39,77 @@ func setup(demo, active):
 		n.material_override = mat
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		metals.append(mat)
-	coin_shadow = contact(0, 0, .65, 3.8, 2.4, "005e736e")
-	for slot in active.size():
-		var i = int(active[slot])
-		var pet = make_pet(i)
+	coin_shadow = contact(0, 0, .66 if rich else .13, 3.8, 2.4, "005e736e" if rich else "332c348b")
+	set_pets(active)
+
+
+func set_pets(ids, arrival = false):
+	for pet in pets:
+		pet.shadow.queue_free()
+		pet.queue_free()
+	pets.clear()
+	var points = [
+		[],
+		[[0, 1.64]],
+		[[-2, .85], [2, .85]],
+		[[-2.39, .31], [2.39, .31], [0, 2.24]],
+		[[-2.45, .14], [2.45, .14], [-1.28, 2.22], [1.28, 2.22]],
+		[[-2.66, .08], [2.66, .08], [0, .2], [-1.39, 2.24], [1.39, 2.24]]
+	][ids.size()]
+	for j in ids.size():
+		var id = int(ids[j])
+		var pet = Animal.new()
 		add_child(pet)
-		var positions = [
-			[],
-			[Vector2(0, 1.93)],
-			[Vector2(-2.44, .55), Vector2(2.44, .55)],
-			[Vector2(-2.61, .25), Vector2(2.61, .25), Vector2(0, 2.53)]
-		]
-		var at = (
-			positions[active.size()][slot]
-			if active.size() <= 3
-			else Vector2(
-				(slot % 2 * 2 - 1) * 2.68 if slot < 2 else (slot - 3) * 1.87,
-				-.68 if slot < 2 else 2.15
-			)
+		pet.setup(id, coat, j)
+		pet.rich = rich
+		pet.ground_y = .65 if rich else .121
+		var scale_factor = (
+			C.SIZE[id] * (1.24 if ids.size() == 1 else 1.04 if ids.size() < 4 else .877)
 		)
-		pet.position = Vector3(at.x, 1.827, at.y)
-		base_positions.append(pet.position)
+		pet.scale = Vector3.ONE * scale_factor
+		pet.radius = C.RADIUS[id] * scale_factor
+		pet.position = Vector3(points[j][0], pet.ground_y, points[j][1])
+		pet.rotation.y = -signf(pet.position.x) * .46 if absf(pet.position.x) > .1 else .43
+		if arrival and ids.size() == 1 and id == 0:
+			pet.state = pet.ARRIVE
+			pet.aim = pet.point()
+			pet.remain = 9.
+			pet.position = Vector3(-3.92, .025, -3.79)
+			pet.rotation.y = .9
+		pet.shadow = contact(
+			pet.position.x,
+			pet.position.z,
+			pet.ground_y + .009,
+			pet.radius * 1.94,
+			pet.radius * 2.88,
+			"171a29ad"
+		)
+		pet.pose()
 		pets.append(pet)
-		species.append(i)
-		pet_shadows.append(contact(at.x, at.y, .666, 2.59, 1.49, "04565eb3"))
-
-
-func make_pet(i):
-	var pet = PETS[i].instantiate()
-	for n in pet.get_children():
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for s in n.mesh.get_surface_count():
-			var color = n.mesh.surface_get_material(s).albedo_color
-			var key = "fur" + color.to_html()
-			if not mats.has(key):
-				var m = ShaderMaterial.new()
-				m.shader = preload("res://assets/shaders/porcelain.gdshader")
-				m.set_shader_parameter("tint", color)
-				m.set_shader_parameter("gloss", .6)
-				mats[key] = m
-			n.set_surface_override_material(s, mats[key])
-	return pet
 
 
 func react(x = 0., celebrate = false):
-	time_idle = 0.
 	tilt = x
 	kick = 1.
-	if celebrate:
-		joy = 1.
+	joy = float(celebrate)
 
 
 func _process(dt):
 	super(dt)
-	time_idle += dt
-	kick = maxf(0, kick - dt * 6)
-	joy = maxf(0, joy - dt * 1.97)
+	var previous = kick
+	kick = maxf(0, kick - dt * 5.2)
+	if previous > 0 and not rich:
+		for m in metals:
+			m.set_shader_parameter("flash", kick)
 	var pulse = kick * cos((1 - kick) * 5)
 	var hover = sin(time * 1.81)
-	coin.position.y = center_y + 1.429 + .082 * hover
+	coin.position = Vector3(0, center_y + 1.329 + .069 * hover, -.16 * kick)
 	coin.rotation = Vector3(
 		-.294 + .031 * cos(time),
-		.453 + .045 * sin(time * .89) + tilt * pulse,
+		.421 + .045 * sin(time * .89) + tilt * pulse,
 		.025 * sin(time) - .067 * pulse
 	)
-	coin.scale = Vector3.ONE * (1.006 - (.097 + joy * .03) * pulse)
+	coin.scale = Vector3.ONE * (1.006 - (.083 + joy * .03) * pulse)
 	coin_shadow.scale = Vector3.ONE * (1. - .058 * hover + pulse * .084)
-	for i in pets.size():
-		animate_pet(i)
-
-
-func animate_pet(i):
-	var o = pets[i]
-	var id = species[i]
-	var t = time * (2.45 + id * .243) + i * 2.7
-	var sleep = time_idle > 28
-	var hop = pow(maxf(0, cos(t * .41)), 16.)
-	var cheer = sin(joy * PI)
-	var wag = sin(t * (4.1 if id == 1 else 1.45))
-	var wash = pow(maxf(0, cos(t * .31)), 17.) if id == 0 and time_idle > 4 and not sleep else 0.
-	var wave = .12 * sin(t) + (.39 if id == 1 else .27) * hop + .143 * sin(kick * PI) + .482 * cheer
-	var base = base_positions[i]
-	o.position.y = 1.559 if sleep else base.y + wave
-	o.rotation = Vector3(
-		-.164 + .05 * wash,
-		signf(-o.position.x) * .31 + .087 * sin(t * .4),
-		.154 * cos(t) + signf(base.x) * .138 + .18 * cheer + .145 * wash
-	)
-	o.scale = Vector3.ONE * (1.119 if pets.size() == 1 else 1.04 if pets.size() < 4 else .83)
-	if id == 2:
-		o.scale.x *= 1. + .067 * sin(t * 1.3)
-	pet_shadows[i].scale = Vector3.ONE * (1. - .28 * wave)
-	for side in ["L", "R"]:
-		var sign_side = 1 if side == "R" else -1
-		o.get_node("Eye" + side).scale.y = (
-			.071 if sleep or sin(t * .63) > .991 or wash > .65 else 1.
-		)
-		o.get_node("Ear" + side).rotation.z = sign_side * (.125 * sin(t * 1.6) + .22 * cheer)
-		var hand = o.get_node("Hand" + side)
-		var lift = wash * (.341 + .107 * wag) if side == "L" else 0.
-		hand.position.y = (
-			-.346 + lift + .242 * cheer + (.093 * sin(t * 2.2 + i + sign_side) if id == 2 else .0)
-		)
-		hand.position.x = sign_side * (.627 - lift * .68)
-		hand.position.z = .641 + lift * .43
-	o.get_node("Tail").rotation.z = wag * (.74 if id == 1 else .32)
-	if id == 1:
-		o.get_node("Tongue").scale.y = 1. + .451 * sin(t * 2.83)
-	if id == 2:
-		o.get_node("Nose").position.y = .073 + .029 * wag
+	for pet in pets:
+		pet.advance(minf(.1, dt), pets, quality)

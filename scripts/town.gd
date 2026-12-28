@@ -1,4 +1,5 @@
 extends Node3D
+var rich = true
 var mats = {}
 var moving = []
 var sun = DirectionalLight3D.new()
@@ -35,6 +36,7 @@ func model(key, x, y, z, s = 1.):
 	o.position = Vector3(x, y, z)
 	o.scale = Vector3.ONE * s
 	if key in ["sunflower", "bench"]:
+		key += str(chunk(x))
 		if not instances.has(key):
 			instances[key] = []
 		instances[key].append(o)
@@ -53,8 +55,12 @@ func part(p, d, c, k = 0, a = 0.):
 
 
 # Tiles, windows, hedges and grass are batched by mesh, tint and detail tier.
+func chunk(x):
+	return signf(x) if absf(x) > 5.75 else 0
+
+
 func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0.):
-	var key = [c, round_shape, tier]
+	var key = [c, round_shape, tier, chunk(x)]
 	if not groups.has(key):
 		groups[key] = []
 	groups[key].append(
@@ -74,6 +80,7 @@ func flush():
 			nodes[i].queue_free()
 		var obj = MultiMeshInstance3D.new()
 		obj.multimesh = mm
+		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(obj)
 	instances.clear()
 	for key in groups:
@@ -85,6 +92,7 @@ func flush():
 			mm.set_instance_transform(i, groups[key][i])
 		var obj = MultiMeshInstance3D.new()
 		obj.multimesh = mm
+		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		obj.material_override = paint(key[0])
 		if key[2]:
 			extras.append([obj, key[2]])
@@ -118,8 +126,8 @@ func layout_world():
 
 
 func _ready():
-	spheres.radial_segments = 16
-	spheres.rings = 9
+	spheres.radial_segments = 10
+	spheres.rings = 5
 	spheres.height = 1.
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -149,9 +157,12 @@ func _ready():
 	ground = part([0, -.17, 10], [80, .32, 46], "78d841")
 	ground.material_override = ShaderMaterial.new()
 	ground.material_override.shader = preload("res://assets/shaders/turf.gdshader")
-	skyline()
-	plaza()
-	garden()
+	if rich:
+		skyline()
+		plaza()
+		garden()
+	else:
+		preload("res://scripts/yard.gd").new().build(self)
 	flush()
 
 
@@ -160,27 +171,27 @@ func skyline():
 		var x = i * 1.52 - 19.76
 		var h = .81 + [2.5, 2.1, 1.65, 2.5, 1.91, 2.8, 2.09, 2.56][i % 8]
 		var c = ["7bb9ee", "89d7f0", "65a2e3", "90c9f8"][i % 4]
-		batch(x, h / 2, -11.62, 1.422, h, 1.14, c)
-		batch(x, h, -11.62, 1.51, .125, 1.28, "bce8ff")
+		batch(x, h / 2, -12.72, 1.422, h, 1.14, c)
+		batch(x, h, -12.72, 1.51, .125, 1.28, "bce8ff")
 		if i % 2:
-			batch(x + .17, h + .21, -11.5, .71, .36, .723, c, false, 1)
+			batch(x + .17, h + .21, -12.6, .71, .36, .723, c, false, 1)
 		for j in 4:
 			for s in [-1, 0, 1]:
 				batch(
-					x + s * .392, h - .352 - j * .486, -11.039, .264, .307, .041, "bce8ff", false, 1
+					x + s * .392, h - .352 - j * .486, -12.139, .264, .307, .041, "bce8ff", false, 1
 				)
 				batch(
 					x + s * .392,
 					h - .352 - j * .486,
-					-11.008,
+					-12.108,
 					.209,
 					.266,
 					.033,
 					["ffdf95", "579bd7", "b2efff"][(i + j + s + 3) % 3]
 				)
 			if (i + j) % 3 == 0:
-				batch(x, h - .537 - j * .486, -10.98, 1.209, .067, .244, "bce8ff", false, 1)
-				batch(x, h - .461 - j * .486, -10.9, 1.15, .122, .054, "77c5e8", false, 1)
+				batch(x, h - .537 - j * .486, -12.08, 1.209, .067, .244, "bce8ff", false, 1)
+				batch(x, h - .461 - j * .486, -12.0, 1.15, .122, .054, "77c5e8", false, 1)
 	for i in 14:
 		var x = i * 3.35 - 21.2
 		var cloud = Node3D.new()
@@ -193,9 +204,9 @@ func skyline():
 			tuft.position = Vector3((j - 1.5) * .49, .067 * (j % 3), 0)
 		moving.append([cloud, 0])
 	for x in [-17, -12, -8.7, -5.7, -1.47, .47, 1.9, 4.84, 8.35, 11.43, 16.3]:
-		grow(x, -9.6, .83 + .14 * cos(x))
+		grow(x, -11.48, .83 + .14 * cos(x))
 	for i in 3:
-		var car = model("car", 0, .025, -8.59, .79)
+		var car = model("car", 0, .025, -10.27, .79)
 		moving.append([car, 4, i])
 	for i in 3:
 		for s in [-1, 1]:
@@ -205,7 +216,7 @@ func skyline():
 
 
 func plaza():
-	batch(0, .01, -8.55, 48, .032, 1.39, "9cabce")
+	batch(0, .01, -10.27, 48, .032, 1.39, "9cabce")
 	batch(0, .005, -4.91, 48, .04, 2.1, "c1bdce")
 	for i in range(-23, 24):
 		for j in range(3):
@@ -220,11 +231,14 @@ func plaza():
 			)
 		for z in [-6.01, -3.81]:
 			batch(i, .051, z, .985, .137, .174, "f6ebdf")
-	var bank = model("bank", -3.029, 0, -8.07, 1.077)
+	var bank = model("bank", -3.029, 0, -7.91, 1.077)
 	bank.rotation.y = .075
 	contact(-3.06, -7.27, .061, 4.3, 1.97)
-	bowl = model("fountain", 3.39, 0, -7.792, 1.01)
-	contact(3.39, -7.73, .064, 3.05, 2.74)
+	batch(3.39, .04, -7.72, 3.54, .12, 3.29, "ebdde1")
+	for j in range(-2, 3):
+		batch(3.39 + j * .68, .105, -7.72, .664, .028, 3.18, "f8edf3")
+	bowl = model("fountain", 3.39, .12, -7.72, 1.01)
+	contact(3.39, -7.73, .13, 3.05, 2.74)
 	var water = ShaderMaterial.new()
 	water.shader = preload("res://assets/shaders/water.gdshader")
 	for key in ["Water", "Jet", "Ripple"]:
@@ -240,7 +254,7 @@ func plaza():
 		model("bench", s * 4.154, .07, -4.41, 1.01).rotation.y = -s * .217
 		contact(s * 4.154, -4.41, .061, 1.924, 1.06)
 		for x in [6.8, 12.41, 16.4]:
-			model("bench", x * s, 0, -3.32)
+			model("bench", x * s, .05, -4.43)
 			model("lamp", (x + 1.159) * s, 0, -4.72)
 			grow((x + .616) * s, -6.823, .91)
 	for x in [-4.25, -1.91]:
@@ -295,7 +309,7 @@ func garden():
 			var z = -2.044 + floorf(j / 8.) * 2.954 + .693 * sin(j * 1.73 + s)
 			if x * x + z * z > 23.65 and (j % 4 != 2 or absf(x) < 5):
 				model("sunflower", x, 0, z, .721 + sin(j) * .16)
-		model("sunflower", s * 4.602, 0, .49, 1.)
+		model("sunflower", s * 4.84, 0, .49, 1.)
 		for j in 191:
 			var x = s * fmod(j * 1.3987, 16.)
 			var z = fmod(j * .681, 12.) - 3.52
@@ -329,6 +343,8 @@ func set_quality(q):
 	sun.shadow_blur = 1.6 if quality == 2 else 1.
 	for a in extras:
 		a[0].visible = quality >= a[1]
+	if not bowl:
+		return
 	for n in ["Water", "Jet", "Ripple"]:
 		bowl.get_node(n).visible = quality > 0 or n != "Ripple"
 
