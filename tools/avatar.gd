@@ -15,7 +15,7 @@ func run():
 	cam.environment = Environment.new()
 	cam.environment.background_mode = Environment.BG_COLOR
 	cam.environment.background_color = Color.TRANSPARENT
-	for i in 5:
+	for i in 30:
 		var pet = load("res://scripts/animal.gd").new()
 		pet.setup(i, pet.material(), 0, true)
 		root.add_child(pet)
@@ -23,8 +23,18 @@ func run():
 		pet.clock = .25
 		pet.pose()
 		cam.rotation.x = -.19
-		cam.size = [1.16, 1.28, .936, 1.22, 1.48][i]
-		cam.position = Vector3(0, [.90, .85, .448, .85, 1.205][i], .44) + cam.basis.z * 6.
+		cam.size = [1.21, 1.31, .936, 1.22, 1.48][pet.rig_id]
+		if i == 6:
+			cam.size = 1.79
+		if i in [9, 21, 28]:
+			cam.size *= 1.33
+		cam.position = (
+			pet.sk.global_transform * pet.sk.get_bone_global_pose(pet.bone.Head).origin
+			+ Vector3(0, .064, 0)
+			+ cam.basis.z * 6.
+		)
+		if i == 6:
+			cam.position.y += .20
 		for j in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw

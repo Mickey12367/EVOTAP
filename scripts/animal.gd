@@ -4,13 +4,7 @@ enum { IDLE, WALK, SIT, LIE_DOWN, REST, SLEEP, LOOK_AROUND, GROOM, PLAY, INTERAC
 const DUR = [
 	[3, 10], [3, 12], [5, 20], [1, 1.35], [10, 30], [20, 60], [3, 6], [3, 7], [3, 6], [3, 6], [2, 9]
 ]
-const MODELS = [
-	preload("res://assets/ginger.glb"),
-	preload("res://assets/corgi.glb"),
-	preload("res://assets/chip.glb"),
-	preload("res://assets/luna.glb"),
-	preload("res://assets/shepherd.glb")
-]
+var rig_id
 var id
 var sk
 var bone = {}
@@ -48,11 +42,12 @@ static func material():
 
 func setup(species, mat, index = 0, detail = false):
 	id = species
+	rig_id = C.RIG[id]
 	rng.seed = randi() + index * 123
 	clock = rng.randf_range(0, 6)
 	remain = rng.randf_range(3., 9.)
 	var model = (
-		(load("res://assets/" + C.MESH[id] + "_detail.glb") if detail else MODELS[id]).instantiate()
+		load("res://assets/" + C.MESH[id] + ("_detail" if detail else "") + ".glb").instantiate()
 	)
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -70,7 +65,7 @@ func point():
 
 func allowed(p):
 	if rich:
-		if id == 4 and absf(p.x) < 1.9 and p.y < .56:
+		if C.RADIUS[id] >= 1.1 and absf(p.x) < 1.9 and p.y < .56:
 			return false
 		return p.length() <= 4.36 - radius and p.y >= -.36
 	if p.y > 3.013 - radius and absf(p.x) > 3.14 - radius:
@@ -154,10 +149,10 @@ func advance(dt, team, tier):
 	var yaw = rotation.y
 	if walking or state == INTERACT:
 		facing = atan2(diff.x, diff.y)
-		rotation.y = rotate_toward(rotation.y, facing, dt * (3.25 if id == 2 else 2.27))
+		rotation.y = rotate_toward(rotation.y, facing, dt * (3.25 if rig_id == 2 else 2.27))
 	turn = angle_difference(yaw, rotation.y)
 	if absf(turn) > .0001:
-		step_phase += absf(turn) * [.99, 1.31, 1.15, .99, .87][id]
+		step_phase += absf(turn) * [.99, 1.31, 1.15, .99, .87][rig_id]
 	var ds = 0.
 	if walking and absf(angle_difference(rotation.y, facing)) < .09:
 		var cap = C.SPEED[id] * (1.78 if state in [PLAY, ARRIVE] else 1.)
@@ -167,7 +162,7 @@ func advance(dt, team, tier):
 		if state == ARRIVE or clear_at(next, team):
 			position.x = next.x
 			position.z = next.y
-			step_phase += ds / (scale.x * [.82, .645, .325, .78, 1.16][id])
+			step_phase += ds / (scale.x * [.82, .645, .325, .78, 1.16][rig_id])
 			if diff.length() < .046:
 				if state == ARRIVE and aim.y < 0:
 					aim = Vector2(0, 1.64)
@@ -187,6 +182,10 @@ func advance(dt, team, tier):
 	if shadow:
 		shadow.position = Vector3(position.x, position.y + .01, position.z)
 		shadow.rotation.y = rotation.y
+	if id == 6:
+		position.y += .138 * stride * absf(sin(step_phase * PI))
+	if id == 9:
+		position.y += stride * (.29 + .048 * sin(clock * 9.))
 	pose_delta += dt
 	if ds > 0 or absf(turn) > .0001 or pose_delta >= [.087, .049, .016][tier]:
 		pose_delta = 0.
@@ -198,13 +197,20 @@ func bend(key, x, y = 0., z = 0.):
 
 
 func pose():
-	var dog = id == 1 or id == 4
-	var ham = id == 2
+	var dog = rig_id in [1, 4]
+	var ham = rig_id == 2
 	var pulse = sin(clock * (6.9 if ham else 3.8))
 	var breathe = sin(clock * (4.8 if ham else 2.15))
 	var sleep = state == SLEEP
 	var glance = sin(clock * 1.708) * (.63 if state == LOOK_AROUND else .15)
 	var sniff = (.27 + .14 * pulse) if dog and state == WALK else 0.
+	if id == 25:
+		sniff -= .38 * maxf(0., sin(clock * .57)) ** 4
+	if id == 22:
+		glance += .32 * sin(clock * 2.7)
+	if id == 9:
+		bend("WingL", 0., 0., stride * (.8 + .51 * sin(clock * 18)))
+		bend("WingR", 0., 0., -stride * (.8 + .51 * sin(clock * 18)))
 	var tuck = (.31 if ham else .54) * rest
 	var reach = groom * (.688 + .19 * pulse)
 	var rear = play * .05 if not ham else groom * .61
@@ -248,16 +254,18 @@ func pose():
 				(
 					step_phase
 					+ (.5 if side == "L" else 0.)
-					+ (0. if front else [.31, .38, .48, .28, .34][id])
+					+ (0. if front else [.31, .38, .48, .28, .34][rig_id])
 				),
 				1.
 			)
 			# Half-cycle on the ground, half returning. Match the planted paw to travel.
 			var swing = (phase * 2. - .5) if phase < .5 else (.5 - smoothstep(.5, 1., phase))
 			var lift = sin(maxf(0., phase - .5) * TAU) * stride
+			if id == 19 and front:
+				reach += groom * .22 * sin(clock * 11)
 			var reach_lift = reach if (ham and front or side == "L" and front != dog) else 0.
 			var fold = rest * .98 + (.93 if not front else -.18) * sit + lift * .43
-			var theta = swing * stride * [.82, .645, .325, .78, 1.16][id] * .5 / body_origin.y
+			var theta = swing * stride * [.82, .645, .325, .78, 1.16][rig_id] * .5 / body_origin.y
 			var bend_upper = theta * (.23 if absf(turn) > .0001 else 1.) - fold - .96 * reach_lift
 			bend(limb, bend_upper, 0., sign_side * .12 * rest)
 			bend("Shin" + limb, fold * 1.78 - .907 * reach_lift)
@@ -273,7 +281,7 @@ func pose():
 					planted[foot] = transform * pos
 				var wanted = shin.affine_inverse() * (transform.affine_inverse() * planted[foot])
 				sk.set_bone_pose_position(
-					foot, origin + (wanted - origin).limit_length(body_origin.y * .28)
+					foot, origin + (wanted - origin).limit_length(body_origin.y * .37)
 				)
 			else:
 				planted.erase(foot)

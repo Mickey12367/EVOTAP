@@ -76,7 +76,7 @@ func set_pets(ids, arrival = false):
 		[[-2, .85], [2, .85]],
 		[[-2.39, .31], [2.39, .31], [0, 2.24]],
 		[[-2.45, .14], [2.45, .14], [-1.28, 2.22], [1.28, 2.22]],
-		[[-2.66, .08], [2.66, .08], [0, .2], [-1.39, 2.24], [1.39, 2.24]]
+		[[-2.66, .08], [2.66, .08], [0, .58], [-1.39, 2.30], [1.39, 2.30]]
 	][ids.size()]
 	for j in ids.size():
 		var id = int(ids[j])
@@ -88,8 +88,10 @@ func set_pets(ids, arrival = false):
 		var scale_factor = (
 			C.SIZE[id] * (1.24 if ids.size() == 1 else 1.04 if ids.size() < 4 else .877)
 		)
-		if id == 4 and rich:
+		if C.RADIUS[id] >= 1.08 and rich:
 			scale_factor = minf(scale_factor, 1.052)
+		if ids.size() >= 4:
+			scale_factor = minf(scale_factor, 1.08 / C.RADIUS[id])
 		pet.scale = Vector3.ONE * scale_factor
 		pet.radius = C.RADIUS[id] * scale_factor
 		pet.position = Vector3(points[j][0], pet.ground_y, points[j][1])
