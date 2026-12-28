@@ -1,12 +1,14 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 4
-const KEY = "EVOTAP.save.v4"
+const V = 5
+const KEY = "EVOTAP.save.v5"
 
 
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
+	if JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0/')", true):
+		key = "preview30." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -57,7 +59,12 @@ static func write(path, payload):
 # Only dirty tap fields. The parent revision prevents replay after reset, a
 # purchase or another full save. No FileAccess or IDBFS writes in this path.
 static func journal(g):
-	if g.demo or g.read_only or not OS.has_feature("web") or g.PATH != "user://evotap":
+	if (
+		g.demo
+		or g.read_only
+		or not OS.has_feature("web")
+		or g.PATH not in ["user://evotap", "user://preview30"]
+	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
 	for k in ["taps", "xp", "level", "crits", "peak", "tutorial", "cat_notice", "playtime"]:
@@ -93,16 +100,30 @@ static func recover(d, raw):
 
 static func save(g):
 	if g.demo or g.read_only:
-		return
+		return g.demo
+	g.state.last_income = g.passive().pack()
+	g.state.last_eff = 25. + g.pets.mods.get("offline", 0)
 	g.state.last = Time.get_unix_time_from_system()
 	g.state.money = g.money.pack()
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
-	if g.PATH == "user://evotap":
-		if web(KEY, payload):
-			web(KEY + ".delta", "")
-	if write(g.PATH, payload):
+	var ok = false
+	if g.PATH in ["user://evotap", "user://preview30"] and web(KEY, payload):
+		ok = true
+		web(KEY + ".delta", "")
+	if (
+		write(g.PATH + ".part", payload)
+		and (
+			DirAccess.rename_absolute(
+				ProjectSettings.globalize_path(g.PATH + ".part"),
+				ProjectSettings.globalize_path(g.PATH)
+			)
+			== OK
+		)
+	):
 		write(g.PATH + ".bak", payload)
+		ok = true
+	return ok
 
 
 static func restore(g):
@@ -112,8 +133,10 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH == "user://evotap":
-		candidates.append_array([web(KEY), web("EVOTAP.save.v3"), web("EVOTAP.save.v2")])
+	if g.PATH in ["user://evotap", "user://preview30"]:
+		candidates.append_array(
+			[web(KEY), web("EVOTAP.save.v4"), web("EVOTAP.save.v3"), web("EVOTAP.save.v2")]
+		)
 	var d = null
 	var original
 	for raw in candidates:
@@ -122,24 +145,24 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH == "user://evotap":
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH == "user://evotap":
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v4"
+		var backup = g.PATH + ".pre-v5"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH == "user://evotap" and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v4"):
-				web("EVOTAP.pre-v4", original)
-			ok = ok or decode(web("EVOTAP.pre-v4")) != null
+		if g.PATH in ["user://evotap", "user://preview30"] and OS.has_feature("web"):
+			if not web("EVOTAP.pre-v5"):
+				web("EVOTAP.pre-v5", original)
+			ok = ok or decode(web("EVOTAP.pre-v5")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -176,10 +199,12 @@ static func restore(g):
 		P.event(s, "new_pet", s.pets.size())
 		s.legacy_taps = s.taps
 	s.version = V
+	g.pets.normalize()
 	s.slots = clampi(maxi(s.slots, s.active.size()), 1, 5)
 	if not s.pets.has(s.avatar):
 		s.avatar = -1
 	g.money = g.N.unpack(s.money)
 	g.total = g.N.unpack(s.total)
+	g.pets.away(Time.get_unix_time_from_system())
 	if migrating or recovered:
 		g.save()

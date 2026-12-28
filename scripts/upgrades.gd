@@ -41,15 +41,15 @@ static func quote(g, id, mode):
 	if mode == -1:
 		var lo = 0
 		var hi = 1
-		while total(id, start, hi).cmp(g.money) <= 0:
+		while total(id, start, hi).mul(g.discount()).cmp(g.money) <= 0:
 			lo = hi
 			hi *= 2
 		while hi - lo > 1:
 			var mid = (hi + lo) >> 1
-			if total(id, start, mid).cmp(g.money) <= 0:
+			if total(id, start, mid).mul(g.discount()).cmp(g.money) <= 0:
 				lo = mid
 			else:
 				hi = mid
 		n = lo
-	var cost = total(id, start, n)
+	var cost = total(id, start, n).mul(g.discount())
 	return {"n": n, "level": start + n, "cost": cost, "ok": n > 0 and cost.cmp(g.money) <= 0}

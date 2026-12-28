@@ -31,7 +31,7 @@ func _initialize():
 	var demo = G.new(true)
 	demo.PATH = g.PATH
 	demo.save()
-	assert(demo.money.fmt() == "8,64K ₽" and demo.passive().fmt() == "5,5 ₽")
+	assert(demo.money.fmt() == "8,64K ₽" and demo.passive().fmt() == "5,72 ₽")
 	var bad = FileAccess.open(g.PATH, FileAccess.WRITE)
 	bad.store_line("bad")
 	bad.close()

@@ -14,7 +14,7 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var state = {
-	"version": 4,
+	"version": 5,
 	"level": 1,
 	"xp": 0,
 	"claimed": [],
@@ -51,6 +51,8 @@ var state = {
 	"few": false
 }
 
+var pets
+
 
 func _init(show = false, fresh = false):
 	demo = show
@@ -65,10 +67,15 @@ func _init(show = false, fresh = false):
 		total = N.new()
 		state.pets = [0, 1, 2, 3, 4]
 		state.active = [0, 1, 2]
+	pets = preload("res://scripts/kennel.gd").new(self)
 
 
 func price(i):
-	return U.price(i, int(state.levels[i]))
+	return U.price(i, int(state.levels[i])).mul(discount())
+
+
+func discount():
+	return N.new(1 - pets.mods.get("discount", 0) * .01)
 
 
 func quote(i, mode = 1):
@@ -76,18 +83,20 @@ func quote(i, mode = 1):
 
 
 func boost(levels = state.levels):
-	return N.unpack(state.global).mul(N.new((1 + R.BOOST * levels[4]) * current()[5]))
+	return N.unpack(state.global).mul(
+		N.new((1 + R.BOOST * levels[4]) * current()[5] * pets.factor("all"))
+	)
 
 
 func tap(levels = state.levels):
-	return boost(levels).mul(N.new(R.TAP * (1 + levels[0])))
+	return boost(levels).mul(N.new(R.TAP * (1 + levels[0]) * pets.factor("tap")))
 
 
 func passive(levels = state.levels):
-	var v = 0.
-	for i in state.active:
-		v += R.PET[int(i)]
-	return boost(levels).mul(N.new((v + R.AUTO * levels[1]) * (1 + R.BANK * levels[2])))
+	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
+	return boost(levels).mul(
+		N.new(raw * (1 + R.BANK * levels[2] * pets.factor("bank")) * pets.factor("passive"))
+	)
 
 
 func earn(v):
@@ -100,7 +109,11 @@ func combo():
 	for k in R.COMBO:
 		if streak >= k:
 			mult = R.COMBO[k]
-	return mult
+	return (
+		mult
+		* (pets.factor("combo") if streak >= 200 else 1.)
+		* (pets.factor("series") if streak >= 50 else 1.)
+	)
 
 
 func hit(r = randf()):
@@ -113,8 +126,10 @@ func hit(r = randf()):
 	state.peak = maxi(state.peak, streak)
 	if state.taps >= 4:
 		state.tutorial = true
-	P.event(state, "crit" if crit else "tap")
-	var v = tap().mul(N.new(combo() * (R.POWER if crit else 1)))
+	pets.xp("crit" if crit else "tap")
+	var v = tap().mul(N.new(combo() * (R.POWER * pets.factor("power") if crit else 1)))
+	if pets.mods.has("double") and randf() < pets.mods.double * .01:
+		v = v.mul(N.new(2))
 	earn(v)
 	return v
 
@@ -122,7 +137,7 @@ func hit(r = randf()):
 func tick(dt):
 	state.playtime += dt
 	idle += dt
-	if idle > R.GRACE:
+	if idle > R.GRACE * pets.factor("grace"):
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
 	fraction += dt
 	if fraction >= 1:
@@ -169,7 +184,7 @@ func evolve(expected, skip = false):
 		return false
 	while eligible():
 		state.stage += 1
-		P.event(state, "evolution")
+		pets.xp("evolution")
 		if not skip:
 			break
 	save()
@@ -191,7 +206,7 @@ func buy(i, mode = 1):
 	if not q.ok or not spend(q.cost):
 		return false
 	state.levels[i] = q.level
-	P.event(state, "upgrade", q.n)
+	pets.xp("upgrade", q.n)
 	save()
 	return true
 
@@ -204,7 +219,8 @@ func adopt():
 	state.cat_notice = true
 	if state.active.size() < state.slots:
 		state.active.append(0)
-	P.event(state, "new_pet")
+	pets.refresh()
+	pets.xp("new_pet")
 	save()
 	return true
 
@@ -214,10 +230,12 @@ func equip(id):
 		return false
 	if state.active.has(id):
 		state.active.erase(id)
+		state.pinned.erase(id)
 	elif state.active.size() < state.slots:
 		state.active.append(id)
 	else:
 		return false
+	pets.refresh()
 	save()
 	return true
 
@@ -244,7 +262,7 @@ func claim(level = 0):
 
 
 func daily_reward():
-	var scaled = passive().mul(N.new(R.DAILY_SECONDS))
+	var scaled = passive().mul(N.new(R.DAILY_SECONDS * pets.factor("daily")))
 	if scaled.e < 4:
 		scaled = N.new(roundf(scaled.m * pow(1000, scaled.e) * 100) / 100)
 	return N.new(R.DAILY) if scaled.cmp(N.new(R.DAILY)) < 0 else scaled
@@ -322,7 +340,7 @@ func benefit(i, increment = 0):
 
 
 func crit_chance(levels):
-	return minf(R.MAX_CRIT, R.CRIT + R.STEP * levels[3])
+	return minf(.99, minf(R.MAX_CRIT, R.CRIT + R.STEP * levels[3]) + pets.mods.get("crit", 0) * .01)
 
 
 func team_bonus():
@@ -330,11 +348,16 @@ func team_bonus():
 
 
 func team_factor():
-	return boost().mul(N.new(1 + R.BANK * state.levels[2]))
+	return boost().mul(
+		N.new(
+			(
+				(1 + R.BANK * state.levels[2] * pets.factor("bank"))
+				* pets.factor("passive")
+				* pets.factor("team")
+			)
+		)
+	)
 
 
 func team_base():
-	var sum = 0.
-	for id in state.active:
-		sum += R.PET[int(id)]
-	return N.new(sum)
+	return N.new(pets.mods.raw)

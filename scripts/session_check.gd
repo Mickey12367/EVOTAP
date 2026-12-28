@@ -73,6 +73,7 @@ func prepare(m, key):
 	)
 	g.total = g.N.new(53900 if key == "D" else 33900)
 	g.money = g.N.new(1860)
+	g.pets.refresh()
 	m.normal_game = g
 	m.start(false)
 	m.autosave = 0

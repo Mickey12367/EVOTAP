@@ -17,7 +17,7 @@ func run():
 	m.ui.open(14)
 	s.begin(m)
 	var g = m.game
-	assert(g.daily_reward().detailed() == "7 948,80 ₽")
+	assert(g.daily_reward().detailed() == "8 266,75 ₽")
 	var prior = g.money
 	assert(g.gift() and not g.gift())
 	var h = m.Game.new()

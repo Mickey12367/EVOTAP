@@ -17,8 +17,8 @@ func _initialize():
 	var loaded = G.new()
 	loaded.PATH = g.PATH
 	loaded.restore()
-	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v4") == original)
-	assert(loaded.state.version == 4 and loaded.state.xp == 71 and loaded.state.active == [0])
+	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v5") == original)
+	assert(loaded.state.version == 5 and loaded.state.xp == 71 and loaded.state.active == [0])
 	assert(loaded.state.stage == 1 and loaded.eligible() and loaded.money.cmp(g.money) == 0)
 	var cash = loaded.money
 	assert(loaded.evolve(1) and not loaded.evolve(1))
@@ -26,7 +26,7 @@ func _initialize():
 	assert(loaded.state.stage == 2 and loaded.money.cmp(cash) == 0)
 	assert(loaded.evolve(2, true) and loaded.state.stage == 4 and not loaded.eligible())
 	loaded.restore()
-	assert(loaded.team_bonus().cmp(N.new(.05 * 1.2 * 6)) == 0)
+	assert(loaded.team_bonus().cmp(N.new(.05 * 1.04 * 1.2 * 6)) == 0)
 	assert(loaded.hit(1).cmp(N.new(.01 * 1.2 * 6)) == 0)
 	assert(loaded.hit(0).cmp(N.new(.01 * 1.2 * 6 * 5)) == 0)
 	print("V3 BACKUP RELOAD DOUBLE-TAP MULTIPLIERS PASS")

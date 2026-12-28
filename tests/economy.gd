@@ -16,7 +16,7 @@ func _initialize():
 	g.money = N.new(5)
 	assert(g.adopt() and not g.adopt() and g.money.m == 0 and g.state.xp == 54)
 	g.tick(30)
-	assert(g.money.fmt() == "1,5 ₽" and g.state.xp == 54 and g.avatar(0))
+	assert(g.money.fmt() == "1,56 ₽" and g.state.xp == 54 and g.avatar(0))
 	assert(g.equip(0) and g.passive().m == 0 and g.equip(0))
 	g.P.gain(g.state, 3500)
 	assert(g.state.level > 3 and g.state.xp > 0)
@@ -40,9 +40,9 @@ func _initialize():
 		var m = G.new()
 		m.PATH = p
 		m.restore()
-		assert(FileAccess.get_file_as_string(p + ".pre-v4") == old)
+		assert(FileAccess.get_file_as_string(p + ".pre-v5") == old)
 		assert(
-			m.state.version == 4 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
+			m.state.version == 5 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
 		)
 		assert(m.money.fmt() == ("11,75 ₽" if ver == "010" else "525,32K ₽"))
 		var prev = [m.state.level, m.state.xp, m.state.taps, m.state.levels.duplicate()]

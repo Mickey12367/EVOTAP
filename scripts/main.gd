@@ -62,9 +62,9 @@ func start(demo, clear = false, fresh = false):
 	game = Game.new(demo, fresh)
 	if (
 		OS.has_feature("web")
-		and JavaScriptBridge.eval("location.pathname.includes('/test-0.2.1/')", true)
+		and JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0/')", true)
 	):
-		game.PATH = "user://evotap-rc21"
+		game.PATH = "user://preview30"
 	if normal_game and not demo and not clear:
 		game = normal_game
 		normal_game = null
@@ -101,9 +101,11 @@ func start(demo, clear = false, fresh = false):
 func set_team(ids):
 	if not game.demo:
 		return
-	game.state.pets = range(5)
+	for i in ids:
+		if not i in game.state.pets:
+			game.state.pets.append(i)
 	game.state.slots = 5
-	game.state.active = ids.duplicate()
+	game.pets.apply(ids)
 	world.set_pets(ids)
 
 
@@ -311,8 +313,7 @@ func _unhandled_input(ev):
 		for p in world.pets:
 			if pos.distance_to(world.cam.unproject_position(p.position)) < 116:
 				audio.play(6, game.state)
-				world.react()
-				ui.open(1)
+				ui.select_pet(p.id)
 				return
 		return
 	strike(d.x)
