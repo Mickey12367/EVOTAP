@@ -1,0 +1,24 @@
+name: Attach verified EVOTAP v0.2.0 files
+on:
+  push:
+    branches: [release-assets/v0.2.0]
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'Mickey12367/EVOTAP' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify files and upload only to the initial draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          api="repos/Mickey12367/EVOTAP/releases/500710406"
+          test "$(gh api "$api" --jq '.tag_name + ":" + (.draft | tostring)')" = "v0.2.0:true"
+          gh release upload v0.2.0 EVOTAP.apk EVOTAP-Web.zip EVOTAP-Source.zip walk.mp4 --repo Mickey12367/EVOTAP
