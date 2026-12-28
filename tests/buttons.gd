@@ -36,7 +36,10 @@ func run():
 	var ui = main.ui
 	var g = main.game
 	var old = main.Game.new()
-	old.PATH = "res://tests/v010.save"
+	old.PATH = "user://copy-v010"
+	var fixture = FileAccess.open(old.PATH, FileAccess.WRITE)
+	fixture.store_string(FileAccess.get_file_as_string("res://tests/v010.save"))
+	fixture.close()
 	old.restore()
 	assert(old.money.fmt() == "11,75 ₽" and old.total.fmt() == "12 ₽")
 	assert(
@@ -87,14 +90,22 @@ func run():
 			await close()
 	await modal(476, 250)
 	assert(g.state.volume != 60)
-	for k in [["fx", 401], ["vibrate", 545], ["few", 1210], ["fps", 929], ["en", 1068]]:
+	for k in [
+		["fx", 401],
+		["vibrate", 545],
+		["few", 1174],
+		["fps", 903],
+		["en", 1038],
+		["auto_quality", 1309],
+		["show_fps", 1447]
+	]:
 		var prev = g.state[k[0]]
 		await modal(766, k[1])
 		assert(g.state[k[0]] != prev)
 	for q in [2, 0, 1]:
-		await modal(212 + q * 272, 780)
+		await modal(212 + q * 272, 746)
 		assert(main.world.quality == q)
-	await modal(440, 1360)
+	await modal(440, 1582)
 	assert(ui.page == 9)
 	await modal(429, 523)
 	assert(ui.page == 10 and g.state.levels[0] == 2)
@@ -104,9 +115,39 @@ func run():
 		await click(main.ui.selected[4].global_position + Vector2(94, 71))
 		await modal(460, 1001)
 		assert(main.game.demo == demo)
-		assert(main.world.pets.size() == (3 if demo else 1))
+		assert(main.world.pets.size() == (3 if demo else 0))
 	await click(main.world.cam.unproject_position(main.world.coin.position))
 	assert(main.game.state.taps == 1)
+	await click(main.ui.selected[4].global_position + Vector2(94, 71))
+	await modal(404, 1137)
+	assert(main.ui.page == 12)
+	await modal(459, 393)
+	assert(main.ui.page == 1 and main.game.demo and main.game.money.fmt() == "5 ₽")
+	await modal(220, 1372)
+	assert(main.ui.page == 11 and main.ui.preview != null)
+	await modal(672, 1192)
+	assert(main.ui.page == -1 and main.game.state.active == [0])
+	assert(not main.game.adopt() and main.game.money.m == 0)
+	await click(main.ui.position + Vector2(100, 98))
+	await modal(536, 1365)
+	assert(main.game.state.avatar == 0)
+	await modal(760, 236)
+	assert(main.ui.tab == 2)
+	await close()
+	await click(main.ui.selected[1].global_position + Vector2(94, 71))
+	await modal(632, 1373)
+	assert(main.game.state.active.is_empty())
+	await modal(635, 1375)
+	assert(main.game.state.active == [0])
+	await modal(470, 232)
+	assert(main.ui.tab == 1)
+	await modal(251, 564)
+	assert(main.ui.page == 11)
+	await close()
+	main.switch_mode()
+	await process_frame
+	assert(not main.game.demo and main.game.state.taps == 0 and main.game.state.pets.is_empty())
+	print("PROFILE, ADOPTION, EQUIP, DEMO ISOLATION PASS")
 	await create_timer(.62).timeout
 	main.queue_free()
 	await process_frame

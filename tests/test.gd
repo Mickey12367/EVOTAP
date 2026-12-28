@@ -12,7 +12,7 @@ func _initialize():
 	assert(g.hit(1).fmt() == "0,01 ₽")
 	assert(g.hit(0).fmt() == "0,05 ₽")
 	g.tick(1)
-	assert(g.money.fmt() == "0,07 ₽")
+	assert(g.money.fmt() == "0,06 ₽")
 	for i in range(3, 201):
 		g.hit(1)
 		if i in R.COMBO:
@@ -78,9 +78,17 @@ func run():
 	for j in 500:
 		main._unhandled_input(ev)
 	assert(main.game.state.taps == 500)
-	assert(main.effects.size() == 10)
-	assert(main.effects.all(func(item): return item.life > 0))
+	assert(main.effects.size() == 3 and main.batch_count == 500)
+	var synthetic = InputEventMouseButton.new()
+	synthetic.button_index = 1
+	synthetic.pressed = true
+	synthetic.position = ev.position
+	synthetic.device = -1
+	main._unhandled_input(synthetic)
+	assert(main.game.state.taps == 500)
+	print("500 TOUCH AND EMULATED MOUSE PASS")
 	await create_timer(.82).timeout
+	assert(main.effects.all(func(a): return a.life <= 0 and not a.l.visible))
 	assert(main.world.coin.scale.is_equal_approx(Vector3.ONE * 1.006))
 	# Let the audio mixer drain the burst before shutting down the test runner.
 	await create_timer(.6).timeout

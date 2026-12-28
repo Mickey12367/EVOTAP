@@ -278,7 +278,8 @@ func layout():
 	position.x = (v.x - 1080) / 2
 	size = Vector2(1080, v.y)
 	footer.position.y = v.y - 505
-	combo.position.y = 449
+	combo.position.y = 451
+	combo.position.x = 250
 	diagnostics.position = Vector2(260, v.y - 555)
 	if is_instance_valid(backdrop):
 		backdrop.position = -position
@@ -299,7 +300,7 @@ func fit(l, s, sz):
 
 func face(p, x, y, w):
 	var frame = box(p, x, y, w, w, "ffcb42", int(w / 2))
-	frame.clip_children = CLIP_CHILDREN_ONLY
+	frame.clip_children = CLIP_CHILDREN_AND_DRAW
 	if state.avatar < 0:
 		icon(frame, 8, 0, 0, w)
 	else:
@@ -918,7 +919,7 @@ func inspect_pet():
 	if id in state.pets:
 		equip_button(popup, id, 424, 1136, 470)
 	else:
-		action(popup, 424, 1136, 470, status(id), adopt, MINT)
+		action(popup, 424, 1136, 470, 120, status(id), adopt, MINT)
 
 
 func profile():
@@ -1011,6 +1012,8 @@ func profile():
 	edit.add_theme_font_override("font", F)
 	edit.add_theme_font_size_override("font_size", 45)
 	edit.add_theme_color_override("font_color", Color(INK))
+	edit.add_theme_color_override("font_placeholder_color", Color("6683ac"))
+	edit.add_theme_stylebox_override("focus", style("edf6ff", 33, 4))
 	edit.add_theme_stylebox_override("normal", style(WHITE, 33))
 	action(popup, 637, 658, 244, 104, tr2("Сохранить", "Save"), rename_player.bind(edit), MINT)
 	text_at(popup, 30, 807, 890, 90, 58, tr2("Уровень ", "Level ") + str(state.level))

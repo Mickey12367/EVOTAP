@@ -66,6 +66,8 @@ func point():
 func allowed(p):
 	if rich:
 		return p.length() <= 4.36 - radius and p.y >= -.36
+	if p.y > 3.013 - radius and absf(p.x) > 3.14 - radius:
+		return false
 	return absf(p.x) <= 4.43 - radius and p.y >= -1.42 + radius and p.y < 4.53 - radius
 
 
@@ -156,7 +158,10 @@ func advance(dt, team, tier):
 			position.z = next.y
 			step_phase += ds / (scale.x * [.82, .645, .325, .78, 1.16][id])
 			if diff.length() < .046:
-				enter(LOOK_AROUND, team)
+				if state == ARRIVE and aim.y < 0:
+					aim = Vector2(0, 1.64)
+				else:
+					enter(LOOK_AROUND, team)
 		else:
 			ds = 0.
 			enter(IDLE, team)
@@ -166,7 +171,7 @@ func advance(dt, team, tier):
 	groom = move_toward(groom, float(state == GROOM), dt * 1.8)
 	play = move_toward(play, float(state == PLAY), dt * 2.)
 	position.y = (
-		lerpf(0., ground_y, smoothstep(-2.2, -1.15, position.z)) if state == ARRIVE else ground_y
+		lerpf(.061, ground_y, smoothstep(-2.55, -2.05, position.z)) if state == ARRIVE else ground_y
 	)
 	if shadow:
 		shadow.position = Vector3(position.x, position.y + .01, position.z)

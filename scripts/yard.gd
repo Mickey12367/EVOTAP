@@ -41,7 +41,7 @@ func build(world):
 		if j % 3 == 0:
 			w.batch(j, .025, -7.6 + .32 * sin(j), 1.08, .012, .59, "69696c")
 	w.batch(0, .017, -3, 48, .081, 1.28, "adacaa")
-	w.model("car", -3.49, .05, -5.27, 1.23).rotation.y = .086
+	w.model("sedan", -3.31, .04, -5.47, 1.14).rotation.y = -.194
 	w.contact(-3.49, -5.27, .06, 2.64, 1.38, "241914db")
 	for z in [-7.17, -2.84]:
 		var x = 2.17 if z < -4 else -2.35
@@ -53,11 +53,34 @@ func build(world):
 		for off in [0., 6., 11.]:
 			bench(side * (3.74 + off))
 			lantern(side * (4.73 + off), -4.08)
-			tree(side * (5.69 + off), -5.3, 1.19)
-			tree(side * (5.85 + off), 1.64, .89)
-			tree(side * (2.02 + off), -9.05, .68)
+			tree(side * (5.48 + off), -5.3, 1.19)
+			tree(side * (5.66 + off), 1.64, .89)
+			tree(side * (2.35 + off), -9.05, .72)
 		plants(side)
 	court()
+	# Low drifting clouds and weathered rooftop antennae.
+	for i in 12:
+		var cloud = Node3D.new()
+		w.add_child(cloud)
+		cloud.position = Vector3(i * 3.86 - 21., 5.22 + .293 * sin(i * 3.09 + 1.), -15)
+		for j in 4:
+			var tuft = w.part([0, 0, 0], [1.49, .47 + .41 * sin(j), .962], "fffefd", 1)
+			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tuft.reparent(cloud, false)
+			tuft.position = Vector3(j * .508, .08 * sin(j * 2.1), 0)
+		w.moving.append([cloud, 0])
+	for x in [-10.2, -3.76, 3.8, 11.31]:
+		w.batch(x, 4.846, -11.99, .037, .81, .048, PIPE)
+		for j in 3:
+			w.batch(x, 5.21 - .142 * j, -11.99, .677 - j * .16, .026, .057, PIPE, false, 1, .083)
+	for s in [-1, 1]:
+		for j in 14:
+			var x = s * (4.16 + .611 * absf(sin(j * 2.319)))
+			var z = 3.92 + j * .14
+			w.batch(x, .144, z, .04, .334, .036, "5b823c")
+			w.batch(x, .33, z, .191, .174, .198, "ffe275", true)
+			for k in [-1, 1]:
+				w.batch(x + .099 * k, .107, z, .127, .345, .157, LEAVES[j % 3], true, 0, -.69 * k)
 
 
 func house(x, brick):
@@ -65,7 +88,11 @@ func house(x, brick):
 	var height = 4.63 if brick else 4.52
 	w.part([x, height * .5, -11.79], [6.91, height, 2.3], "b78167" if brick else "decab0")
 	w.batch(x, .142, z, 6.91, .307, .077, "89817e")
-	w.batch(x, height, -11.79, 7., .116, 2.48, PIPE)
+	w.batch(x, height, -11.79, 6.98, .116, 2.48, PIPE)
+	for k in range(-4, 5):
+		w.batch(x + k * .76, height + .139, -11.79, .019, .039, 2.337, "958877", false, 1)
+	w.batch(x, height + .161, -10.567, 6.94, .13, .083, TRIM)
+	w.batch(x, height + .156, -12.941, 6.94, .122, .093, TRIM)
 	w.batch(x, height + .089, -11.79, 6.87, .08, 2.35, SILL)
 	w.batch(x + 2, height + .25, -11.94, .76, .53, .42, SILL)
 	w.batch(x + 2, height + .52, -11.94, .83, .068, .51, PIPE)
@@ -149,7 +176,11 @@ func lantern(x, z):
 
 
 func tree(x, z, s):
-	w.contact(x, z, .018, s * 3., s * 2.2)
+	if z < -8:
+		w.batch(x, .08, z, 1.046, .164, .84, SILL)
+		w.batch(x, .159, z, .935, .029, .74, "685037")
+	w.contact(x, z, .079 if z < -8 else .018, s * 3., s * 2.2)
+
 	w.batch(x, .81 * s, z, .198 * s, 1.62 * s, .192 * s, FRAME)
 	for j in 7:
 		var dx = .545 * cos(j * 2.12) * s

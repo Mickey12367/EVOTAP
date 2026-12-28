@@ -231,7 +231,7 @@ func plaza():
 			)
 		for z in [-6.01, -3.81]:
 			batch(i, .051, z, .985, .137, .174, "f6ebdf")
-	var bank = model("bank", -3.029, 0, -7.91, 1.077)
+	var bank = model("bank", -3.029, 0, -7.85, 1.015)
 	bank.rotation.y = .075
 	contact(-3.06, -7.27, .061, 4.3, 1.97)
 	batch(3.39, .04, -7.72, 3.54, .12, 3.29, "ebdde1")
@@ -300,16 +300,16 @@ func garden():
 				grow(x + .507 * s, 3.366 + sin(x * 1.35), .68 + .173 * cos(x))
 		for j in 53:
 			var z = -3. + fmod(j * .635, 10.2)
-			var x = s * (4.73 + absf(sin(j * .75)) * 1.36 + (j / 13) * 3.05)
+			var x = s * (5.02 + absf(sin(j * .75)) * 1.36 + (j / 13) * 3.05)
 			for k in 3:
 				var r = .359 + .239 * absf(sin(k + j))
 				batch(x + .22 * k, .134, z, r, r * 1.27, r, ["48b534", "60c639", "91dc4c"][k], true)
 		for j in range(27):
-			var x = s * (4.25 + (j % 8) * 1.48)
+			var x = s * (4.42 + (j % 8) * 1.48)
 			var z = -2.044 + floorf(j / 8.) * 2.954 + .693 * sin(j * 1.73 + s)
 			if x * x + z * z > 23.65 and (j % 4 != 2 or absf(x) < 5):
 				model("sunflower", x, 0, z, .721 + sin(j) * .16)
-		model("sunflower", s * 4.84, 0, .49, 1.)
+		model("sunflower", s * 5.19, 0, .49, 1.)
 		for j in 191:
 			var x = s * fmod(j * 1.3987, 16.)
 			var z = fmod(j * .681, 12.) - 3.52
