@@ -20,7 +20,7 @@ static func pack(s):
 	return raw.sha256_text() + "\n" + raw
 
 
-static func decode(payload):
+static func decode(payload, partial = false):
 	if not payload is String:
 		return null
 	var lines = payload.split("\n", true, 1)
@@ -30,6 +30,12 @@ static func decode(payload):
 	if raw.sha256_text() != lines[0]:
 		return null
 	var d = JSON.parse_string(raw)
+	if partial:
+		return (
+			d
+			if d is Dictionary and d.has_all(["base", "money", "total", "taps", "level", "xp"])
+			else null
+		)
 	if not d is Dictionary or not d.has_all(["money", "total", "version", "levels", "pets"]):
 		return null
 	if d.version < 1 or d.version > V or d.levels.size() != 5:
@@ -48,6 +54,43 @@ static func write(path, payload):
 	return ok
 
 
+# Only dirty tap fields. The parent revision prevents replay after reset, a
+# purchase or another full save. No FileAccess or IDBFS writes in this path.
+static func journal(g):
+	if g.demo or g.read_only or not OS.has_feature("web") or g.PATH != "user://evotap":
+		return
+	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
+	for k in ["taps", "xp", "level", "crits", "peak", "tutorial", "cat_notice", "playtime"]:
+		delta[k] = g.state[k]
+	web(KEY + ".delta", pack(delta))
+
+
+static func recover(d, raw):
+	var changes = decode(raw, true)
+	if (
+		changes == null
+		or d.version != V
+		or changes.base != d.get("last", 0.)
+		or changes.taps <= d.taps
+	):
+		return false
+	for k in [
+		"money",
+		"total",
+		"taps",
+		"xp",
+		"level",
+		"crits",
+		"peak",
+		"tutorial",
+		"cat_notice",
+		"playtime"
+	]:
+		if changes.has(k):
+			d[k] = changes[k]
+	return true
+
+
 static func save(g):
 	if g.demo or g.read_only:
 		return
@@ -56,7 +99,8 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	if g.PATH == "user://evotap":
-		web(KEY, payload)
+		if web(KEY, payload):
+			web(KEY + ".delta", "")
 	if write(g.PATH, payload):
 		write(g.PATH + ".bak", payload)
 
@@ -78,7 +122,12 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
+		if OS.has_feature("web") and g.PATH == "user://evotap":
+			g.save()
 		return
+	var recovered = false
+	if OS.has_feature("web") and g.PATH == "user://evotap":
+		recovered = recover(d, web(KEY + ".delta"))
 	var migrating = d.version < V
 	if migrating:
 		var backup = g.PATH + ".pre-v3"
@@ -131,5 +180,5 @@ static func restore(g):
 		s.avatar = -1
 	g.money = g.N.unpack(s.money)
 	g.total = g.N.unpack(s.total)
-	if migrating:
+	if migrating or recovered:
 		g.save()

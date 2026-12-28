@@ -74,7 +74,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as path:
     tap(p, 1)
     p.evaluate("window.dispatchEvent(new Event('blur'))")
     p.wait_for_timeout(550)
-    print("BLUR", saved(p))
+    print("BLUR", saved(p).get("taps"))
+    assert saved(p)["taps"] == 1
     flush(p)
     assert saved(p)["taps"] == 1 and saved(p)["xp"] == 1 and saved(p)["pets"] == []
     tap(p, 11)
@@ -87,6 +88,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as path:
     p.wait_for_timeout(1600)
     p.screenshot(path="build/v0.1.2/short.png")
     tap(p, 3)
+    print("DELTA", p.evaluate("localStorage.getItem('EVOTAP.save.v3.delta')"))
     p.close()
     p = visit(b)
     print("TAB REOPEN", saved(p)["taps"])

@@ -175,10 +175,11 @@ func build():
 	dot = box(avatar, 128, 0, 42, 42, "ff384a", 21, 5)
 	shown_level = state.level
 	notice = label(self, "", 202, 385, 676, 69, 42, "ffef99", 10)
-	tutorial = label(
-		self, tr2("Нажми на монету  ↓", "Tap the coin  ↓"), 203, 0, 674, 85, 56, WHITE, 13
-	)
+	tutorial = label(self, tr2("Нажми на монету", "Tap the coin"), 203, 0, 674, 85, 56, WHITE, 13)
 
+	var pointer = preload("res://scripts/pointer.gd").new()
+	tutorial.add_child(pointer)
+	pointer.position = Vector2(337, 80)
 	icon(button(self, 926, 21, 128, 128, INK, open.bind(7), 65, 8), 7, 22, 22, 84)
 	label(self, "EVO", 294, 0, 259, 120, 105, WHITE, 23)
 	for side in [-1, 1]:
@@ -353,7 +354,7 @@ func animate(dt):
 	var t = Time.get_ticks_msec() * .002
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
 	if tutorial.visible:
-		tutorial.position.y = size.y * .5 - 485 + 10 * sin(t * 3)
+		tutorial.position.y = size.y * .5 - 504 + 10 * sin(t * 3)
 	if is_instance_valid(preview):
 		preview.rotation.y += dt * .68
 		preview.clock += dt
@@ -647,7 +648,7 @@ func refresh_shop():
 		if line[4] == [state.levels, rich, q.n]:
 			continue
 		line[4] = [state.levels.duplicate(), rich, q.n]
-		fit(line[0], tr2("Ур. ", "Lv. ") + "%d → %d  (+%d)" % [state.levels[i], q.level, q.n], 34)
+		fit(line[0], tr2("Ур. ", "Lv. ") + "%d » %d  (+%d)" % [state.levels[i], q.level, q.n], 34)
 		var unit = [tr2(" за тап", " /tap"), tr2("/с", "/s"), "", "", ""][i]
 		fit(line[1], game.benefit(i) + " » " + game.benefit(i, q.n) + unit, 35)
 		line[2].add_theme_stylebox_override(

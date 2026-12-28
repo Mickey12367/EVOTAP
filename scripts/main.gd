@@ -10,6 +10,8 @@ var elapsed = 0.
 var impact
 var normal_game
 var leave
+var journal_time = 0
+var journal_taps = -1
 
 
 func _ready():
@@ -18,7 +20,10 @@ func _ready():
 	start("--demo" in OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
 		leave = JavaScriptBridge.create_callback(func(_args): game.save())
-		JavaScriptBridge.get_interface("window").addEventListener("pagehide", leave)
+		var browser = JavaScriptBridge.get_interface("window")
+		browser.addEventListener("pagehide", leave)
+		browser.addEventListener("blur", leave)
+		browser.document.addEventListener("visibilitychange", leave)
 
 
 var perf = preload("res://scripts/performance.gd").new()
@@ -53,6 +58,7 @@ func start(demo, clear = false, fresh = false):
 		game.save()
 	else:
 		game.restore()
+	journal_taps = game.state.taps
 	world = preload("res://scripts/actors.gd").new()
 	world.rich = game.showcase
 	add_child(world)
@@ -166,6 +172,15 @@ func _notification(what):
 
 func _process(dt):
 	game.tick(dt)
+	if (
+		OS.has_feature("web")
+		and not game.demo
+		and game.state.taps != journal_taps
+		and Time.get_ticks_msec() >= journal_time
+	):
+		Game.Store.journal(game)
+		journal_taps = game.state.taps
+		journal_time = Time.get_ticks_msec() + 330
 	autosave += dt
 	if autosave >= 15:
 		game.save()

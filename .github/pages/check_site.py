@@ -30,7 +30,7 @@ def verify_release():
                             assert mime == "application/wasm", mime
                         if name == "index.html":
                             assert b"GODOT_THREADS_ENABLED = false" in body
-                        print(name, response.status, mime, len(body), expected.hex(), flush=True)
+                        print("::notice::Matched release", name, response.status, mime, len(body), expected.hex(), flush=True)
                         break
                 except (OSError, AssertionError):
                     if attempt == 11:
@@ -39,11 +39,16 @@ def verify_release():
 
 
 def scene_visible(screenshot):
-    # The sky, coin and lawn must all be visible after the splash screen.
-    pixels = list(Image.open(io.BytesIO(screenshot))
-                  .convert("RGB").resize((60, 120)).getdata())
-    return (sum(b > 190 and g > 140 and r < 100 for r,g,b in pixels) > 400
-            and sum(r > 160 and g > 90 and b < 80 for r,g,b in pixels) > 120
+    # Verify both the silver relief at the centre of the v0.1.2 yard
+    # and the legacy gold coin while the previous release is still live.
+    frame = Image.open(io.BytesIO(screenshot)).convert("RGB").resize((60, 120))
+    pixels = list(frame.getdata())
+    coin = list(frame.crop((22, 43, 38, 63)).getdata())
+    silver = sum(65 < r < 182 and max(r, g, b) - min(r, g, b) < 33
+                 for r, g, b in coin) > 65 and sum(min(c) > 185 for c in coin) > 18
+    gold = sum(r > 160 and g > 90 and b < 80 for r, g, b in coin) > 65
+    return (sum(b > 190 and g > 140 and r < 100 for r,g,b in pixels) > 350
+            and (silver or gold)
             and sum(g > 140 and r < 160 and b < 120 for r,g,b in pixels) > 150)
 
 

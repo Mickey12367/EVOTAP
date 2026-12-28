@@ -1,7 +1,7 @@
 name: Publish EVOTAP Web release
 on:
   release:
-    types: [published, released]
+    types: [published]
   workflow_dispatch:
 
 concurrency:
