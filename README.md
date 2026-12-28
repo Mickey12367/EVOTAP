@@ -1,4 +1,10 @@
-# EVOTAP 0.2.0 · Эволюция денег и города
+# EVOTAP 0.2.1 · Тестовая ветка
+
+[Тестовая версия](https://mickey12367.github.io/EVOTAP/test-0.2.1/) · [Снимки исправлений](screenshots/v0.2.1) · [Протоколы замеров](docs/session21)
+
+Для автоматического прогона откройте «Меню» → «Деморежим» дважды, затем «Проверка просадки». Полный тест занимает 14 мин 05 с, сценарий D — 2 мин 20 с. Не сворачивайте вкладку. STOP останавливает прогон. Кнопка копирования и текстовое поле доступны после остановки. Причина просадки на iPhone пока не подтверждена.
+
+## Стабильная версия 0.2.0
 
 [Играть в браузере](https://mickey12367.github.io/EVOTAP/) · [Скачать сборки](https://github.com/Mickey12367/EVOTAP/releases/tag/v0.2.0) · [Снимки игры](screenshots/v0.2.0) · [Замеры](docs/metrics)
 
@@ -21,18 +27,15 @@
 
 ## Android
 
-Тестовый пакет com.evotap.game.preview, код версии 4. При совпадении сертификата его можно ставить поверх тестовой v0.1.2. Старое приложение com.evotap.game имеет отдельное хранилище. На iPhone доступна Web-версия.
+Тестовый пакет com.evotap.game.preview, код версии 5. При совпадении сертификата его можно ставить поверх тестовой v0.2.0. Старое приложение com.evotap.game имеет отдельное хранилище. На iPhone доступна Web-версия.
 
 ## Запуск из исходников
 
 Импортируйте project.godot в Godot 4.7.2 Standard и нажмите F5. Готовые модели включены. Для экспорта установите шаблоны 4.7.2. Android требует настроенных JDK, SDK, build-tools и отладочного ключа. Команды для Linux из корня проекта приведены ниже.
 
 ```bash
-mkdir -p build/v0.2.0/web
-godot --headless --import
-godot --headless --export-release Web build/v0.2.0/web/index.html
-godot --headless --export-debug "Android Test" build/v0.2.0/EVOTAP.apk
-(cd build/v0.2.0/web && zip -1 ../EVOTAP-Web.zip index.*)
+# В PATH нужны godot, zip, unzip, sha256sum, apksigner и aapt.
+bash tools/build-preview21.sh
 ```
 
 Однопоточный Web-экспорт требует WebGL 2, WASM и защищённого контекста. Для локальной проверки на той же машине подходит localhost. На телефоне используйте HTTPS. При публикации стабильного релиза workflow publish-pages.yml проверяет SHA-256 архива EVOTAP-Web.zip, извлекает файлы index.* и публикует их на gh-pages. Затем check-pages.yml сверяет байты HTML, JS, WASM и PCK и проверяет запуск в браузерах.

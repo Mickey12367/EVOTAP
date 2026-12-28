@@ -9,13 +9,18 @@ func shot(k):
 	for j in 5:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_jpg(
-		"/workspace/" + OS.get_cmdline_user_args()[-1] + "/" + k + ".jpg", .96
+	var result = root.get_texture().get_image().save_jpg(
+		"res://build/v0.2.1/captures/" + k + ".jpg", .96
 	)
+	assert(result == OK)
 
 
 func run():
 	assert("--demo" in OS.get_cmdline_user_args())
+	var err = DirAccess.make_dir_recursive_absolute(
+		ProjectSettings.globalize_path("res://build/v0.2.1/captures")
+	)
+	assert(err == OK)
 	root.size = Vector2i(390, 844)
 	var m = load("res://Main.tscn").instantiate()
 	root.add_child(m)
