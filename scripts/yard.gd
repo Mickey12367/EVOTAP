@@ -1,5 +1,215 @@
 extends RefCounted
+var w
+const TRIM = "ede5d7"
+const PIPE = "55616a"
+const SILL = "c9c4b8"
+const FRAME = "736459"
+const PAINT = "547f87"
+const SEAT = "b98357"
+const LEAVES = ["64844a", "80a54b", "a4bb5c"]
+
+
+func aged(color, index):
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/patina.gdshader")
+	mat.set_shader_parameter("tint", Color(color))
+	mat.set_shader_parameter("surface", index)
+	w.mats[color] = mat
 
 
 func build(world):
-	world.ground.material_override = world.paint("a4b468")
+	w = world
+	aged("9ba759", 1)
+	w.ground.material_override = w.mats["9ba759"]
+	for color in ["aaa297", "c9c5ba", "bcbcb5", "d2cdc1", "888586", "69696c", "888588", "adacaa"]:
+		aged(color, 0)
+	aged("decab0", 2)
+	aged("b78167", 3)
+	for i in range(-3, 4):
+		house(i * 6.99 - 1.34, i % 2 != 0)
+	# Footway, local access road and parking bay.
+	w.batch(0, .026, -9.41, 48, .09, 1.9, "aaa297")
+	w.batch(0, .003, -7.31, 48, .042, 2.13, "888586")
+	w.batch(-3.45, .013, -5.27, 3.05, .05, 2.04, "888588")
+	for j in range(-23, 24):
+		for z in [-8.41, -6.18, -3.69, -2.31]:
+			if z == -6.18 and j in [-5, -4, -3, -2]:
+				continue
+			w.batch(
+				j, .06 + .017 * sin(j * 17), z, .989, .132, .11, SILL, false, 0, .026 * cos(j * 2.9)
+			)
+		if j % 3 == 0:
+			w.batch(j, .025, -7.6 + .32 * sin(j), 1.08, .012, .59, "69696c")
+	w.batch(0, .017, -3, 48, .081, 1.28, "adacaa")
+	w.model("car", -3.49, .05, -5.27, 1.23).rotation.y = .086
+	w.contact(-3.49, -5.27, .06, 2.64, 1.38, "241914db")
+	for z in [-7.17, -2.84]:
+		var x = 2.17 if z < -4 else -2.35
+		w.batch(x, .04 if z < -4 else .06, z, 1.27, .021, .48, "84949a", true)
+		w.batch(x + .1, .045 if z < -4 else .067, z, .97, .019, .34, "b4ced4", true)
+		w.batch(x + .19, .053 if z < -4 else .076, z, .34, .01, .093, "eee7d7", true)
+	playground()
+	for side in [-1, 1]:
+		for off in [0., 6., 11.]:
+			bench(side * (3.74 + off))
+			lantern(side * (4.73 + off), -4.08)
+			tree(side * (5.69 + off), -5.3, 1.19)
+			tree(side * (5.85 + off), 1.64, .89)
+			tree(side * (2.02 + off), -9.05, .68)
+		plants(side)
+	court()
+
+
+func house(x, brick):
+	var z = -10.64
+	var height = 4.63 if brick else 4.52
+	w.part([x, height * .5, -11.79], [6.91, height, 2.3], "b78167" if brick else "decab0")
+	w.batch(x, .142, z, 6.91, .307, .077, "89817e")
+	w.batch(x, height, -11.79, 7., .116, 2.48, PIPE)
+	w.batch(x, height + .089, -11.79, 6.87, .08, 2.35, SILL)
+	w.batch(x + 2, height + .25, -11.94, .76, .53, .42, SILL)
+	w.batch(x + 2, height + .52, -11.94, .83, .068, .51, PIPE)
+	for floor_id in 5:
+		var y = .723 + floor_id * .816
+		if not brick:
+			w.batch(x, y + .402, z, 6.908, .023, .027, "ada293")
+		for i in range(-3, 4):
+			var u = x + i * .954
+			if floor_id == 0 and i == 0:
+				continue
+			var alt = posmod(i * 5 + floor_id * 3, 7)
+			var trim = TRIM if alt > 1 else FRAME
+			if not brick:
+				w.batch(u - .473, y, z, .019, .815, .027, "ada293", false, 1)
+			w.batch(u, y, z + .03, .61, .596, .08, trim)
+			w.batch(
+				u, y, z + .08, .533, .521, .048, ["69849a", "75919c", "e9ce93", "526477"][alt % 4]
+			)
+			w.batch(u + .049, y, z + .119, .027, .539, .046, trim)
+			w.batch(u, y + .129, z + .119, .544, .021, .043, trim, false, 1)
+			w.batch(u, y - .29, z + .102, .683, .053, .172, SILL)
+			if alt == 4:
+				w.batch(u - .177, y, z + .112, .157, .486, .023, "c9c0a3", false, 1)
+			if abs(i) == 2 and floor_id >= 1:
+				var color = [PAINT, "899597", "ae7054", TRIM][alt % 4]
+				w.batch(u, y - .35, z + .228, .892, .064, .461, SILL)
+				w.batch(u, y - .18, z + .432, .872, .321, .046, color)
+				for dx in [-.42, .42]:
+					w.batch(u + dx, y - .18, z + .24, .054, .32, .377, color)
+				for j in 6:
+					w.batch(
+						u + (j - 2.5) * .135, y - .154, z + .46, .014, .286, .025, TRIM, false, 2
+					)
+				if alt % 2 == 1:
+					w.batch(u, y + .144, z + .416, .865, .352, .052, "8ca4ab")
+					for dx in [-.408, -.14, .14, .408]:
+						w.batch(u + dx, y + .144, z + .45, .025, .366, .036, TRIM)
+	w.batch(x, .51, z + .088, .771, .991, .185, FRAME)
+	w.batch(x, .5, z + .197, .683, .896, .038, PAINT)
+	w.batch(x + .215, .482, z + .226, .047, .165, .05, TRIM)
+	w.batch(x, .992, z + .285, 1.226, .099, .612, SILL)
+	for j in 2:
+		w.batch(x, .122 - j * .049, z + .267 + j * .245, 1.132, .099, .252, "aaa297")
+	w.batch(x + .511, .802, z + .075, .238, .137, .077, PAINT)
+	w.batch(x + 3.33, 2.2, z + .142, .061, 4.52, .092, PIPE)
+
+
+func bench(x):
+	for side in [-1, 1]:
+		var u = x + side * .59
+		w.batch(u, .281, -3.09, .119, .45, .457, PIPE)
+		w.batch(u, .598, -3.28, .071, .617, .067, PIPE)
+		for y in [.671, .852]:
+			w.batch(u, y, -3.158, .048, .048, .044, PIPE, true, 1)
+	for i in 3:
+		w.batch(x, .486, -3.087 + (i - 1) * .177, 1.688, .087, .148, SEAT)
+	for y in [.671, .852]:
+		w.batch(x, y, -3.211, 1.692, .159, .079, SEAT)
+	for j in 15:
+		w.batch(
+			x + .697 * sin(j * 2.4),
+			.653 + (j % 2) * .184 + .04 * cos(j * 2.6),
+			-3.169,
+			.145,
+			.012,
+			.012,
+			"86583e",
+			false,
+			2
+		)
+	w.contact(x, -3, .067, 2.22, 1.29, "362e239e")
+
+
+func lantern(x, z):
+	w.batch(x, 1.37, z, .087, 2.74, .092, PIPE)
+	w.batch(x, .265, z, .178, .53, .171, FRAME)
+	w.batch(x, 2.778, z, .48, .076, .101, PIPE)
+	w.batch(x, 2.672, z, .473, .253, .313, "fff2d6", true)
+	w.batch(x, 2.77, z, .561, .139, .352, PIPE, true)
+
+
+func tree(x, z, s):
+	w.contact(x, z, .018, s * 3., s * 2.2)
+	w.batch(x, .81 * s, z, .198 * s, 1.62 * s, .192 * s, FRAME)
+	for j in 7:
+		var dx = .545 * cos(j * 2.12) * s
+		w.batch(x + dx * .44, 1.325 * s, z, .092 * s, .832 * s, .111 * s, FRAME, false, 0, -dx)
+		var y = (1.61 + .825 * absf(sin(j * .635))) * s
+		w.batch(x + dx, y, z + .298 * sin(j), 1.21 * s, 1.398 * s, 1.157 * s, LEAVES[j % 3], true)
+		w.batch(
+			x + dx * 1.58,
+			y - .15,
+			z + .514 * sin(j),
+			.578 * s,
+			.554 * s,
+			.542 * s,
+			LEAVES[(j + 1) % 3],
+			true,
+			1
+		)
+
+
+func playground():
+	var x = 3.128
+	w.batch(x, .002, -5., 2.52, .079, 1.62, "c7a676", true)
+	for s in [-1, 1]:
+		w.batch(x + s * .88, .825, -5, .083, 1.667, .079, PAINT, false, 0, s * .175)
+		w.batch(x + s * .303, .95, -5, .028, 1.267, .038, PIPE)
+	w.batch(x, 1.624, -5, 1.707, .101, .092, "bc5841")
+	w.batch(x, .351, -5, .752, .089, .42, "bc5841")
+	for j in 6:
+		w.batch(1.48, .121 + j * .166, -5.23, .511, .048, .081, "c06c47")
+	for s in [-1, 1]:
+		w.batch(1.48 + s * .28, .561, -5.23, .071, 1.24, .073, PAINT)
+
+
+func plants(s):
+	for j in 68:
+		var z = -1.928 + fmod(j * .732, 10.69)
+		var x = s * (4.72 + fmod(j * 1.457, 6.2))
+		if j % 4 == 0:
+			w.batch(x, .19, z, .635, .673, .615, LEAVES[j % 3], true)
+		else:
+			if j % 2 == 1:
+				w.batch(x, .123, z, .023, .24, .036, "5b823c")
+				w.batch(x, .247, z, .141, .095, .13, "ffe275", true)
+			for k in [-1, 1]:
+				w.batch(x + .064 * k, .083, z, .084, .257, .107, LEAVES[j % 3], true, 1, -.38 * k)
+
+
+func court():
+	for j in 5:
+		for i in range(-3, 4):
+			if j == 4 and abs(i) == 3:
+				continue
+			var x = i * 1.276
+			var z = -1.449 + j * 1.29
+			w.batch(
+				x,
+				.039,
+				z,
+				1.259,
+				.161,
+				1.27,
+				["c9c5ba", "bcbcb5", "d2cdc1"][posmod(i * i + j * 5 + i * j, 3)]
+			)
