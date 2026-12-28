@@ -1,0 +1,577 @@
+"""Generate skinned pets, working in metres, Blender forward -Y and Z up.
+Lofted contours carry a vertex-colour coat. The runtime gait uses these pivots.
+"""
+
+import bpy as b, os
+from math import *
+from mathutils import Vector
+from pathlib import Path
+
+out = Path.cwd()
+
+
+def bone(key, pos, parent=None):
+    rig[key] = (pos, parent)
+
+
+def weight(a, b, t):
+    t = min(1.0, max(0.0, t))
+    return {a: 1 - t, b: t}
+
+
+def loft(rings, c, key, along="y", sides=16):
+    start = len(verts)
+    for i, (axis, u, v, rx, ry) in enumerate(rings):
+        for j in range(sides):
+            a = tau * j / sides
+            x = u + rx * cos(a)
+            y = v + ry * sin(a)
+            p = (x, axis, y) if along == "y" else (x, y, axis)
+            verts.append(p)
+            paint = c(p, i, a) if callable(c) else c
+            colors.append(
+                tuple((k / 255) ** 2.2 for k in bytes.fromhex(paint)) + (1.0,)
+            )
+            uv.append((j / sides * 2, i / len(rings) * 2))
+            weights.append(key(p) if callable(key) else {key: 1.0})
+            if i:
+                k = start + i * sides + j
+                l = start + i * sides + (j + 1) % sides
+                face = [k - sides, l - sides, l, k]
+                faces.append(face if along == "z" else face[::-1])
+    end = len(verts) - sides
+    for start_id, reverse in [(start, along == "z"), (end, along != "z")]:
+        face = list(range(start_id, start_id + sides))
+        faces.append(face[::-1] if reverse else face)
+
+
+def egg(x, y, z, w, d, h, c, key="Head", n=12, r=8, shape=1):
+    rows = []
+    for i in range(r + 1):
+        a = (i / r - 0.5) * 3.11
+        f = cos(a) ** shape
+        rows.append((z + h * sin(a), x, y, w * f, d * f))
+    loft(rows, c, key, "z", n)
+
+
+def strand(path, r, c, key="Head", sides=6):
+    start = len(verts)
+    for i, pos in enumerate(path):
+        p = Vector(pos)
+        dr = Vector(path[min(i + 1, len(path) - 1)]) - Vector(path[max(0, i - 1)])
+        d = dr.normalized()
+        a = d.cross(
+            Vector((0, 0, 1)) if abs(d.z) < 0.87 else Vector((0, 1, 0))
+        ).normalized()
+        v = d.cross(a)
+        for j in range(sides):
+            t = tau * j / sides
+            pt = p + (a * cos(t) + v * sin(t)) * r * (1 - 0.74 * i / (len(path) - 1))
+            verts.append(tuple(pt))
+            colors.append(tuple((k / 255) ** 2.2 for k in bytes.fromhex(c)) + (1.0,))
+            uv.append((0.0, 0.0))
+            weights.append({key: 1.0})
+            if i:
+                k = start + i * sides + j
+                l = start + i * sides + (j + 1) % sides
+                faces.append([k - sides, l - sides, l, k])
+
+
+def animal(id, name):
+    global verts, faces, colors, uv, weights, rig
+    b.ops.wm.read_factory_settings(use_empty=True)
+    verts = []
+    faces = []
+    colors = []
+    uv = []
+    weights = []
+    rig = {}
+    tabby = id == 0
+    fold = id == 3
+    cat = fold or tabby
+    ham = id == 2
+    dog = id == 4
+    corgi = id == 1
+    fur = ["e38336", "e59143", "d9964d", "8898ae", "bb7340"][id]
+    pale = ["fff0d6", "fff3db", "fff6e6", "c8d2db", "edb876"][id]
+    shadow = ["a94a1e", "ab5728", "995233", "516077", "302930"][id]
+    dark = "231925"
+    iris = ["8ec652", "83491c", "653b2a", "eea12c", "985525"][id]
+    shoulder, rump, length, w = [
+        (0.69, 0.65, 1.02, 0.244),
+        (0.55, 0.53, 1.10, 0.305),
+        (0.34, 0.36, 0.63, 0.304),
+        (0.654, 0.64, 1.01, 0.305),
+        (0.88, 0.787, 1.26, 0.31),
+    ][id]
+    neck = -length * 0.42
+    hy, hz, hw, hd, hh = [
+        (-0.62, 1.042, 0.353, 0.318, 0.327),
+        (-0.628, 0.932, 0.396, 0.346, 0.378),
+        (-0.337, 0.522, 0.311, 0.254, 0.237),
+        (-0.61, 1.008, 0.423, 0.361, 0.37),
+        (-0.794, 1.29, 0.34, 0.327, 0.352),
+    ][id]
+    bone("Root", (0, 0, 0))
+    bone("Body", (0, 0, shoulder), "Root")
+    bone("Chest", (0, neck * 0.5, shoulder), "Body")
+    bone("Head", (0, hy + 0.117, hz - hh * 0.48), "Chest")
+    bone("Nose", (0, hy - hd, hz - 0.05), "Head")
+
+    def coat(p, i, a):
+        x, y, z = p
+        if dog and (z > shoulder - 0.06 and y > neck - 0.035 or z > shoulder + 0.15):
+            return shadow
+        if tabby and i % 3 == 2 and z > shoulder - 0.08 + 0.09 * sin(i * 3):
+            return shadow
+        if fold and z > shoulder + 0.19:
+            return "73869e"
+        if z < shoulder - (0.16 if ham else 0.217) or y < neck - 0.139 and not dog:
+            return pale
+        if ham and i in (4, 5):
+            return pale
+        return fur
+
+    if ham:
+        rows = [
+            (-0.438, 0, 0.33, 0.111, 0.149),
+            (-0.325, 0, 0.32, 0.27, 0.218),
+            (-0.21, 0, 0.327, 0.301, 0.252),
+            (-0.11, 0, 0.34, 0.31, 0.262),
+            (0, 0, 0.36, 0.312, 0.303),
+            (0.096, 0, 0.364, 0.326, 0.319),
+            (0.185, 0, 0.361, 0.31, 0.31),
+            (0.292, 0, 0.34, 0.259, 0.26),
+            (0.377, 0, 0.35, 0.129, 0.15),
+            (0.415, 0, 0.35, 0.015, 0.037),
+        ]
+    else:
+        rows = []
+        for i in range(19):
+            u = i / 18
+            a = (u - 0.5) * pi
+            y = length * (u * 1.48 - 0.74)
+            bulge = (1 - abs(u * 2 - 1) ** 3) ** 0.48 + 0.017
+            radius = w * bulge * (0.964 + 0.129 * cos(u * tau * 2))
+            spine = shoulder * (1 - u) + rump * u
+            rows.append(
+                (
+                    y,
+                    0,
+                    spine + 0.036 * cos(a * 2.7),
+                    radius,
+                    bulge * (0.306 if dog else 0.251 if fold else 0.233)
+                    + 0.055 * cos(a * 2) ** 2,
+                )
+            )
+    loft(rows, coat, lambda p: weight("Body", "Chest", 0.45 - p[1] * 1.17), sides=20)
+    if not ham:
+        loft(
+            [
+                (shoulder - 0.22, 0, neck, 0.143, 0.163),
+                (shoulder - 0.092, 0, neck, w * 0.931, 0.28),
+                (shoulder + 0.065, 0, neck, w * 1.064, 0.258),
+                (hz - 0.178, 0, hy + 0.111, w * 0.895, 0.217),
+                (hz - 0.039, 0, hy + 0.059, w * 0.77, 0.195),
+            ],
+            lambda p, i, a: (
+                pale if sin(a) < -0.45 else shadow if dog and sin(a) > 0.27 else fur
+            ),
+            "Chest",
+            "z",
+            20,
+        )
+        egg(0, neck - 0.184, shoulder + 0.024, w * 0.725, 0.118, 0.24, pale, "Chest")
+
+    def face(p, i, a):
+        x, y, z = p
+        if dog and z > hz + 0.135:
+            return shadow
+        if tabby and i >= 10 and abs(x) < 0.04:
+            return shadow
+        if (corgi and abs(x) < 0.057) or z < hz - hh * 0.58:
+            return pale
+        return fur
+
+    egg(0, hy, hz, hw, hd, hh, face, n=24, r=16, shape=0.86 if fold or corgi else 1)
+    muzzle = 0.30 if dog else 0.15 if corgi else 0.027
+    nose_y = hy - hd - muzzle - 0.076
+    nz = hz - hh * (0.258 if ham else 0.215)
+    for sign, side in [(-1, "L"), (1, "R")]:
+        ear = "Ear" + side
+        x = sign * hw * 0.672
+        bone(ear, (x, hy, hz + hh * 0.549), "Head")
+        if ham:
+            egg(x, hy + 0.041, hz + 0.191, 0.109, 0.055, 0.116, "ac6542", ear)
+            egg(x, hy - 0.002, hz + 0.194, 0.081, 0.027, 0.087, "eea39e", ear)
+            egg(sign * 0.174, hy - 0.103, hz - 0.105, 0.168, 0.141, 0.15, pale)
+        elif fold:
+            loft(
+                [
+                    (hz + 0.134, x, hy - 0.206, 0.038, 0.058),
+                    (hz + 0.183, x, hy - 0.172, 0.115, 0.115),
+                    (hz + 0.243, x, hy - 0.081, 0.13, 0.137),
+                    (hz + 0.305, x * 0.89, hy - 0.056, 0.094, 0.084),
+                    (hz + 0.331, x * 0.85, hy - 0.041, 0.037, 0.048),
+                ],
+                lambda p, i, a: "52657f" if i <= 1 else "7789a1",
+                ear,
+                "z",
+            )
+        else:
+            eh = 0.415 if dog else 0.39 if corgi else 0.253
+            for inside in [False, True]:
+                base = hz + hh * 0.595
+                offset = 0.074 if inside else 0
+                ex = 0.184 if corgi else 0.152
+                erows = []
+                for u, f in [
+                    (0, 0.72),
+                    (0.23, 1.0),
+                    (0.44, 0.91),
+                    (0.77, 0.51),
+                    (0.96, 0.237),
+                    (1, 0.053),
+                ]:
+                    a = u * 0.74 + 0.134 if inside else u
+                    erows.append(
+                        (
+                            base + eh * a,
+                            x + sign * 0.09 * a,
+                            hy + 0.05 * a - offset,
+                            ex * f * (0.65 if inside else 1),
+                            (0.029 if inside else 0.106) * f,
+                        )
+                    )
+                loft(
+                    erows,
+                    (
+                        ("82504e" if dog else "f59b8c")
+                        if inside
+                        else shadow if dog else fur
+                    ),
+                    ear,
+                    "z",
+                )
+        eye = "Eye" + side
+        ex = sign * hw * (0.55 if ham else 0.456)
+        ey = hy - hd * 0.864
+        ez = hz + hh * 0.061
+        bone(eye, (ex, ey, ez), "Head")
+        rad = 0.047 if ham else 0.077 if fold else 0.063
+        egg(ex, ey, ez, rad * 1.16, 0.045, rad * 1.17, dark, eye)
+        egg(ex, ey - 0.023, ez, rad, 0.033, rad, iris, eye)
+        egg(
+            ex - sign * 0.006,
+            ey - 0.043,
+            ez + 0.007,
+            rad * (0.58 if cat else 0.827),
+            0.022,
+            rad * 0.884,
+            "1d1620",
+            eye,
+        )
+        egg(
+            ex - 0.016, ey - 0.062, ez + 0.031, 0.016, 0.009, 0.017, "fffefa", eye, 8, 6
+        )
+        if not ham:
+            strand(
+                [
+                    (ex - sign * 0.049, ey - 0.003, ez + 0.099),
+                    (ex, ey + 0.012, ez + 0.119),
+                    (ex + sign * 0.069, ey + 0.047, ez + 0.091),
+                ],
+                0.016,
+                pale if dog else shadow,
+            )
+        if cat or ham:
+            egg(
+                sign * hw * 0.184,
+                hy - hd + 0.003,
+                nz - 0.035,
+                hw * 0.304,
+                0.087,
+                hh * 0.258,
+                pale,
+            )
+            for k in range(3):
+                egg(
+                    sign * (0.069 + 0.018 * (k % 2)),
+                    hy - hd - 0.079,
+                    nz - 0.015 - k * 0.021,
+                    0.007,
+                    0.006,
+                    0.007,
+                    "a46a56",
+                    "Head",
+                    6,
+                    4,
+                )
+                sx = sign * hw * 0.345
+                strand(
+                    [
+                        (sx, hy - hd - 0.05, nz - 0.025 - 0.023 * k),
+                        (sx * 2.2, hy - hd - 0.052, nz - 0.031 * k),
+                        (sx * 3.67, hy - hd + 0.023, nz + 0.046 - 0.054 * k),
+                    ],
+                    0.005,
+                    "ffefda",
+                )
+            if tabby:
+                for k in range(3):
+                    strand(
+                        [
+                            (sign * 0.068 * k, hy - 0.039, hz + 0.326),
+                            (sign * 0.074 * k, hy - 0.17, hz + 0.284 - 0.013 * k),
+                            (
+                                sign * 0.09 * k,
+                                hy - 0.253 + 0.015 * k,
+                                hz + 0.213 - 0.024 * k,
+                            ),
+                        ],
+                        0.025,
+                        shadow,
+                    )
+                for k in range(2):
+                    strand(
+                        [
+                            (0.335 * sign, hy - 0.116, hz - 0.014 - k * 0.059),
+                            (0.283 * sign, hy - 0.196, hz - 0.033 - k * 0.061),
+                            (0.219 * sign, hy - 0.247, hz - 0.045 - k * 0.061),
+                        ],
+                        0.019,
+                        shadow,
+                    )
+        strand(
+            [
+                (0, nose_y + 0.004, nz - 0.056),
+                (sign * 0.041, nose_y + 0.002, nz - 0.091),
+                (sign * 0.078, nose_y + 0.01, nz - 0.069),
+            ],
+            0.012,
+            dark,
+        )
+    if corgi or dog:
+        loft(
+            [
+                (nose_y + 0.021, 0, nz - 0.039, 0.108, 0.073),
+                (nose_y + 0.113, 0, nz - 0.061, 0.159, 0.117),
+                (hy - 0.246, 0, nz - 0.064, 0.199, 0.16),
+                (hy - 0.115, 0, hz - 0.069, 0.212, 0.176),
+            ],
+            shadow if dog else pale,
+            "Head",
+        )
+        egg(0, nose_y + 0.111, nz - 0.155, 0.113, 0.109, 0.071, dark)
+        bone("Tongue", (0, nose_y + 0.041, nz - 0.143), "Head")
+        egg(0, nose_y + 0.042, nz - 0.202, 0.075, 0.037, 0.081, "fc797d", "Tongue")
+    egg(
+        0,
+        nose_y,
+        nz,
+        0.046 if cat or ham else 0.105,
+        0.031 if cat or ham else 0.057,
+        0.037 if cat or ham else 0.069,
+        "a04e43" if cat or ham else dark,
+        "Nose",
+    )
+    if ham:
+        bone("Seed", (0, hy - 0.226, 0.237), "Chest")
+        egg(0, hy - 0.226, 0.237, 0.036, 0.038, 0.077, "855224", "Seed")
+    for front in (True, False):
+        h = shoulder if front else rump
+        z = h * 0.93
+        y = neck * 0.88 if front else length * 0.39
+        for sign, side in [(-1, "L"), (1, "R")]:
+            x = sign * w * (0.64 if front else 0.73)
+            key = ("Fore" if front else "Hind") + side
+            shin = "Shin" + key
+            foot = "Foot" + key
+            bone(key, (x, y, z), "Chest" if front else "Body")
+            k = 0.041 if front else -0.095
+            bone(shin, (x, y + k, z * 0.51), key)
+            bone(foot, (x, y, 0.071), shin)
+            r = 0.055 if ham else 0.082 if cat else 0.092
+
+            def limb(p):
+                f = p[2] / z
+                if f < 0.26:
+                    return weight(foot, shin, (f - 0.1) * 7)
+                return weight(shin, key, (f - 0.394) * 4.3)
+
+            profile = [
+                (0.063, 0, 0.65),
+                (0.186, 0.012, 0.766),
+                (0.334, 0.023 if front else 0.084, 0.84),
+                (0.516, k, 1.13),
+                (0.67, k, 1.29 if front else 1.86),
+                (0.863, 0, 1.56 if front else 1.94),
+                (1.0, 0, 1.39),
+                (1.174, 0, 0.53),
+            ]
+            loft(
+                [
+                    (
+                        f * z,
+                        x,
+                        y + dy * (0.44 if ham else 1.0),
+                        r * radius,
+                        r * radius * (1.13 if front else 1.31),
+                    )
+                    for f, dy, radius in profile
+                ],
+                lambda p, i, a: (
+                    ("ffc2ad" if ham else pale)
+                    if i < 3
+                    else shadow if dog and i > 6 else fur
+                ),
+                limb,
+                "z",
+                12,
+            )
+            toe = "ffb599" if ham else pale
+            egg(
+                x,
+                y - 0.027,
+                0.068 if not ham else 0.046,
+                r * 1.146,
+                r * 1.635,
+                0.075 if not ham else 0.05,
+                toe,
+                foot,
+            )
+            for j in [-1, 0, 1]:
+                egg(
+                    x + j * r * 0.494,
+                    y - 0.023 - r * 1.124,
+                    0.043 if not ham else 0.032,
+                    r * 0.479,
+                    r * 0.721,
+                    r * 0.486,
+                    toe,
+                    foot,
+                    8,
+                    5,
+                )
+    tl = 0.119 if ham else 0.337 if corgi else 0.91 if dog else 0.935
+    tr = 0.044 if ham else 0.137 if corgi or fold else 0.105 if dog else 0.075
+    start = length * 0.547
+
+    def tail_pos(t):
+        return (
+            0,
+            start + tl * t,
+            rump + (0.053 if ham else -0.425 * t if dog else 0.405 * t * t),
+        )
+
+    for j in range(4):
+        bone("Tail" + str(j), tail_pos(j / 4), "Body" if not j else "Tail" + str(j - 1))
+
+    def tail_skin(p):
+        t = min(2.999, max(0.0, (p[1] - start) / tl * 4 - 0.44))
+        return weight("Tail" + str(int(t)), "Tail" + str(int(t) + 1), t % 1)
+
+    rings = []
+    for i in range(19):
+        t = i / 18
+        _, y, z = tail_pos(t)
+        r = tr * (1 + 0.11 * sin(t * pi)) * sqrt(max(0.001, 1 - t**8))
+        rings.append((y, 0, z, r, r))
+    loft(
+        rings,
+        lambda p, i, a: (
+            shadow
+            if tabby and i % 4 in [1, 2] or dog and i < 14
+            else pale if i > 14 else fur
+        ),
+        tail_skin,
+        sides=12,
+    )
+    mesh = b.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = b.data.objects.new(name, mesh)
+    scene = b.context.scene
+    scene.collection.objects.link(obj)
+    for f in mesh.polygons:
+        f.use_smooth = True
+    attr = mesh.color_attributes.new(name="Coat", type="FLOAT_COLOR", domain="POINT")
+    for i, c in enumerate(colors):
+        attr.data[i].color = c
+    coords = mesh.uv_layers.new(name="FurUV")
+    for loop in mesh.loops:
+        coords.data[loop.index].uv = uv[loop.vertex_index]
+    mat = b.data.materials.new(name + " coat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    rgb = nt.nodes.new("ShaderNodeVertexColor")
+    rgb.layer_name = "Coat"
+    nt.links.new(rgb.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    mesh.materials.append(mat)
+    data = b.data.armatures.new("Anatomy")
+    arm = b.data.objects.new("Rig", data)
+    scene.collection.objects.link(arm)
+    b.context.view_layer.objects.active = arm
+    b.ops.object.mode_set(mode="EDIT")
+    for key, (p, parent) in rig.items():
+        joint = data.edit_bones.new(key)
+        joint.head = p
+        joint.tail = Vector(p) + Vector((0, 0, 0.093))
+        if parent:
+            joint.parent = data.edit_bones[parent]
+    b.ops.object.mode_set(mode="OBJECT")
+    obj.parent = arm
+    obj.modifiers.new("Skin", "ARMATURE").object = arm
+    for key in rig:
+        obj.vertex_groups.new(name=key)
+    for i, groups in enumerate(weights):
+        for key, value in groups.items():
+            if value:
+                obj.vertex_groups[key].add([i], value, "REPLACE")
+    b.ops.export_scene.gltf(
+        filepath=str(out / "assets" / (name + ".glb")),
+        export_animations=False,
+        export_yup=True,
+        export_vertex_color="ACTIVE",
+    )
+    for motion in ["Walk", "Look", "Groom", "Rest"]:
+        arm.animation_data_create()
+        arm.animation_data.action = b.data.actions.new(name + "_" + motion)
+        arm.animation_data.action.use_fake_user = True
+        for k in range(9):
+            phase = k * pi / 4
+            for joint in arm.pose.bones:
+                key = joint.name
+                joint.rotation_mode = "XYZ"
+                ang = (0, 0, 0)
+                if motion == "Walk" and key.startswith(("Fore", "Hind")):
+                    ang = (
+                        0.38 * sin(phase) * (1 if key in ["ForeL", "HindR"] else -1),
+                        0,
+                        0,
+                    )
+                if key == "Head":
+                    ang = (
+                        0.19 * sin(phase) if motion == "Groom" else 0,
+                        0,
+                        0.28 * sin(phase) if motion == "Look" else 0,
+                    )
+                if key.startswith("Tail"):
+                    ang = (0, 0, 0.13 * sin(phase))
+                joint.rotation_euler = ang
+                joint.keyframe_insert("rotation_euler", frame=1 + k * 4)
+            arm.pose.bones["Body"].location = (
+                0,
+                -0.17 * (1 - cos(phase)) if motion == "Rest" else 0,
+                0,
+            )
+            arm.pose.bones["Body"].keyframe_insert("location", frame=1 + k * 4)
+        arm.animation_data.action = None
+    scene.frame_end = 33
+    b.ops.wm.save_as_mainfile(
+        filepath=str(out / "art/blender" / (name + ".blend")), compress=True
+    )
+
+
+for i, key in enumerate(["ginger", "corgi", "chip", "luna", "shepherd"]):
+    animal(i, key)
