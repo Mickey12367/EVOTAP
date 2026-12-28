@@ -178,6 +178,7 @@ func build():
 	tutorial = label(self, tr2("Нажми на монету", "Tap the coin"), 203, 0, 674, 85, 56, WHITE, 13)
 
 	var pointer = preload("res://scripts/pointer.gd").new()
+	tutorial.clip_text = false
 	tutorial.add_child(pointer)
 	pointer.position = Vector2(337, 80)
 	icon(button(self, 926, 21, 128, 128, INK, open.bind(7), 65, 8), 7, 22, 22, 84)
@@ -354,7 +355,7 @@ func animate(dt):
 	var t = Time.get_ticks_msec() * .002
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
 	if tutorial.visible:
-		tutorial.position.y = size.y * .5 - 504 + 10 * sin(t * 3)
+		tutorial.position.y = size.y * .5 - 521 + 10 * sin(t * 3)
 	if is_instance_valid(preview):
 		preview.rotation.y += dt * .68
 		preview.clock += dt
