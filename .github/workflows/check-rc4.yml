@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f7af576a44c9156e73ea6c5eab543e7c5a9396cf
+          ref: d5964bb3f32894b5b735b946fe88d40281a93be8
           path: published
           persist-credentials: false
       - name: Compare HTTPS assets to the test commit and render on Chrome
