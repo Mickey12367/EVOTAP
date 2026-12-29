@@ -89,5 +89,17 @@ func run():
 		await process_frame
 		await process_frame
 		assert(root.find_children("*", "SubViewport", true, false).size() == 1)
-	print("100 UI cycles PASS ", m.game.state.opened)
+	# --fixed-fps can run faster than the audio thread's wall clock.
+	var deadline = Time.get_ticks_msec() + 1500
+	while (
+		Time.get_ticks_msec() < deadline
+		and m.audio.players.any(func(player): return player.playing)
+	):
+		OS.delay_msec(12)
+		await process_frame
+	assert(not m.audio.players.any(func(player): return player.playing))
+	print("100 UI cycles PASS ", m.game.state.opened, " · audio idle")
+	m.queue_free()
+	await process_frame
+	await process_frame
 	quit()
