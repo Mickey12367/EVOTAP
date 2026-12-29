@@ -16,12 +16,15 @@ func run():
 	cam.environment.background_mode = Environment.BG_COLOR
 	cam.environment.background_color = Color.TRANSPARENT
 	for i in 30:
+		if "--pilot" in OS.get_cmdline_user_args() and not i in preload("res://scripts/animal.gd").SCULPTS: continue
 		var pet = load("res://scripts/animal.gd").new()
 		pet.setup(i, pet.material(), 0, true)
 		root.add_child(pet)
 		pet.rotation.y = -.17 if i % 2 else .16
 		pet.clock = .25
 		pet.pose()
+		if i in preload("res://scripts/animal.gd").SCULPTS:
+			pet.bend("Tail0", -1.05)
 		cam.rotation.x = -.19
 		cam.size = [.89, 1.04, .816, 1.02, 1.21][pet.rig_id]
 		if i == 6:
@@ -51,6 +54,9 @@ func run():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://assets/portrait%d.png" % i)
 		pet.queue_free()
+	if "--pilot" in OS.get_cmdline_user_args():
+		quit()
+		return
 	for k in 6:
 		var egg = load("res://scripts/shell.gd").new()
 		root.add_child(egg)

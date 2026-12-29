@@ -9,6 +9,9 @@ for name in sys.argv[1:]:
  broad=fold or name=='barsik'
  z=.965 if dog else .706 if broad else .776
  a=.56 if dog else .395
+ if name=='sherlock':a=.442;z=.811
+ if name=='kuzya':a=.412;z=.746
+ if name=='smoke':a=.379;z=.799
  w=.167 if dog else .134
  head=.88 if dog else .727
  h=z+(.31 if dog else .225)

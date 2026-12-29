@@ -5,7 +5,7 @@ const DUR = [
 	[3, 10], [3, 12], [5, 20], [1, 1.35], [10, 30], [20, 60], [3, 6], [3, 7], [3, 6], [3, 6], [2, 9]
 ]
 static var compare_rc4 = false
-const SCULPTS = [0, 3, 4]
+const SCULPTS = [0, 3, 4, 7, 11, 12, 24]
 var rig_id
 var id
 var sk
