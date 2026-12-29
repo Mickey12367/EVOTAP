@@ -156,12 +156,22 @@ func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
 	o.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	o.gui_input.connect(
 		func(ev):
-			if ev is InputEventMouseButton and ev.button_index == 1 and ev.pressed:
-				var t = o.create_tween()
-				o.scale = Vector2.ONE * .92
-				t.tween_property(o, "scale", Vector2.ONE, .14).set_trans(Tween.TRANS_BACK)
-				audio.play(1, state)
-				cb.call()
+			if ev is InputEventMouseMotion and o.get_meta("armed", false):
+				if not Rect2(Vector2.ZERO, o.size).has_point(ev.position):
+					o.modulate = Color.WHITE
+					o.set_meta("armed", false)
+			if ev is InputEventMouseButton and ev.button_index == 1:
+				var armed = o.get_meta("armed", false)
+				o.set_meta("armed", ev.pressed)
+				o.modulate = Color(.78, .86, .97) if ev.pressed else Color.WHITE
+				if (
+					armed
+					and not ev.pressed
+					and not ev.canceled
+					and Rect2(Vector2.ZERO, o.size).has_point(ev.position)
+				):
+					audio.play(1, state)
+					cb.call()
 	)
 	return o
 
@@ -568,6 +578,8 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
+	if i == 1 and state.receipt and requested_tab in [-1, 2]:
+		i = 15
 	if controller.perf.running and i != 2:
 		return
 	rarity_badges.clear()
@@ -863,6 +875,7 @@ var pc = {
 	"pulse": false
 }
 var panel
+var transfer = {}
 var pet_dot
 
 
@@ -1655,7 +1668,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.3.0 RC3", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.3.0 RC4", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

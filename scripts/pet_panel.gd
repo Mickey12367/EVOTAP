@@ -144,7 +144,7 @@ func build(ui):
 				119,
 				t(["Мои питомцы", "Яйца"], ["My pets", "Eggs"])[j],
 				go.bind(j * 2),
-				BLUE if int(u.tab in [2, 6]) == j else "607693",
+				BLUE if int(u.tab in [2, 6, 10]) == j else "607693",
 				44
 			)
 		match u.tab:
@@ -154,8 +154,16 @@ func build(ui):
 				eggs()
 			3:
 				upgrade()
-			4, 5, 6, 7, 8, 9:
-				btn(root, 52, 325, 830, 110, t("Назад", "Back"), go.bind(2 if u.tab == 6 else 0))
+			4, 5, 6, 7, 8, 9, 10:
+				btn(
+					root,
+					52,
+					325,
+					830,
+					110,
+					t("Назад", "Back"),
+					go.bind(2 if u.tab in [6, 10] else 0)
+				)
 				scroll(455, 1030)
 				match u.tab:
 					4:
@@ -168,6 +176,8 @@ func build(ui):
 						replace_team()
 					8:
 						options()
+					10:
+						history()
 					9:
 						slots()
 	if body:
@@ -666,7 +676,7 @@ func promote(id):
 
 func model(k, top, h):
 	var holder = u.box(root, 56, top, 838, h, "dcecf2", 42)
-	u.box(holder, 265, h * .802, 308, h * .114, "abc6db", 36)
+
 	viewport = SubViewport.new()
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
@@ -701,116 +711,77 @@ func chance(table, j):
 	return table.weights[j] * 100. / table.total
 
 
-func eggs():
-	var k = cfg.egg
-	var table = p.table(k)
-	var rail = u.place(root, ScrollContainer.new(), 42, 318, 866, 247)
-	rail.mouse_filter = Control.MOUSE_FILTER_STOP
-	rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rail.scroll_deadzone = 12
-	var strip = Control.new()
-	strip.custom_minimum_size = Vector2(1840, 225)
-	rail.add_child(strip)
-	for j in 6:
-		var available = E.unlocked(s, j)
-		if available and not j in s.egg_seen:
-			s.egg_seen.append(j)
-		var b = btn(
-			strip, 6 + j * 306, 3, 294, 217, "", select_egg.bind(j), BLUE if j == k else "e5edf6"
-		)
-		u.picture(b, "shell%d" % j, 73, 3, 145, 145)
-		txt(b, 0, 144, 294, 69, E.NAMES[j][lang], 39, WHITE if j == k else NAVY)
-		if not available:
-			lock(b, 16, 22)
-	rail.set_deferred("scroll_horizontal", maxi(0, 306 * k - 280))
-	var tray = model(k, 580, 314)
-	txt(tray, 8, 27, 269, 90, E.NAMES[k][lang], 46)
-	txt(tray, 8, 127, 269, 72, t("Удача", "Luck") + " +" + pct(p.mods.luck), 38)
-	txt(tray, 562, 27, 270, 82, t("Баланс", "Balance"), 41)
-	wallet = txt(tray, 552, 126, 287, 82, g.money.fmt(), 43)
-	for j in 3:
-		btn(
-			root,
-			48 + 287 * j,
-			907,
-			274,
-			111,
-			["×1", "×3", "×10"][j],
-			batch.bind(j),
-			BLUE if cfg.batch == j else "637891",
-			46
-		)
-	btn(
-		root,
-		48,
-		1036,
-		855,
-		111,
-		t("Шансы выпадения и история", "Odds and history"),
-		go.bind(6),
-		"395679",
-		44
-	)
-	var summary = []
-	for j in 6:
-		if chance(table, j) > 0:
-			summary.append(
-				rank_name(j) + " " + String.num(chance(table, j), 2).replace(".", t(",", ".")) + "%"
-			)
-	for row in 2:
-		txt(
-			root,
-			28,
-			1151 + row * 53,
-			894,
-			52,
-			"  ·  ".join(summary.slice(row * 3, row * 3 + 3)),
-			38
-		)
-	var n = [1, 3, 10][cfg.batch]
-	var cost = N.new(E.COST[k] * n)
-	if s.receipt:
-		btn(root, 49, 1338, 852, 139, t("Результат", "Results"), u.open.bind(15), MINT)
-	elif E.unlocked(s, k):
-		var rich = g.money.cmp(cost) >= 0
-		due = cost
-		deficit = txt(root, 46, 1264, 858, 65, "", 40)
-		buy_button = btn(
-			root,
-			49,
-			1338,
-			852,
-			139,
-			t("Открыть %d за ", "Open %d for ") % n + cost.detailed(),
-			buy.bind(k, n, s.revision),
-			MINT if rich else "657892",
-			48
-		)
-	else:
-		lock(root, 66, 1360)
-		txt(
-			root,
-			132,
-			1310,
-			752,
-			105,
-			(
-				t("Купите Рыжика", "Buy Ginger")
-				if not k
-				else t("Достигните этапа ", "Reach ") + g.face(E.STAGE[k])
-			),
-			44
-		)
-		txt(root, 58, 1415, 830, 76, cost.detailed(), 41)
-
-	refresh_wallet()
-
-
+var rail
+var tray
+var quantities = []
+var action_label
+var subtitle
+var title
 var wallet
 var deficit
 var due
 var buy_button
 var affordable = null
+var stage_art
+
+
+func decorate(holder, k):
+	stage_art = u.place(
+		holder, preload("res://scripts/dais.gd").new(), 0, 0, holder.size.x, holder.size.y
+	)
+	holder.move_child(stage_art, 0)
+	tint(holder, k)
+
+
+func tint(holder, k):
+	stage_art.theme_id = k
+	stage_art.queue_redraw()
+	holder.add_theme_stylebox_override(
+		"panel", u.style(Color(stage_art.TONES[k]).lightened(.76), 42)
+	)
+
+
+func eggs():
+	var k = cfg.egg
+	tray = model(k, 540, 352)
+	decorate(tray, k)
+	rail = u.place(root, preload("res://scripts/egg_rail.gd").new(), 42, 313, 866, 580)
+	rail.clip_contents = true
+	rail.strip = u.place(rail, Control.new(), 0, 0, 1830, 216)
+	for j in 6:
+		var available = E.unlocked(s, j)
+		if available and not j in s.egg_seen:
+			s.egg_seen.append(j)
+		var b = u.box(
+			rail.strip, j * 304, 3, 292, 207, Color(stage_art.TONES[j]).lightened(.79), 33, 0, 5
+		)
+		b.pivot_offset = b.size * .5
+		u.picture(b, "shell%d" % j, 73, 0, 145, 145)
+		txt(b, 3, 136, 286, 68, E.NAMES[j][lang], 39)
+		if not available:
+			lock(b, 16, 19)
+	rail.offset = k * 304
+	rail.settled.connect(select_egg)
+	wallet = txt(root, 590, 549, 293, 76, "", 42)
+	if p.mods.luck > 0:
+		txt(root, 60, 549, 264, 76, "✦ +" + pct(p.mods.luck), 38, MINT)
+	title = txt(root, 42, 894, 866, 69, "", 49)
+	subtitle = txt(root, 42, 962, 866, 62, "", 37, "49637e")
+	for j in 3:
+		quantities.append(
+			btn(root, 48 + 287 * j, 1033, 274, 108, ["×1", "×3", "×10"][j], batch.bind(j), BLUE, 45)
+		)
+	btn(root, 48, 1162, 520, 110, t("Шансы выпадения", "Drop chances"), go.bind(6), "415675", 41)
+	btn(root, 583, 1162, 320, 110, t("История", "History"), go.bind(10), "657993", 40)
+	deficit = txt(root, 46, 1278, 858, 60, "", 38)
+	buy_button = btn(root, 49, 1342, 852, 135, "", confirm, MINT)
+	action_label = txt(buy_button, 12, 0, 828, 135, "", 47, WHITE)
+	batch(cfg.batch)
+
+
+func confirm():
+	if not rail.busy() and due and affordable:
+		buy(cfg.egg, [1, 3, 10][cfg.batch], s.revision)
 
 
 func refresh_wallet():
@@ -820,69 +791,131 @@ func refresh_wallet():
 	if due:
 		var enough = g.money.cmp(due) >= 0
 		u.fit(
-			deficit, "" if enough else t("Не хватает ", "Need ") + due.sub(g.money).detailed(), 40
+			deficit, "" if enough else t("Не хватает ", "Need ") + due.sub(g.money).detailed(), 39
 		)
 		if affordable != enough:
 			affordable = enough
+			buy_button.disabled = not enough
 			var col = MINT if enough else "657892"
-			buy_button.add_theme_stylebox_override("normal", u.style(col, 30, 0, 5))
-			buy_button.add_theme_stylebox_override("hover", u.style(col, 30, 0, 5))
+			for mode in ["normal", "hover", "disabled"]:
+				buy_button.add_theme_stylebox_override(mode, u.style(col, 30, 0, 5))
+
+
+func select_egg(j):
+	if j == cfg.egg:
+		return
+	cfg.egg = j
+	cfg.pool = -1
+	egg_model.free()
+	egg_model = preload("res://scripts/shell.gd").new()
+	viewport.add_child(egg_model)
+	egg_model.setup(j)
+	tint(tray, j)
+	batch(cfg.batch)
+
+
+func batch(j):
+	cfg.batch = j
+	for i in 3:
+		var b = quantities[i]
+		for mode in ["normal", "hover"]:
+			b.add_theme_stylebox_override(mode, u.style(BLUE if j == i else "e5ebf2", 30, 0, 4))
+		b.get_child(0).add_theme_color_override("font_color", Color(WHITE if j == i else NAVY))
+	var k = cfg.egg
+	var n = [1, 3, 10][j]
+	var cost = N.new(E.COST[k] * n)
+	var available = E.unlocked(s, k)
+	due = cost if available else null
+	affordable = null
+	u.fit(
+		title,
+		(
+			E.NAMES[k][lang]
+			+ "  ·  "
+			+ t(
+				["Керамика", "Поляна", "Чеканка", "Грани льда", "Бархат", "Эмаль"],
+				["Porcelain", "Meadow", "Minted", "Ice facets", "Velvet", "Enamel"]
+			)[k]
+		),
+		48
+	)
+	var table = p.table(k)
+	var best = 5
+	while best > 0 and not chance(table, best):
+		best -= 1
+	u.fit(subtitle, rank_name(best) + "  ·  " + pct(chance(table, best)), 38)
+	buy_button.disabled = not available
+	if available:
+		u.fit(action_label, t("Открыть %d за ", "Open %d for ") % n + cost.detailed(), 47)
+	else:
+		buy_button.add_theme_stylebox_override("disabled", u.style("63738d", 30))
+		u.fit(
+			action_label,
+			(
+				t("Купите Рыжика", "Buy Ginger")
+				if not k
+				else t("Достигните этапа ", "Reach ") + g.face(E.STAGE[k])
+			),
+			43
+		)
+		u.fit(deficit, cost.detailed(), 38)
+	refresh_wallet()
+
+
+func expand_group(j):
+	cfg.pool = -1 if cfg.pool == j else j
+	go(6)
 
 
 func odds():
 	var k = cfg.egg
 	var table = p.table(k)
-	line(E.NAMES[k][lang] + "   ·   " + t("Удача ", "Luck +") + pct(p.mods.luck), BLUE, 45)
 	line(
-		t("Редкость   ·   Число   ·   База   ·   Итог", "Tier   ·   Count   ·   Base   ·   Actual")
+		(
+			E.NAMES[k][lang]
+			+ ("   ·   " + t("Удача +", "Luck +") + pct(p.mods.luck) if p.mods.luck > 0 else "")
+		),
+		BLUE,
+		45
 	)
+	line(t("Базовый шанс   /   С учётом удачи", "Base chance   /   With luck"))
 	for j in 6:
 		var pool = table.pools[j]
-		line(
-			(
-				rank_name(j)
-				+ "  ·  %d  ·  " % pool.size()
-				+ pct(E.WEIGHTS[k][j] * .01)
-				+ "  ·  "
-				+ pct(chance(table, j))
-			),
-			NAVY,
-			39
-		)
-		u.box(body, 14, y - 7, 805, 3, "d4dfe8", 1)
-	for j in 6:
-		var pool = table.pools[j]
-		if not pool:
+		var value = chance(table, j)
+		var label = rank_name(j) + "   " + pct(E.WEIGHTS[k][j] * .01) + " / " + pct(value)
+		if not value or not pool:
+			line(label, "768592")
 			continue
-		line(rank_name(j), BLUE)
+		wide(label, expand_group.bind(j), "456387")
+		var count = 0
 		for id in pool:
-			line(
-				(
-					(nm(id) if id in s.pets else "?")
-					+ "    ·    "
-					+ pct(chance(table, j) / pool.size())
-				)
-			)
+			if not id in s.pets:
+				count += 1
+		var each = pct(value / pool.size())
+		if count:
+			line(t("Неизвестных %d · по ", "Unknown %d · each ") % count + each)
+		if cfg.pool == j:
+			for id in pool:
+				if id in s.pets:
+					line(nm(id) + "   " + each)
+
+
+func history():
 	line(t("Последние открытия", "Recent hatches"), BLUE)
 	for hit in s.history:
 		line(E.NAMES[int(hit[2])][lang] + "   ·   " + nm(int(hit[0])))
+	if not s.history:
+		line(t("Здесь появятся ваши питомцы", "Your hatches will appear here"))
 	if g.demo:
 		wide(t("Тест редкости", "Test rarity"), u.open.bind(18))
 
 
-func select_egg(j):
-	cfg.egg = j
-	cfg.pool = -1
-	go(2)
-
-
-func batch(j):
-	cfg.batch = j
-	go(2)
-
-
 func buy(k, n, rev):
 	if p.hatch(k, n, rev):
+		if is_instance_valid(tray) and k == egg_model.k:
+			u.transfer = {"tray": tray, "egg": egg_model, "view": viewport, "art": stage_art}
+			viewport = null
+			root.remove_child(tray)
 		u.open(15)
 	else:
 		u.flash(t("Проверьте баланс и хранилище", "Check balance and storage"))
@@ -898,8 +931,23 @@ func reveal():
 			top = hit
 	var id = int(top[0])
 	var k = int(top[2])
-	var b = model(k, 192, 542)
-	b.add_theme_stylebox_override("panel", u.style(Color(color(id)).lightened(.67), 42))
+	cfg.egg = k
+	if not u.transfer:
+		results(id)
+		return
+	var b = u.transfer.tray
+	root.add_child(b)
+	b.position.y = 192
+	b.size.y = 542
+	viewport = u.transfer.view
+	viewport.size.y = 401
+	egg_model = u.transfer.egg
+	u.transfer.art.size.y = 542
+	u.transfer.art.queue_redraw()
+	var pic = b.get_child(-1)
+	pic.size.y = 542
+	pic.texture = viewport.get_texture()
+	u.transfer = {}
 	skip = btn(root, 221, 1275, 510, 135, t("Пропустить", "Skip"), results.bind(id), "506889", 46)
 	# Fallback for a failed model import. Ordinary completion comes from the shell.
 	var guard = Timer.new()
@@ -923,10 +971,13 @@ func results(id):
 	if opened or not is_instance_valid(u) or root != u.popup or u.page != 15:
 		return
 	opened = true
-	skip.hide()
-	if not egg_model.pet or not is_instance_valid(egg_model.pet.sk):
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		viewport.get_parent().hide()
+	if skip:
+		skip.hide()
+	if not egg_model or not egg_model.pet or not is_instance_valid(egg_model.pet.sk):
+		if viewport:
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			viewport.process_mode = Node.PROCESS_MODE_DISABLED
+			viewport.get_parent().hide()
 		u.picture(root, "portrait%d" % id, 245, 222, 462, 462)
 	elif egg_model.elapsed < 1.6:
 		egg_model.elapsed = 1.65
@@ -951,7 +1002,19 @@ func results(id):
 			)
 			u.picture(cell, "portrait%d" % i, 21, 4, 222, 222)
 			txt(cell, 1, 227, 262, 62, nm(i), 43)
-			txt(cell, 1, 290, 262, 62, t("Новый", "New") if hit[1] else t("Копия", "Copy"), 39)
+			txt(
+				cell,
+				1,
+				290,
+				262,
+				62,
+				(
+					t("Новый", "New")
+					if hit[1]
+					else ("%d/%d" % [s.copies[i], 2 << s.stars[i]] if s.stars[i] < 5 else "MAX")
+				),
+				39
+			)
 		body.custom_minimum_size = Vector2(847, ceilf(s.receipt.size() / 3.) * 390 + 16)
 	else:
 		txt(root, 24, 753, 902, 91, nm(id) + "  ·  " + rank_name(C.RARITY[id]), 53)
