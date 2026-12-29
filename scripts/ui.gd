@@ -509,13 +509,15 @@ func hide_panel():
 	veil.queue_free()
 
 
-func open(i):
+func open(i, requested_tab = -1):
 	if controller.perf.running and i != 2:
 		return
 	rarity_badges.clear()
 	shop_lines.clear()
 	quote_key = []
-	if page != i and not (i == 1 and page == 11):
+	if requested_tab >= 0:
+		tab = requested_tab
+	elif page != i and not (i == 1 and page == 11):
 		tab = 0
 	notice_time = 0.
 	var prev_page = page
@@ -814,8 +816,7 @@ func collection():
 
 func upgrade_pet(id):
 	focus_id = id
-	open(1)
-	set_tab(3)
+	open(1, 3)
 
 
 func status(id):
@@ -1585,7 +1586,7 @@ func suite_panel():
 		840,
 		74,
 		37,
-		tr2("1 ₽ · Рыжик · высокая · лимит 60", "1 ₽ · Ginger · High · cap 60")
+		tr2("D · 1 ₽    E · 5 ₽    Лимит 60", "D · 1 ₽    E · 5 ₽    Cap 60")
 	)
 	row_y += 78
 	text_at(

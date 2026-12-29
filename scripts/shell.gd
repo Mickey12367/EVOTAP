@@ -38,10 +38,16 @@ func mesh(node, geo, c, pos):
 	return instance
 
 
+var bead = {}
+
+
 func gem(node, v, extent, c, flat = false):
-	var sphere = SphereMesh.new()
-	sphere.radial_segments = 5 if flat else 12
-	sphere.rings = 2 if flat else 6
+	if not bead.has(flat):
+		var primitive = SphereMesh.new()
+		primitive.radial_segments = 5 if flat else 12
+		primitive.rings = 2 if flat else 6
+		bead[flat] = primitive
+	var sphere = bead[flat]
 	var m = mesh(node, sphere, c, v)
 	m.scale = extent * 2
 	return m
@@ -185,25 +191,26 @@ func _process(dt):
 		position.y = .05 * sin(elapsed * 2)
 		return
 	var f = smoothstep(.86, 1.53, elapsed)
-	rotation.z = .18 * sin(elapsed * 29) * smoothstep(.15, .83, elapsed) * (1 - f)
-	position.y = -.44 + .44 * smoothstep(0, .34, elapsed)
-	for c in cracks:
-		c.visible = elapsed > .57
-	shine.scale = (
-		Vector3.ONE * (.02 + (2.32 if premium else 2.) * smoothstep(.64, 1., elapsed) * (1 - f))
-	)
-	for j in 2:
-		var dir = j * 2 - 1
-		parts[j].position = Vector3(dir * f * 1.35, dir * f * 1.43, 0)
-		parts[j].rotation.z = -f * dir * 1.07
-		parts[j].scale = Vector3.ONE * maxf(.001, 1 - f * .998)
-	var zoom = smoothstep(.22, 1., f)
-	lens.size = lerpf(3.24, framing.x, zoom)
-	lens.position = base_camera + lens.basis.y * framing.y * zoom
-	if f >= 1.:
-		parts[0].hide()
-		parts[1].hide()
-		shine.hide()
+	if parts[0].visible:
+		rotation.z = .18 * sin(elapsed * 29) * smoothstep(.15, .83, elapsed) * (1 - f)
+		position.y = -.44 + .44 * smoothstep(0, .34, elapsed)
+		for c in cracks:
+			c.visible = elapsed > .57
+		shine.scale = (
+			Vector3.ONE * (.02 + (2.32 if premium else 2.) * smoothstep(.64, 1., elapsed) * (1 - f))
+		)
+		for j in 2:
+			var dir = j * 2 - 1
+			parts[j].position = Vector3(dir * f * 1.35, dir * f * 1.43, 0)
+			parts[j].rotation.z = -f * dir * 1.07
+			parts[j].scale = Vector3.ONE * maxf(.001, 1 - f * .998)
+		var zoom = smoothstep(.22, 1., f)
+		lens.size = lerpf(3.24, framing.x, zoom)
+		lens.position = base_camera + lens.basis.y * framing.y * zoom
+		if f >= 1.:
+			parts[0].hide()
+			parts[1].hide()
+			shine.hide()
 	if f > .08:
 		pet.show()
 		pet.clock += dt

@@ -126,7 +126,7 @@ func summary():
 		frames.sort()
 		for sample in rows:
 			max_save = maxi(max_save, sample.get("maxSaveUs", 0))
-		var tail = last.back()
+		var tail = rows.back()
 		out += (
 			"%s  %.1fs  stage %d-%d  %s\n"
 			% [r.case, tail.t, rows[0].stage, tail.stage, tail.buffer]
@@ -162,7 +162,23 @@ func summary():
 			]
 		)
 		if phone:
-			out += "rec90 %.1fs (-1 n/a) end %.1f FPS\n" % [recovery, rate(rows.slice(-7), "ms")]
+			out += (
+				"pre 4–6s / post 9–15s · rec90 %.1fs (-1 n/a) end %.1f FPS\n"
+				% [recovery, rate(rows.slice(-7), "ms")]
+			)
+			if first[0].has("web") and first[0].web:
+				var meta = first[0].web
+				out += (
+					"CSS %s DPR %.1f · 3D %s · %.0f%% MSAA %d auto %s\n"
+					% [
+						meta.css,
+						meta.dpr,
+						first[0].buffer,
+						100 * first[0].scale,
+						first[0].msaa,
+						first[0].auto
+					]
+				)
 		if tail.has("raf"):
 			out += "rAF %.2f / %.2f\n" % [rate(first, "raf"), rate(last, "raf")]
 		out += (

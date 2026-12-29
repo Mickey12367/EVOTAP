@@ -1,0 +1,10 @@
+COST quality first/p50/p95 us 63 12 13
+COST material first/p50/p95 us 24 3 3
+COST shader_new first/p50/p95 us 24 5 6
+COST bonus first/p50/p95 us 612 25 30
+COST audio first/p50/p95 us 116 4 6
+COST save first/p50/p95 us 510 510 952
+COST income first/p50/p95 us 55 14 16
+COST ui first/p50/p95 us 152 49 68
+COST gift_open first/p50/p95 us 5539 811 1290
+AUDIO quiet 0

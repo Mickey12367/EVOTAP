@@ -815,8 +815,7 @@ func results(id):
 func done():
 	s.receipt.clear()
 	g.save()
-	u.open(1)
-	u.set_tab(2)
+	u.open(1, 2)
 
 
 func profile():
@@ -949,8 +948,7 @@ func force(j):
 	if not g.demo:
 		return
 	p.force = j
-	u.open(1)
-	u.set_tab(2)
+	u.open(1, 2)
 
 
 func unlock():
@@ -963,5 +961,4 @@ func unlock():
 	s.level = maxi(s.level, 35)
 	g.money = N.new(1e14)
 	u.controller.stage_demo(13)
-	u.open(1)
-	u.set_tab(1)
+	u.open(1, 1)
