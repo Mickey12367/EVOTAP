@@ -44,4 +44,7 @@ func run():
 	suite.stop.pressed.emit()
 	assert(not suite.running and m.game == demo and m.normal_game == original)
 	print("STOP PASS")
+	m.queue_free()
+	await process_frame
+	await process_frame
 	quit()
