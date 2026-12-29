@@ -78,7 +78,7 @@ func setup(index):
 					cracks.append(crack)
 			for b in 12:
 				for q in [[0, b], [1, b + 1], [1, b], [0, b], [0, b + 1], [1, b + 1]]:
-					var v = edge[q[0]][q[1]]
+					var v = edge[1 - q[0] if sign_y < 0 else q[0]][q[1]]
 					st.set_normal((v * Vector3(1, .73, 1) + Vector3(0, .12, 0)).normalized())
 					if k == 3:
 						st.set_color(Color.WHITE * (1. - .085 * ((j + b) % 3)))

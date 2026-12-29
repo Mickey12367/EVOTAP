@@ -681,6 +681,8 @@ func eggs():
 	)
 	for j in 6:
 		var odds = t1.weights[j] * 100. / t1.total
+		if g.demo and p.force in range(6):
+			odds = 100.0 if p.force == j else 0.0
 		var pool = t1.pools[j]
 		var label = (
 			rank_name(j)
@@ -957,6 +959,8 @@ func unlock():
 	if not g.demo:
 		return
 	s.pets = range(30)
+	s.tutorial = true
+	s.cat_notice = true
 	s.slots = 5
 	s.level = maxi(s.level, 35)
 	g.money = N.new(1e14)

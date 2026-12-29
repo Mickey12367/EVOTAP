@@ -13,8 +13,6 @@ const XP = {
 	"evolution": 150
 }
 const FUTURE = {
-	5: ["Яйца", "Eggs"],
-	10: ["Слот команды", "Team slot"],
 	20: ["Бизнес", "Business"],
 	40: ["Улучшения", "Upgrades"],
 	75: ["Особый питомец", "Exclusive pet"]

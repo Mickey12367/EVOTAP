@@ -259,6 +259,8 @@ func resume_income():
 
 
 func _process(dt):
+	if perf.hidden:
+		return
 	if suite.running:
 		suite.tick(self)
 	game.tick(dt)

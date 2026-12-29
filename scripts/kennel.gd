@@ -67,7 +67,7 @@ func normalize():
 	for key in ["badges", "pinned", "egg_seen", "active", "pets", "new_pets"]:
 		var clean = []
 		for i in s[key]:
-			if int(i) in range(31) and not clean.has(int(i)):
+			if int(i) in range(31 if key == "badges" else 6 if key == "egg_seen" else 30) and not clean.has(int(i)):
 				clean.append(int(i))
 		s[key] = clean
 	for key in ["tokens", "opened", "duplicates", "frame", "scale3d", "revision", "away_secs"]:
