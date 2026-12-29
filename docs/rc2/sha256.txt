@@ -1,0 +1,4 @@
+7c1c5241f7264d7cdcd2c41b90879d6c4a10dd0e1403fde820b32e2eae46449c  build/v0.3.0-rc2/web/index.html
+33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba  build/v0.3.0-rc2/web/index.js
+fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0  build/v0.3.0-rc2/web/index.wasm
+63702bc723978f9468feb1406f4fdeb88faeebca5a2481d74c9aec769faf5e58  build/v0.3.0-rc2/web/index.pck
