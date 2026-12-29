@@ -149,13 +149,41 @@ func label(p, s, x, y, w, h, sz, c = WHITE, stroke = 0):
 	return l
 
 
+var offers = []
+
+
+func availability(control, enabled, radius = 30):
+	if control.has_meta("available") and control.get_meta("available") == enabled:
+		return
+	control.set_meta("available", enabled)
+	control.mouse_default_cursor_shape = CURSOR_POINTING_HAND if enabled else CURSOR_ARROW
+	if control is BaseButton:
+		control.disabled = not enabled
+		control.add_theme_stylebox_override("disabled", skin.action_surface(MINT, radius, false))
+		for mode in ["normal", "hover"]:
+			control.add_theme_stylebox_override(mode, skin.action_surface(MINT, radius))
+	else:
+		control.set_meta("armed", false)
+		control.modulate = Color.WHITE
+		control.add_theme_stylebox_override("panel", skin.action_surface(MINT, radius, enabled))
+
+
+func offer(control, cost, radius = 30):
+	offers.append([control, cost, radius])
+	availability(control, game.money.cmp(cost) >= 0, radius)
+
+
 func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
 	var o = box(p, x, y, w, h, c, r, b, d)
+	if c in [MINT, BLUE] and h >= 88:
+		o.add_theme_stylebox_override("panel", skin.action_surface(c, r))
 	o.pivot_offset = o.size * .5
 	o.mouse_filter = MOUSE_FILTER_STOP
 	o.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	o.gui_input.connect(
 		func(ev):
+			if not o.get_meta("available", true):
+				return
 			if ev is InputEventMouseMotion and o.get_meta("armed", false):
 				if not Rect2(Vector2.ZERO, o.size).has_point(ev.position):
 					o.modulate = Color.WHITE
@@ -414,9 +442,12 @@ func refresh():
 	fit(rate, "+" + game.passive().fmt() + tr2("/с", "/s"), 43)
 	var cost = game.price(0)
 	fit(upgrade, tr2("Улучшить тап   ", "Upgrade tap   ") + cost.fmt(), 66)
-	upgrade.get_parent().modulate = (
-		Color.WHITE if game.money.cmp(cost) >= 0 else Color(.77, .85, .85)
-	)
+	availability(upgrade.get_parent(), game.money.cmp(cost) >= 0, 64)
+	for entry in offers:
+		if is_instance_valid(entry[0]):
+			availability(entry[0], game.money.cmp(entry[1]) >= 0, entry[2])
+	if page == 1 and tab == 3 and is_instance_valid(panel):
+		panel.refresh_training()
 	meter_goal = clampf(game.progress(), 0, 1)
 	bar.size.x = 810 * meter_goal
 	bar.visible = meter_goal > 0
@@ -538,6 +569,7 @@ func stop_preview():
 
 
 func hide_panel():
+	offers.clear()
 	stop_preview()
 	var prev = popup
 	var veil = backdrop
@@ -811,7 +843,7 @@ func refresh_shop():
 		fit(line[0], tr2("Ур. ", "Lv. ") + "%d » %d  (+%d)" % [state.levels[i], q.level, q.n], 34)
 		var unit = [tr2(" за тап", " /tap"), tr2("/с", "/s"), "", "", ""][i]
 		fit(line[1], game.benefit(i) + " » " + game.benefit(i, q.n) + unit, 35)
-		line[2].add_theme_stylebox_override("panel", style(MINT if rich else "657991", 36, 0, 7))
+		availability(line[2], rich, 36)
 		fit(line[3], cost.fmt() if q.n else "—", 43)
 
 
@@ -1077,7 +1109,11 @@ func inspect_pet():
 	if not own:
 		pet_cost = text_at(popup, 48, 974, 850, 75, 43, "")
 		update_cost()
-		action(popup, 55, 1080, 840, 138, status(id), adopt, MINT)
+		offer(
+			action(popup, 55, 1080, 840, 138, status(id), adopt, MINT).get_parent(),
+			game.N.new(C.COST),
+			32
+		)
 		return
 	var stars = button(popup, 55, 884, 840, 112, "f9ebce", upgrade_pet.bind(id))
 	for j in 5:
@@ -1117,7 +1153,7 @@ func inspect_pet():
 		text_at(popup, 55, 1004, 840, 74, 44, "MAX")
 	if active:
 		if q.count:
-			action(
+			var pay = action(
 				popup,
 				55,
 				1087,
@@ -1129,8 +1165,9 @@ func inspect_pet():
 					+ ("  (−1)" if q.tokens else "")
 				),
 				single_level.bind(id, state.pet_levels[id]),
-				MINT if game.money.cmp(q.cost) >= 0 else "697d92"
+				MINT
 			)
+			offer(pay.get_parent(), q.cost, 32)
 		else:
 			text_at(popup, 55, 1087, 840, 126, 42, tr2("Максимальный уровень", "Maximum level"))
 		action(popup, 55, 1231, 220, 110, tr2("Снять", "Remove"), equip.bind(id), "647990")
@@ -1427,7 +1464,7 @@ func collect(level):
 
 func rewards():
 	var count = P.pending(state)
-	action(
+	var claim_button = action(
 		popup,
 		51,
 		322,
@@ -1435,8 +1472,9 @@ func rewards():
 		105,
 		tr2("Забрать всё", "Claim all") + "  ·  %d" % count,
 		collect.bind(0),
-		MINT if count else "8faac5"
+		MINT
 	)
+	availability(claim_button.get_parent(), count > 0, 32)
 	var scroll = place(popup, ScrollContainer.new(), 41, 471, 868, 1004)
 	scroll.mouse_filter = MOUSE_FILTER_STOP
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1586,7 +1624,7 @@ func refresh_growth():
 		next[6 + int(state.en)] + "   ·   " + tr2("Осталось ", "Left ") + game.remaining().fmt(),
 		41
 	)
-	evolve_button.modulate = Color.WHITE if game.eligible() else Color(.6, .65, .71)
+	availability(evolve_button, game.eligible(), 42)
 	evolve_button.mouse_filter = MOUSE_FILTER_STOP if game.eligible() else MOUSE_FILTER_IGNORE
 	skip_button.visible = (
 		state.stage < 14 and game.total.cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0

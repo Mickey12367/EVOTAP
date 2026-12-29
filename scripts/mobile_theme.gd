@@ -37,3 +37,26 @@ func surface(c, r, b = 0, d = 0):
 		s.shadow_size = 20 if d > 10 else 7
 		s.shadow_offset = Vector2(0, minf(d, 9))
 	return s
+
+
+# A single rounded style per state. No overlay on the hit area or animated pass.
+var actions = {}
+
+
+func action_surface(tint, radius, enabled = true):
+	var key = [tint, radius, enabled]
+	if actions.has(key):
+		return actions[key]
+	var primary = tint == GREEN
+	var s = surface(
+		("078350" if primary else tint) if enabled else "617287", radius, 4 if enabled else 3
+	)
+	if enabled:
+		s.border_color = Color("bcffdb" if primary else "bfdeff")
+		s.shadow_color = Color("32ff9bcc" if primary else "479eff72")
+		s.shadow_size = (32 if radius >= 48 else 22) if primary else 13
+		s.shadow_offset = Vector2(0, 2)
+	else:
+		s.border_color = Color("c2cad5")
+	actions[key] = s
+	return s

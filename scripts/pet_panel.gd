@@ -59,6 +59,9 @@ func btn(node, x, top, w, h, label, cb, col = BLUE, sz = 37):
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", u.style(col, 30, 0, 5))
 	b.add_theme_stylebox_override("hover", u.style(Color(col).lightened(.055), 30, 0, 5))
+	if col in [BLUE, MINT]:
+		for state_name in ["hover", "normal"]:
+			b.add_theme_stylebox_override(state_name, u.skin.action_surface(col, 30))
 	b.add_theme_stylebox_override("pressed", u.style(Color(col).darkened(.13), 30))
 	b.pressed.connect(
 		func():
@@ -72,13 +75,15 @@ func btn(node, x, top, w, h, label, cb, col = BLUE, sz = 37):
 
 
 func line(label, col = NAVY, sz = 39):
-	txt(body, 8, y, 826, 72, label, sz, col)
+	var l = txt(body, 8, y, 826, 72, label, sz, col)
 	y += 75
+	return l
 
 
 func wide(label, cb, col = BLUE):
-	btn(body, 8, y, 826, 106, label, cb, col, 41)
+	var b = btn(body, 8, y, 826, 106, label, cb, col, 41)
 	y += 128
+	return b
 
 
 func scroll(top, h):
@@ -144,7 +149,7 @@ func build(ui):
 				119,
 				t(["Мои питомцы", "Яйца"], ["My pets", "Eggs"])[j],
 				go.bind(j * 2),
-				BLUE if int(u.tab in [2, 6, 10]) == j else "607693",
+				BLUE if int(u.tab in [2, 6, 10]) == j else "426ea9",
 				44
 			)
 		match u.tab:
@@ -274,11 +279,12 @@ func slots():
 				+ str(p.SLOTS[j][0])
 			)
 		)
-		wide(
-			t("Купить за ", "Buy for ") + N.new(p.SLOTS[j][1]).fmt(),
-			slot_buy.bind(j),
-			MINT if j == s.slots and s.level >= p.SLOTS[j][0] else "63758a"
-		)
+		var cost = N.new(p.SLOTS[j][1])
+		var buy = wide(t("Купить за ", "Buy for ") + cost.fmt(), slot_buy.bind(j), MINT)
+		if j == s.slots and s.level >= p.SLOTS[j][0]:
+			u.offer(buy, cost)
+		else:
+			u.availability(buy, false)
 
 
 func options():
@@ -346,7 +352,10 @@ func team():
 		txt(cat, 270, 130, 555, 89, "+" + rate(0), 49)
 		u.pet_cost = txt(root, 45, 635, 860, 87, "", 43)
 		u.update_cost()
-		btn(root, 54, 739, 840, 135, t("Купить за 5 ₽", "Buy for 5 ₽"), u.adopt, MINT, 49)
+		u.offer(
+			btn(root, 54, 739, 840, 135, t("Купить за 5 ₽", "Buy for 5 ₽"), u.adopt, MINT, 49),
+			N.new(C.COST)
+		)
 		grid_y = 930
 	else:
 		txt(
@@ -631,36 +640,26 @@ func upgrade():
 			MINT if j == cfg.mode else BLUE
 		)
 	y += 110
-	var q = p.quote(id, [1, 5, 10, -1][cfg.mode])
-	line(t("Уровень  ", "Level  ") + str(s.pet_levels[id]) + "  >  " + str(q.level), BLUE, 38)
-	line(rate(id) + "   >   " + rate(id, q.level), NAVY, 36)
-	line(ability(id) + "   >   " + pct(p.power(id, q.level)), VIOLET, 36)
 	if s.pet_levels[id] == 50:
 		line("MAX")
 	else:
-		wide(
-			(
-				t("Уровень ", "Level ")
-				+ str(q.level)
-				+ "  ·  "
-				+ q.cost.fmt()
-				+ ("  (-%d)" % q.tokens if q.tokens else "")
-			),
-			train.bind(id),
-			MINT if q.count and g.money.cmp(q.cost) >= 0 else "8494ac"
-		)
+		training_id = id
+		training_labels = [line("", BLUE, 38), line("", NAVY, 36), line("", VIOLET, 36)]
+		training_button = wide(" ", train.bind(id), MINT)
+		refresh_training()
 	if star < 5:
 		line(t("Звезда  ", "Star  ") + str(star) + "  >  " + str(star + 1), VIOLET, 38)
 		line(rate(id) + "   >   " + rate(id, -1, star + 1))
 		line(ability(id) + "  >  " + pct(p.power(id, -1, star + 1)), VIOLET, 36)
-		wide(
+		var star_button = wide(
 			(
 				t("Повысить звезду · копии", "Star up · copies")
 				+ "   %d / %d" % [s.copies[id], 2 << star]
 			),
 			promote.bind(id),
-			VIOLET if p.ready_star(id) else "8494ac"
+			MINT
 		)
+		u.availability(star_button, p.ready_star(id))
 	else:
 		line(t("5 звёзд · новые копии дают жетоны", "5 stars · copies become tokens"))
 	line(
@@ -673,6 +672,43 @@ func upgrade():
 	)
 	if g.demo:
 		wide(t("Демо · уровень / звёзды", "Demo · level / stars"), u.open.bind(18))
+
+
+var training_button
+var training_id
+var training_labels
+var last_count = -1
+var next_quote
+
+
+func refresh_training():
+	if not is_instance_valid(training_button):
+		return
+	var id = training_id
+	if not next_quote or cfg.mode == 3:
+		next_quote = p.quote(id, [1, 5, 10, -1][cfg.mode])
+	var q = next_quote
+	u.availability(training_button, q.count > 0 and g.money.cmp(q.cost) >= 0)
+	if q.count == last_count:
+		return
+	last_count = q.count
+	u.fit(
+		training_labels[0],
+		t("Уровень  ", "Level  ") + str(s.pet_levels[id]) + "  >  " + str(q.level),
+		38
+	)
+	u.fit(training_labels[1], rate(id) + "   >   " + rate(id, q.level), 36)
+	u.fit(training_labels[2], ability(id) + "   >   " + pct(p.power(id, q.level)), 36)
+	var caption = (
+		t("Уровень ", "Level ")
+		+ str(q.level)
+		+ "  ·  "
+		+ q.cost.fmt()
+		+ ("  (-%d)" % q.tokens if q.tokens else "")
+	)
+	if q.count == 0:
+		caption = t("Нужно ", "Need ") + p.quote(id, 1).cost.fmt()
+	u.fit(training_button.get_child(0), caption, 41)
 
 
 func amount(j):
@@ -806,8 +842,8 @@ func eggs():
 		quantities.append(
 			btn(root, 48 + 287 * j, 1033, 274, 108, ["×1", "×3", "×10"][j], batch.bind(j), BLUE, 45)
 		)
-	btn(root, 48, 1162, 520, 110, t("Шансы выпадения", "Drop chances"), go.bind(6), "415675", 41)
-	btn(root, 583, 1162, 320, 110, t("История", "History"), go.bind(10), "657993", 40)
+	btn(root, 48, 1162, 520, 110, t("Шансы выпадения", "Drop chances"), go.bind(6), BLUE, 41)
+	btn(root, 583, 1162, 320, 110, t("История", "History"), go.bind(10), BLUE, 40)
 	deficit = txt(root, 46, 1278, 858, 60, "", 38)
 	buy_button = btn(root, 49, 1342, 852, 135, "", confirm, MINT)
 	buy_button.button_down.connect(func(): blocked_press = rail.busy())
@@ -834,10 +870,7 @@ func refresh_wallet():
 		)
 		if affordable != enough:
 			affordable = enough
-			buy_button.disabled = not enough
-			var col = MINT if enough else "657892"
-			for mode in ["normal", "hover", "disabled"]:
-				buy_button.add_theme_stylebox_override(mode, u.style(col, 30, 0, 5))
+			u.availability(buy_button, enough)
 
 
 func select_egg(j):
@@ -860,7 +893,9 @@ func batch(j):
 	for i in 3:
 		var b = quantities[i]
 		for mode in ["normal", "hover"]:
-			b.add_theme_stylebox_override(mode, u.style(BLUE if j == i else "e5ebf2", 30, 0, 4))
+			b.add_theme_stylebox_override(
+				mode, u.skin.action_surface(BLUE, 30) if j == i else u.style("e5ebf2", 30, 0, 4)
+			)
 		b.get_child(0).add_theme_color_override("font_color", Color(WHITE if j == i else NAVY))
 	var k = cfg.egg
 	var n = [1, 3, 10][j]
@@ -885,11 +920,10 @@ func batch(j):
 	while best > 0 and not chance(table, best):
 		best -= 1
 	u.fit(subtitle, rank_name(best) + "  ·  " + short_percent(chance(table, best)), 38)
-	buy_button.disabled = not available
 	if available:
 		u.fit(action_label, t("Открыть %d за ", "Open %d for ") % n + cost.detailed(), 47)
 	else:
-		buy_button.add_theme_stylebox_override("disabled", u.style("63738d", 30))
+		u.availability(buy_button, false)
 		u.fit(
 			action_label,
 			(
