@@ -462,7 +462,14 @@ func refresh():
 	if page == 3 and is_instance_valid(growth_readout):
 		refresh_growth()
 	combo.text = (
-		("×" + str(game.combo()) + "   •   " + str(game.streak)) if game.streak >= 10 else ""
+		(
+			"×"
+			+ String.num(game.combo(), 8).trim_suffix(".0").replace(".", tr2(",", "."))
+			+ "   •   "
+			+ str(game.streak)
+		)
+		if game.streak >= 10
+		else ""
 	)
 
 	if page == 1 and tab == 2 and is_instance_valid(panel):
