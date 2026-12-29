@@ -150,6 +150,19 @@ def animal(id, name):
     if variant:
         _,(fur,pale,shadow),(sx,sy,sz,head,snout,tail,girth)=variants[name]
         iris={"tyson":"82d3fc","shere":"66c6ec","smoke":"f1b420","bagheera":"b2dd60","everest":"9dc9af"}.get(name,iris)
+    # Fit the muzzle plane to the orbit, keep the fold low and wide.
+    feline = cat and name not in ("phil","bandit")
+    canine = (dog or corgi) and name!="bambi"
+    if feline:
+        hw *= .932 if fold else .94
+        hd *= 1.06
+        hh *= .94
+        hy -= .027
+        hz -= .018
+    if canine:
+        hw *= 1.045
+        hd *= 1.045
+        hz -= .045 if dog else .018
     bone("Root", (0, 0, 0))
     bone("Body", (0, 0, shoulder), "Root")
     bone("Chest", (0, neck * 0.5, shoulder), "Body")
@@ -220,6 +233,14 @@ def animal(id, name):
                     + 0.055 * cos(a * 2) ** 2,
                 )
             )
+    if feline or canine:
+        # Rib envelope and a rising flank ahead of the pelvis.
+        for j,(y,x,z,rx,rz) in enumerate(rows):
+            t=y/length
+            rib=exp(-((t+.18)/.21)**2)
+            flank=exp(-((t-.155)/.121)**2)
+            rows[j]=(y,x,z+.032*flank-.021*rib,rx*(1+.075*rib-.048*flank),
+                     rz+.033*rib-(.021 if fold else .039)*flank)
     loft(rows, coat, lambda p: weight("Body", "Chest", 0.45 - p[1] * 1.17), sides=20)
     if not ham:
         loft(
@@ -276,21 +297,24 @@ def animal(id, name):
         skull.append(
             (hz + hh * z, 0, hy + hd * offset, hw * breadth * cheek, hd * depth)
         )
-    loft(skull, face, "Head", "z", 24)
-    if tabby or dog:
-        for side in (-1, 1):
-            egg(
-                side * w * (0.54 if tabby else 0.64),
-                neck + 0.132,
-                shoulder + 0.041,
-                w * (0.515 if tabby else 0.49),
-                0.169,
-                0.241 if dog else 0.193,
-                shadow if dog and name not in ("archie","bambi","oscar") else fur,
-                "Chest",
-            )
+    start_skull=len(verts)
+    loft(skull, face, "Head", "z", 30 if feline or canine else 24)
+    if feline or canine:
+        # Local orbital hollows, masseter, forward brow and a continuous nasal bridge.
+        for j in range(start_skull,len(verts)):
+            x,y,z=verts[j]
+            a,brow=abs(x)/hw,(z-hz)/hh
+            forward=max(0,(hy-y)/hd)
+            socket=exp(-((a-.47)/.242)**2-((brow-.063)/.22)**2)
+            ridge=exp(-((a-.46)/.34)**2-((brow-.305)/.17)**2)
+            bridge=exp(-(a/.255)**2-((brow+.19)/.38)**2)
+            cheek=exp(-((brow+.285)/.28)**2)
+            verts[j]=(x*(1+.057*cheek),y+forward*(.018*socket-.025*ridge-.047*bridge),z)
+
+    # Shoulder volume now follows the scapula loft instead of a fixed cap.
     muzzle = 0.335 if dog else 0.196 if corgi else 0.011
     if variant:muzzle=snout
+    if canine: muzzle*=.83 if dog else .94
     if name=="bambi":muzzle=.128
     nose_y = hy - hd - muzzle - 0.076
     nz = hz - hh * (0.258 if ham else 0.215)
@@ -368,8 +392,15 @@ def animal(id, name):
         ex = sign * hw * (0.55 if ham else .60 if name=="bambi" else 0.456)
         ey = hy - hd * (.78 if name=="bambi" else .914 if name in ("archie","oscar") else .864)
         ez = hz + hh * 0.061
+        if feline or canine: ey+=.009
         bone(eye, (ex, ey, ez), "Head")
         rad = 0.029 if ham else 0.049 if fold else 0.043 if dog or corgi else 0.039
+        if feline or canine:
+            # Tapered palpebral opening and contrasting lower rim.
+            strand([(ex+rad*t,ey-.009+.012*t*t,ez+rad*(-.76+.28*t*t+.13*sign*t))
+                    for t in (-1,-.55,0,.55,1)],.0045,shadow,eye)
+            if name in ("shepherd","rex","tyson","bobik"):
+                egg(ex*1.12,ey+.019,ez+.063,.047,.021,.022,pale)
         strand([(ex+rad*t,ey-.009,ez+rad*(.87-.42*t*t)) for t in (-1,-.55,0,.55,1)],.006,shadow,eye)
         egg(ex, ey, ez, rad * 1.16, 0.024, rad * 0.94, dark, eye)
         egg(ex, ey - 0.014, ez, rad, 0.017, rad * 0.86, iris, eye)
@@ -448,12 +479,17 @@ def animal(id, name):
         0,
         nose_y,
         nz,
-        0.035 if cat or ham else 0.086,
+        0.035 if cat or ham else 0.079,
         0.031 if cat or ham else 0.057,
         0.026 if cat or ham else 0.06,
         "a04e43" if cat or ham else dark,
         "Nose",
     )
+    if canine or feline:
+        for sign in (-1,1):
+            egg(sign*(.038 if canine else .016),nose_y-(.048 if canine else .027),
+                nz+.002,.014 if canine else .005,.009 if canine else .004,.011 if canine else .004,
+                "130f17" if canine else "713832","Nose",8,5)
     if name in ("shere","everest","bagheera","north","sherlock","simba"):
         for side in (-1,1):
             egg(side*.077,hy-hd-.015,nz-.032,.086,.084,.067,pale)
@@ -514,6 +550,14 @@ def animal(id, name):
                     (1.151, 0, 0.54),
                     (1.182, 0, 0.14),
                 ]
+            if feline or canine:
+                # Carpus, elbow and greater trochanter; no long flat span across the hock.
+                profile[4:4]=[(.398,.035 if front else (.116 if dog else .076),.81),
+                              (.474,.054 if front else .023,.92),
+                              (.552,k*.92,1.14 if front else 1.51)]
+                profile=[(f,dy+.047*exp(-((f-1.04)/.142)**2) if front else dy,
+                          rad*(1+.123*exp(-((f-.89)/.181)**2) if front else 1-.09*exp(-((f-.54)/.13)**2)))
+                         for f,dy,rad in profile]
             loft(
                 [
                     (
@@ -528,7 +572,7 @@ def animal(id, name):
                 lambda p, i, a: (
                     ("ffc2ad" if ham else pale)
                     if i < 3
-                    else shadow if dog and i > 6 else fur
+                    else shadow if dog and p[2] > shoulder - .065 and name not in ("oscar","bambi","archie") else fur
                 ),
                 limb,
                 "z",
@@ -735,6 +779,7 @@ def animal(id, name):
 
 
 for i, key in enumerate(["ginger", "corgi", "chip", "luna", "shepherd"]):
+    if "--only" in os.sys.argv and key not in os.sys.argv:continue
     if "--variants" in os.sys.argv:continue
     if "--ginger-only" in os.sys.argv and i:
         continue

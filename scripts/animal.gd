@@ -243,10 +243,10 @@ func pose():
 		bone.Body,
 		(
 			body_origin
-			+ Vector3(0, .01 * breathe - crouch + .019 * stride * sin(4 * PI * step_phase), 0)
+			+ Vector3(0, .01 * breathe - crouch + .013 * stride * sin(4 * PI * step_phase), 0)
 		)
 	)
-	bend("Body", -.315 * sit - rear, .21 * rest, .023 * stride * pulse)
+	bend("Body", -.315 * sit - rear, .21 * rest, .038 * stride * sin(TAU * step_phase))
 	bend(
 		"Chest",
 		(
@@ -278,7 +278,7 @@ func pose():
 				(
 					step_phase
 					+ (.5 if side == "L" else 0.)
-					+ (0. if front else [.23, .32, .44, .24, .29][rig_id])
+					+ (0. if front else [.19, .32, .44, .21, .255][rig_id])
 				),
 				1.
 			)
