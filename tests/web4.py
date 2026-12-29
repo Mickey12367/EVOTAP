@@ -16,7 +16,9 @@ with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
   p.touchscreen.tap(x,y)
   p.wait_for_timeout(delay)
  def ready(test):
-  p.wait_for_function('()=>window.evoF && ('+test+')',timeout=20000)
+  try: p.wait_for_function('()=>window.evoF && ('+test+')',timeout=25000)
+  except Exception:
+   snap('failure');print(p.evaluate('window.evoF'));raise
  def snap(n):p.screenshot(path=str(out/(str(n)+'.jpg')))
  for x,y in [(345,807),(180,526),(111,801),(279,231),(103,176)]:tap(x,y,1500)
  snap('start')
@@ -43,11 +45,19 @@ with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
   if j==0:
    tap(333,185,900)
    tap(111,801,900)
-  elif j==1: tap(195,636)
-  p.wait_for_timeout(2400)
+  elif j==1: tap(195,458)
+  ready("evoF.ready")
+  p.wait_for_timeout(500)
   snap('reward%d'%count)
-  tap(195,650)
+  tap(195,599)
   ready('evoF.page===1')
+ p.mouse.move(235,390)
+ p.mouse.down()
+ p.mouse.move(150,390,steps=4)
+ p.mouse.up()
+ ready('evoF.egg===1')
+ p.keyboard.press('ArrowLeft')
+ ready('evoF.egg===0')
  tap(103,176)
  result=p.evaluate('evoF')
  print(result,flush=True)

@@ -578,7 +578,11 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
-	if i == 1 and state.receipt and requested_tab in [-1, 2]:
+	if (
+		i == 1
+		and state.receipt
+		and (requested_tab in [-1, 2] or (requested_tab == 0 and page == 11))
+	):
 		i = 15
 	if controller.perf.running and i != 2:
 		return
@@ -888,7 +892,25 @@ func manual_f():
 		var report = trace.summary()
 		DisplayServer.clipboard_set(report)
 		trace.publish()
-		flash(tr2("Отчёт F скопирован", "F report copied"))
+		var sheet = box(popup, 37, 200, 876, 1000, "f7faff", 37, 2, 12)
+		sheet.mouse_filter = MOUSE_FILTER_STOP
+		var field = place(sheet, TextEdit.new(), 25, 24, 826, 765)
+		field.mouse_filter = MOUSE_FILTER_STOP
+		field.editable = false
+		field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		field.add_theme_font_size_override("font_size", 34)
+		field.text = report
+		action(
+			sheet,
+			33,
+			822,
+			810,
+			120,
+			tr2("Копировать и закрыть", "Copy and close"),
+			func():
+				DisplayServer.clipboard_set(report)
+				sheet.queue_free()
+		)
 		print(report)
 		return
 	var m = controller
@@ -1249,8 +1271,16 @@ func profile():
 			tr2("Империя денег", "Money Empire"),
 			game.face() + "  ·  %d/15" % state.stage
 		]
-		for j in values.size():
-			var item = box(popup, 44, 321 + j * 88, 862, 81, WHITE if j % 2 == 0 else "daedff", 32)
+		for j in [0, 1, 5, 6, 7, 8, 11, 12]:
+			var item = box(
+				popup,
+				44,
+				321 + [0, 1, 5, 6, 7, 8, 11, 12].find(j) * 124,
+				862,
+				81,
+				WHITE if j % 2 == 0 else "daedff",
+				32
+			)
 			text_at(
 				item,
 				0,
@@ -1270,40 +1300,36 @@ func profile():
 	if tab == 2:
 		rewards()
 		return
-	var portrait_button = button(popup, 321, 199, 308, 308, "f4e3bf", edit_face, 154)
-	face(portrait_button, 4, 4, 300)
-	text_at(popup, 60, 512, 830, 76, 39, tr2("Аватар и рамка", "Avatar and frame"), BLUE)
-	var edit = place(popup, LineEdit.new(), 76, 612, 538, 114)
+	var pb = button(popup, 340, 185, 270, 270, "f4e3bf", edit_face, 135)
+	face(pb, 4, 4, 262)
+	var edit = place(popup, LineEdit.new(), 119, 463, 712, 108)
 	edit.mouse_filter = MOUSE_FILTER_STOP
 	edit.max_length = 16
 	edit.placeholder_text = tr2("Игрок", "Player")
 	edit.text = state.nickname
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	edit.add_theme_font_override("font", F)
-	edit.add_theme_font_size_override("font_size", 45)
+	edit.add_theme_font_size_override("font_size", 46)
 	edit.add_theme_color_override("font_color", Color(INK))
 	edit.add_theme_color_override("font_placeholder_color", Color("6683ac"))
 	edit.add_theme_stylebox_override("focus", style("edf6ff", 33, 4))
 	edit.add_theme_stylebox_override("normal", style(WHITE, 33))
-	action(popup, 637, 612, 244, 114, tr2("Сохранить", "Save"), rename_player.bind(edit), MINT)
-	text_at(popup, 30, 758, 890, 90, 58, tr2("Уровень ", "Level ") + str(state.level))
+	edit.text_submitted.connect(func(_value): edit.release_focus())
+	edit.focus_exited.connect(
+		func():
+			if state.nickname != edit.text.strip_edges():
+				rename_player(edit)
+	)
+	var pen = box(edit, 654, 22, 17, 51, BLUE, 5)
+	pen.rotation = .65
+	text_at(popup, 30, 582, 890, 69, 46, tr2("Уровень ", "Level ") + str(state.level))
 	var req = P.need(state.level)
 	var full = state.level >= P.CAP
-	var track = box(popup, 72, 874, 806, 92, INK, 46)
-	var ratio = 1. if full else float(state.xp) / req
-	if ratio > 0:
-		clipped_fill(track, 10, 10, 786, 72, MINT).size.x = 786 * ratio
-	label(track, "MAX" if full else "%d / %d XP" % [state.xp, req], 0, 0, 806, 92, 48, WHITE, 9)
-	if not full:
-		text_at(
-			popup,
-			43,
-			978,
-			864,
-			82,
-			42,
-			tr2("До следующего уровня %d XP", "%d XP to next level") % (req - state.xp)
-		)
+	var track = box(popup, 72, 654, 806, 76, INK, 38)
+	clipped_fill(track, 7, 7, 792, 62, "118b71").size.x = (
+		792 * (1. if full else float(state.xp) / req)
+	)
+	label(track, "MAX" if full else "%d / %d XP" % [state.xp, req], 0, 0, 806, 76, 43, WHITE)
 	var pending = P.pending(state)
 	var next = state.level + 1
 	for lv in range(2, state.level + 1):
@@ -1313,11 +1339,11 @@ func profile():
 	if next <= P.CAP:
 		text_at(
 			popup,
-			48,
-			1060,
+			47,
+			736,
 			856,
-			80,
-			40,
+			68,
+			39,
 			(
 				tr2("Награда за ур. ", "Reward for lv. ")
 				+ str(next)
@@ -1325,21 +1351,66 @@ func profile():
 				+ P.reward(game, next).fmt()
 			)
 		)
-	text_at(
-		popup,
-		30,
-		1149,
-		890,
-		76,
-		42,
-		(
-			tr2("Нажатия ", "Taps ")
-			+ str(state.taps)
-			+ "    ·    "
-			+ tr2("Питомцы ", "Pets ")
-			+ str(state.pets.size())
-			+ "/30"
+	for j in 3:
+		var card = box(
+			popup, 49 + 288 * j, 818, 273, 235, ["fff0cd", "eee8fc", "d5f2eb"][j], 36, 0, 5
 		)
+		if j == 2:
+			if not state.pets:
+				icon(card, 1, 87, 9, 92)
+			for i in mini(state.pets.size(), 3):
+				picture(
+					card,
+					"portrait%d" % state.pets[i],
+					(273 - 65 * mini(3, state.pets.size()) - 27) / 2 + i * 65,
+					9,
+					92,
+					92
+				)
+		else:
+			var badge = place(card, TextureRect.new(), 89, 7, 94, 94)
+			badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			badge.texture = (
+				preload("res://assets/wallet4.svg") if not j else preload("res://assets/bolt4.svg")
+			)
+		text_at(
+			card,
+			4,
+			106,
+			265,
+			50,
+			36,
+			tr2(["Заработано", "Рекорд комбо", "Коллекция"], ["Earned", "Best combo", "Collection"])[j]
+		)
+		text_at(
+			card,
+			6,
+			157,
+			261,
+			64,
+			47,
+			[game.total.fmt(), str(state.peak), "%d / 30" % state.pets.size()][j]
+		)
+	var city = box(popup, 49, 1073, 849, 141, "e4edf5", 32)
+	city.clip_children = CLIP_CHILDREN_ONLY
+	picture(city, "square" if world.rich else "yard", 0, 0, 268, 141)
+	text_at(city, 280, 2, 557, 69, 41, game.current()[6 + int(state.en)])
+	text_at(
+		city,
+		284,
+		68,
+		548,
+		62,
+		38,
+		(
+			game.face()
+			+ (
+				"  ·  MAX"
+				if game.final_stage()
+				else tr2("   Далее ", "   Next ") + game.face(state.stage + 1)
+			)
+		),
+		BLUE
 	)
 	action(
 		popup,
@@ -1354,9 +1425,6 @@ func profile():
 	action(popup, 55, 1388, 840, 112, tr2("Статистика", "Statistics"), set_tab.bind(1), "5a718a")
 	if 30 in state.badges:
 		text_at(popup, 0, 177, 294, 116, 38, tr2("Повелитель", "Pet Master"), "9247e6")
-	# Pencil on the editable name field.
-	var pen = box(edit, 24, 31, 13, 51, BLUE, 5)
-	pen.rotation = .65
 
 
 func set_face(id):
@@ -1399,13 +1467,17 @@ func rewards():
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list = Control.new()
 	scroll.add_child(list)
-	list.custom_minimum_size = Vector2(825, P.CAP * 151)
+	var goals = []
+	for lv in range(1, mini(P.CAP, state.level + 4) + 1):
+		if lv >= state.level - 1 or (lv > 1 and not lv in state.claimed):
+			goals.append(lv)
+	list.custom_minimum_size = Vector2(825, goals.size() * 151)
 	list.mouse_filter = MOUSE_FILTER_PASS
-	for i in range(1, P.CAP + 1):
+	for i in goals:
 		var done = i == 1 or i in state.claimed
 		var ready = not done and i <= state.level
 		var card = box(
-			list, 4, (i - 1) * 151, 822, 137, WHITE if i <= state.level else "d4e4f6", 36
+			list, 4, goals.find(i) * 151, 822, 137, WHITE if i <= state.level else "d4e4f6", 36
 		)
 		text_at(
 			box(card, 15, 16, 102, 102, MINT if done else BLUE if ready else "879fbe", 51),
@@ -1442,7 +1514,6 @@ func rewards():
 				tr2("Получено", "Received") if done else tr2("Закрыто", "Locked"),
 				"09815e" if done else "577499"
 			)
-	scroll.set_deferred("scroll_vertical", maxi(0, state.level - 4) * 151)
 
 
 func demo_panel():

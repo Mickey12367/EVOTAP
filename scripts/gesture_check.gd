@@ -8,7 +8,7 @@ var worst = 0.
 var context = ""
 var event = "F"
 var prev = 0
-var records = []
+
 var ui
 var begin = 0
 
@@ -74,6 +74,7 @@ func publish():
 			"report": summary(),
 			"page": ui.page,
 			"revision": ui.state.revision,
-			"opened": ui.state.opened
+			"opened": ui.state.opened,
+			"ready": ui.page == 15 and ui.panel.opened
 		}
 		JavaScriptBridge.eval("window.evoF=" + JSON.stringify(row), true)

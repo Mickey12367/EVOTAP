@@ -189,6 +189,16 @@ func go(tab):
 	u.open(1)
 
 
+func short_percent(v):
+	if v > 0 and v < .01:
+		return pct(v)
+	return (
+		("≈" if absf(v - snappedf(v, .01)) > .0000001 else "")
+		+ String.num(v, 2).replace(".", t(",", "."))
+		+ "%"
+	)
+
+
 func pct(v):
 	return String.num(v, 7).replace(".", t(",", ".")) + "%"
 
@@ -272,6 +282,7 @@ func slots():
 
 
 func options():
+	wide(t("Поиск и фильтры", "Search and filters"), go.bind(1))
 	wide(t("Снять всех", "Clear team"), set_team.bind([]))
 	wide(t("Стратегия · ", "Strategy · ") + goals[p.selected_goal], go.bind(5))
 	if s.slots < 5:
@@ -363,8 +374,7 @@ func team():
 				btn(root, x, 401, 152, 152, "+", go.bind(1), BLUE, 68)
 			else:
 				lock(btn(root, x, 401, 152, 152, "", go.bind(9), "617891"), 50, 42)
-		btn(root, 47, 575, 421, 120, t("Лучшая команда", "Best team"), quick_best, BLUE, 42)
-		btn(root, 481, 575, 265, 120, t("Стратегия", "Strategy"), go.bind(5), "58708d", 39)
+		btn(root, 47, 575, 696, 120, t("Лучшая команда", "Best team"), quick_best, BLUE, 42)
 		btn(root, 758, 575, 140, 120, "•••", go.bind(8), "58708d", 49)
 		grid_y = 725
 	collection()
@@ -384,7 +394,7 @@ func collection():
 	u.icon(prize, 5, 22, 12, 89)
 	txt(prize, 108, 0, 292, 116, t("Награды", "Rewards"), 42)
 	scroll(grid_y + 136, 1355 - grid_y)
-	if s.pets:
+	if s.pets and u.tab == 1:
 		var field = u.place(body, LineEdit.new(), 7, 6, 323, 110)
 		field.add_theme_font_override("font", u.F)
 		field.add_theme_font_size_override("font_size", 40)
@@ -399,7 +409,7 @@ func collection():
 			6,
 			240,
 			110,
-			t(["По ID", "Уровень", "Доход"], ["By ID", "Level", "Income"])[cfg.sorting],
+			t(["Обычно", "Уровень", "Доход"], ["Default", "Level", "Income"])[cfg.sorting],
 			cycle.bind("sorting", 3),
 			"536d89"
 		)
@@ -439,7 +449,22 @@ func collection():
 			u.box(b, 11, 179, 245, 10, color(i), 5)
 			u.picture(b, "portrait%d" % i, 43, 4, 179, 179)
 			txt(b, 5, 188, 257, 55, nm(i), 40)
-			txt(b, 6, 247, 255, 68, rank_name(C.RARITY[i]), 37, NAVY)
+			txt(b, 3, 245, 159, 68, t("Ур. ", "Lv. ") + str(s.pet_levels[i]), 36)
+			var star = u.place(b, TextureRect.new(), 165, 258, 41, 41)
+			star.texture = preload("res://assets/petstar.svg")
+			star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			txt(b, 209, 245, 42, 68, str(s.stars[i]), 37)
+			if i in s.active:
+				txt(
+					u.box(b, 34, 132, 199, 50, MINT, 17),
+					0,
+					0,
+					199,
+					50,
+					t("В команде", "Active"),
+					32,
+					WHITE
+				)
 			if i in s.new_pets:
 				txt(
 					u.box(b, 4, 0, 149, 51, MINT, 19), 0, 0, 149, 51, t("Новый!", "New!"), 32, WHITE
@@ -466,7 +491,9 @@ func filter_name(q):
 			and (cfg.filter == 0 or (c[2] and C.RARITY[i] == cfg.filter - 1))
 		)
 		if c[0].visible:
-			c[0].position = Vector2(6 + 280 * (n % 3), (136 if s.pets else 8) + 341 * (n / 3))
+			c[0].position = Vector2(
+				6 + 280 * (n % 3), (136 if s.pets and u.tab == 1 else 8) + 341 * (n / 3)
+			)
 			n += 1
 	y = ceilf(n / 3.) * 341 + 136
 	body.custom_minimum_size = Vector2(847, y + 36)
@@ -782,12 +809,16 @@ func eggs():
 	btn(root, 583, 1162, 320, 110, t("История", "History"), go.bind(10), "657993", 40)
 	deficit = txt(root, 46, 1278, 858, 60, "", 38)
 	buy_button = btn(root, 49, 1342, 852, 135, "", confirm, MINT)
+	buy_button.button_down.connect(func(): blocked_press = rail.busy())
 	action_label = txt(buy_button, 12, 0, 828, 135, "", 47, WHITE)
 	batch(cfg.batch)
 
 
+var blocked_press = false
+
+
 func confirm():
-	if not rail.busy() and due and affordable:
+	if not rail.busy() and due and affordable and not blocked_press:
 		buy(cfg.egg, [1, 3, 10][cfg.batch], s.revision)
 
 
@@ -852,7 +883,7 @@ func batch(j):
 	var best = 5
 	while best > 0 and not chance(table, best):
 		best -= 1
-	u.fit(subtitle, rank_name(best) + "  ·  " + pct(chance(table, best)), 38)
+	u.fit(subtitle, rank_name(best) + "  ·  " + short_percent(chance(table, best)), 38)
 	buy_button.disabled = not available
 	if available:
 		u.fit(action_label, t("Открыть %d за ", "Open %d for ") % n + cost.detailed(), 47)
@@ -936,7 +967,7 @@ func buy(k, n, rev):
 			viewport = null
 			root.remove_child(tray)
 		u.open(15)
-		if u.trace:
+		if is_instance_valid(u.trace):
 			u.trace.record("view", (Time.get_ticks_usec() - start) * .001)
 			u.trace.publish()
 	else:
@@ -955,6 +986,7 @@ func reveal():
 	var k = int(top[2])
 	cfg.egg = k
 	if not u.transfer:
+		txt(root, 48, 1318, 852, 100, t("Награда уже получена", "Already collected"), 39, MINT)
 		results(id)
 		return
 	var b = u.transfer.tray
@@ -970,7 +1002,7 @@ func reveal():
 	pic.size.y = 542
 	pic.texture = viewport.get_texture()
 	u.transfer = {}
-	skip = btn(root, 221, 1275, 510, 135, t("Пропустить", "Skip"), results.bind(id), "506889", 46)
+	skip = btn(root, 221, 780, 510, 135, t("Пропустить", "Skip"), results.bind(id), "506889", 46)
 	# Fallback for a failed model import. Ordinary completion comes from the shell.
 	var guard = Timer.new()
 	guard.one_shot = true
@@ -1017,7 +1049,7 @@ func results(id):
 		egg_model._process(0.)
 	u.audio.play(4 if C.RARITY[id] >= 4 else 6, s)
 	if s.receipt.size() > 1:
-		scroll(766, 514)
+		scroll(758, 398)
 		for j in s.receipt.size():
 			var hit = s.receipt[j]
 			var i = int(hit[0])
@@ -1050,9 +1082,9 @@ func results(id):
 			)
 		body.custom_minimum_size = Vector2(847, ceilf(s.receipt.size() / 3.) * 390 + 16)
 	else:
-		txt(root, 24, 753, 902, 91, nm(id) + "  ·  " + rank_name(C.RARITY[id]), 53)
-		txt(root, 22, 848, 904, 78, C.BREEDS[id][lang] + "   ·   " + rate(id), 43)
-		txt(root, 26, 929, 898, 82, ability(id), 43, BLUE)
+		txt(root, 24, 735, 902, 79, nm(id) + "  ·  " + rank_name(C.RARITY[id]), 53)
+		txt(root, 22, 815, 904, 73, C.BREEDS[id][lang] + "   ·   " + rate(id), 43)
+		txt(root, 26, 887, 898, 74, ability(id), 43, BLUE)
 		var status = (
 			t("Новый!", "New!")
 			if s.receipt[0][1]
@@ -1062,10 +1094,10 @@ func results(id):
 				+ ("%d / %d" % [s.copies[id], 2 << s.stars[id]] if s.stars[id] < 5 else "MAX")
 			)
 		)
-		txt(root, 40, 1017, 870, 87, status, 48, MINT)
+		txt(root, 40, 964, 870, 79, status, 48, MINT)
 		if s.receipt[0][1]:
-			btn(root, 64, 1124, 822, 131, t("В команду", "Equip"), result_equip.bind(id), MINT, 48)
-	btn(root, 65, 1324, 820, 124, t("Готово", "Done"), done, BLUE, 45)
+			btn(root, 64, 1047, 822, 110, t("В команду", "Equip"), result_equip.bind(id), MINT, 48)
+	btn(root, 65, 1173, 820, 121, t("Готово", "Done"), done, BLUE, 45)
 
 
 func result_equip(id):
@@ -1087,6 +1119,17 @@ func done():
 
 
 func profile():
+	var rare = -1
+	for hit in s.history:
+		var id = int(hit[0])
+		if rare < 0 or C.RARITY[id] > C.RARITY[rare]:
+			rare = id
+	if rare >= 0:
+		line(t("Редчайший в истории · ", "Rarest in history · ") + nm(rare), BLUE)
+	for n in p.MILE:
+		if not n in s.badges:
+			line(t("До награды · ", "Reward · ") + "%d / %d" % [mini(s.pets.size(), n), n], MINT)
+			break
 	var rows = t(
 		[
 			"Уникальные",

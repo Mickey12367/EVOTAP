@@ -3,6 +3,25 @@ signal settled(index)
 signal gesture
 const STEP = 304.
 var strip
+var threshold = 10.
+
+
+func _ready():
+	if OS.has_feature("web"):
+		threshold = (
+			10.
+			* get_viewport_rect().size.x
+			/ maxf(
+				1.,
+				JavaScriptBridge.eval(
+					"document.querySelector('canvas').getBoundingClientRect().width", true
+				)
+			)
+		)
+	else:
+		threshold = 10. / maxf(.01, get_screen_transform().x.length())
+
+
 var pointer = -2
 var start
 var origin
@@ -42,6 +61,8 @@ func snap(i):
 
 
 func cancel():
+	if strip:
+		strip.modulate = Color.WHITE
 	if pointer != -2:
 		pointer = -2
 		snap(roundi(offset / STEP))
@@ -69,7 +90,11 @@ func _input(e):
 	var click = e is InputEventMouseButton or e is InputEventScreenTouch
 	var now = Time.get_ticks_usec()
 	if click and e.pressed:
-		if pointer != -2 or not Rect2(Vector2.ZERO, size).has_point(pos):
+		if pointer != -2:
+			if id != pointer:
+				get_viewport().set_input_as_handled()
+			return
+		if not Rect2(Vector2.ZERO, size).has_point(pos):
 			return
 		if slide:
 			slide.kill()
@@ -77,13 +102,17 @@ func _input(e):
 		start = pos
 		origin = offset
 		axis = 0
+		if pos.y < 213:
+			strip.modulate = Color(.84, .9, 1.)
 		speed = 0.
 		stamp = now
 		last = pos.x
 	elif pointer == id:
 		var d = pos - start
-		if not axis and d.length() * get_screen_transform().x.length() >= 10.:
+		if not axis and d.length() >= threshold:
 			axis = 1 if absf(d.x) > absf(d.y) else 2
+		if axis or click:
+			strip.modulate = Color.WHITE
 		if axis == 1:
 			offset = origin - d.x
 			if not click and now > stamp:
@@ -99,7 +128,7 @@ func _input(e):
 				if axis == 1:
 					gesture.emit()
 					if now - stamp < 120000:
-						dest += speed * .075
+						dest += speed * .061
 				elif (
 					not axis
 					and pos.y < 213
