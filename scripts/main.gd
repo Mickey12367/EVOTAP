@@ -25,6 +25,8 @@ func _ready():
 					suite.restart = true
 				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
 				perf.reset()
+				if not perf.hidden:
+					resume_income()
 				game.save()
 		)
 		var browser = JavaScriptBridge.get_interface("window")
@@ -72,6 +74,7 @@ func start(demo, clear = false, fresh = false):
 		game.save()
 	else:
 		game.restore()
+	game.pets.refresh()
 	journal_taps = game.state.taps
 	world = preload("res://scripts/actors.gd").new()
 	world.stage = game.state.stage
@@ -96,6 +99,12 @@ func start(demo, clear = false, fresh = false):
 		l.pivot_offset = l.size * .5
 		l.hide()
 		effects.append({"l": l, "life": 0.})
+
+	if not suite.running:
+		if game.state.receipt:
+			ui.open(15)
+		elif game.state.away_secs:
+			ui.open(16)
 
 
 func set_team(ids):
@@ -214,7 +223,9 @@ func render_quality(tier):
 	for mat in world.metals:
 		mat.set_shader_parameter("detail", .5 * tier)
 	get_viewport().msaa_3d = 0
-	get_viewport().scaling_3d_scale = 1.
+	get_viewport().scaling_3d_scale = (
+		game.state.scale3d * .01 if game.state.scale3d else [.65, .8, .90][tier]
+	)
 
 
 func _notification(what):
@@ -232,6 +243,19 @@ func _notification(what):
 		game.save()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
 		perf.reset()
+		resume_income()
+
+
+func resume_income():
+	if (
+		not suite.running
+		and not game.demo
+		and game.state.has("last")
+		and Time.get_unix_time_from_system() - game.state.last >= 30
+	):
+		game.pets.away(Time.get_unix_time_from_system())
+		if game.state.away_secs and ui.page != 15:
+			ui.open(16)
 
 
 func _process(dt):

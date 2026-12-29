@@ -1,0 +1,165 @@
+extends Node3D
+# Profile of revolution with a shared broken rim for both shell fragments.
+const PALETTE = ["fff1d2", "22985c", "ffad17", "41bfff", "6136bb", "1c2358"]
+const TRIM = ["cf8952", "b9fb67", "fff395", "baffff", "ffce58", "ffc648"]
+var parts = []
+var elapsed = 0.
+var splitting = false
+var k
+var pet
+var shine
+var premium = false
+var cracks = []
+var preview = false
+var materials = {}
+
+
+func mat(c):
+	if materials.has(c):
+		return materials[c]
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color(c)
+	m.roughness = .42 if k in [0, 1] else .24
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if k >= 2:
+		m.metallic = .23
+		m.emission_enabled = true
+		m.emission = Color(c) * (.25 if k == 3 else .11)
+	materials[c] = m
+	return m
+
+
+func mesh(node, geo, c, pos):
+	var instance = MeshInstance3D.new()
+	node.add_child(instance)
+	instance.position = pos
+	instance.mesh = geo
+	instance.material_override = mat(c)
+	return instance
+
+
+func gem(node, v, extent, c, flat = false):
+	var sphere = SphereMesh.new()
+	sphere.radial_segments = 5 if flat else 12
+	sphere.rings = 2 if flat else 6
+	var m = mesh(node, sphere, c, v)
+	m.scale = extent * 2
+	return m
+
+
+func point(theta, y):
+	var radius = .83 * sqrt(maxf(0, 1 - y * y)) * (1 - .18 * y)
+	return Vector3(sin(theta) * radius, y, cos(theta) * radius)
+
+
+func setup(index):
+	k = index
+	var segments = 16 if k == 3 else 40
+	for sign_y in [-1, 1]:
+		var part = Node3D.new()
+		add_child(part)
+		parts.append(part)
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in segments:
+			var edge = []
+			for a in [j, j + 1]:
+				var theta = TAU * a / segments
+				var lip = .11 if a % 2 else -.05
+				var line = []
+				for b in 13:
+					line.append(point(theta, lerpf(lip, sign_y, sin(PI * .5 * b / 12))))
+				edge.append(line)
+				if a == j and sign_y == 1:
+					var crack = gem(part, line[0] * 1.01, Vector3(.028, .122, .025), "ffecab")
+					crack.rotation.z = .62 if a % 2 else -.62
+					crack.rotation.y = theta
+					crack.hide()
+					cracks.append(crack)
+			for b in 12:
+				for q in [[0, b], [1, b + 1], [1, b], [0, b], [0, b + 1], [1, b + 1]]:
+					var v = edge[q[0]][q[1]]
+					st.set_normal((v * Vector3(1, .73, 1) + Vector3(0, .12, 0)).normalized())
+					if k == 3:
+						st.set_color(Color.WHITE * (1. - .085 * ((j + b) % 3)))
+					st.add_vertex(v)
+		var skin = mesh(part, st.commit(), PALETTE[k], Vector3.ZERO)
+		if k == 3:
+			skin.material_override.vertex_color_use_as_albedo = true
+		for i in 10:
+			var a = TAU * i / 10 + .25 * sign_y
+			var pt = point(a, sign_y * (.38 + .14 * (i % 2)))
+			if k == 0:
+				gem(part, pt, Vector3.ONE * (.07 + .032 * (i % 3)), TRIM[k])
+			elif k == 1:
+				var leaf = gem(part, pt, Vector3(.12, .25, .041), TRIM[k] if i % 2 else "6ad464")
+				leaf.rotation = Vector3(-.32 * sign_y, a, .53 * sign_y)
+			else:
+				var jewel = gem(
+					part,
+					pt,
+					Vector3(.11, .18, .09),
+					TRIM[k] if k < 5 else ["e24294", "68fffa", "aa79ff"][i % 3],
+					true
+				)
+				jewel.rotation.y = a
+		if k >= 2:
+			var ring = TorusMesh.new()
+			var r = point(0, sign_y * .183).z
+			ring.inner_radius = r - .044
+			ring.outer_radius = r + .045
+			ring.rings = 36
+			ring.ring_segments = 7
+			mesh(part, ring, TRIM[k], Vector3(0, sign_y * .183, 0))
+	if k >= 4:
+		for i in 9:
+			var a = i * TAU / 9
+			var cone = CylinderMesh.new()
+			cone.top_radius = 0
+			cone.bottom_radius = .177
+			cone.height = .465
+			cone.radial_segments = 6
+			mesh(parts[1], cone, TRIM[k], Vector3(sin(a) * .37, .966, cos(a) * .37))
+			gem(parts[1], Vector3(sin(a) * .37, 1.18, cos(a) * .37), Vector3.ONE * .064, "ff578e")
+	shine = gem(self, Vector3.ZERO, Vector3.ONE * .08, "fffad7")
+	shine.material_override.emission_enabled = true
+	shine.material_override.emission = Color("fff3ae")
+
+
+func hatch(id):
+	splitting = true
+	premium = preload("res://scripts/catalog.gd").RARITY[id] >= 4
+	elapsed = 0
+	pet = preload("res://scripts/animal.gd").new()
+	add_child(pet)
+	pet.setup(id, pet.material(), 0, true)
+	pet.hide()
+
+
+func _process(dt):
+	elapsed += dt
+	if not splitting:
+		rotation.y = elapsed * .49
+		position.y = .05 * sin(elapsed * 2)
+		return
+	var f = smoothstep(.86, 1.53, elapsed)
+	rotation.z = .18 * sin(elapsed * 29) * smoothstep(.15, .83, elapsed) * (1 - f)
+	position.y = -.44 + .44 * smoothstep(0, .34, elapsed)
+	for c in cracks:
+		c.visible = elapsed > .57
+	shine.scale = (
+		Vector3.ONE * (.02 + (2.32 if premium else 2.) * smoothstep(.64, 1., elapsed) * (1 - f))
+	)
+	for j in 2:
+		var dir = j * 2 - 1
+		parts[j].position = Vector3(dir * f * 1.35, dir * f * 1.43, 0)
+		parts[j].rotation.z = -f * dir * 1.07
+		parts[j].scale = Vector3.ONE * maxf(.001, 1 - f * .998)
+	if f > .08:
+		pet.show()
+		pet.clock += dt
+		pet.play = 1.
+		pet.rotation.y = .35 * sin(elapsed * 3.)
+		pet.position.y = -.65 + .24 * sin(f * PI)
+		pet.scale = Vector3.ONE * (f * (1 + .17 * sin(PI * f)))
+		pet.pose()

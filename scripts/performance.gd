@@ -209,5 +209,5 @@ func sample(m):
 	if s.auto_quality and now / 1000 >= cooldown:
 		var vp = m.get_viewport()
 		var diff = -.05 if avg < s.fps * .84 else .05 if avg > s.fps * .96 else 0.
-		vp.scaling_3d_scale = clampf(vp.scaling_3d_scale + diff, .7, 1.)
+		vp.scaling_3d_scale = clampf(vp.scaling_3d_scale + diff, .65, 1.)
 		cooldown = now / 1000 + 8000

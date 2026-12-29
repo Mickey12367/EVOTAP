@@ -7,7 +7,7 @@ var index = 0
 func _ready():
 	var noise = RandomNumberGenerator.new()
 	noise.seed = 420
-	for hz in [1250, 520, 760, 1680, 960, 398, 680, 0]:
+	for hz in [1250, 520, 760, 1680, 960, 398, 680, 0, 389, 502, 790, 1060, 1420, 1880]:
 		var wav = AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_16_BITS
 		wav.mix_rate = 22050

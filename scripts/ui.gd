@@ -69,7 +69,11 @@ func title(i):
 			"Питомец",
 			"Деморежим",
 			"FPS",
-			"Проверка просадки"
+			"Проверка просадки",
+			"Открытие",
+			"С возвращением!",
+			"Моя коллекция",
+			"Мир питомцев"
 		],
 		[
 			"Shop",
@@ -86,7 +90,11 @@ func title(i):
 			"Pet",
 			"Demo",
 			"FPS",
-			"Session stability"
+			"Session stability",
+			"Hatch",
+			"Welcome back!",
+			"My collection",
+			"Pet World"
 		]
 	)[i]
 
@@ -234,6 +242,8 @@ func build():
 			7 if home else 0
 		)
 		selected.append(btn)
+		if i == 1:
+			pet_dot = box(btn, 145, 3, 36, 36, "ed355a", 18, 4)
 		icon(btn, i, 46 if home else 52, 8 if home else 0, 117 if home else 101)
 		label(
 			btn,
@@ -358,6 +368,8 @@ func refresh():
 		flash(tr2("Рыжик ждёт в питомцах!", "Meet Ginger in Pets!"))
 	badge_level.text = str(state.level)
 	dot.visible = P.pending(state) > 0
+	pet_dot.visible = game.pets.notice()
+	ring.frame = state.frame
 	tutorial.visible = not state.tutorial and page < 0
 	if is_instance_valid(stats_money):
 		fit(stats_money, game.money.fmt(), 42)
@@ -467,6 +479,10 @@ func picture(parent, path, x, y, w, h):
 
 
 func stop_preview():
+	if is_instance_valid(panel) and is_instance_valid(panel.viewport):
+		panel.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		panel.viewport.process_mode = Node.PROCESS_MODE_DISABLED
+
 	if not is_instance_valid(preview):
 		return
 	var view = preview.get_viewport()
@@ -523,14 +539,32 @@ func open(i):
 	backdrop.color = Color("071939a8")
 	backdrop.mouse_filter = MOUSE_FILTER_STOP
 	modal_height = [
-		1550, 1540, 0, 1430, 1305, 850, 1224, 1716, 1540, 659, 659, 1340, 1790, 1600, 1640
+		1550,
+		1540,
+		0,
+		1430,
+		1305,
+		850,
+		1224,
+		1716,
+		1540,
+		659,
+		659,
+		1530,
+		1790,
+		1600,
+		1640,
+		1490,
+		812,
+		1530,
+		1530
 	][i]
 	popup = box(self, 65, 0, 950, modal_height, "e8f5ff", 68, 13, 16)
 	popup.pivot_offset = popup.size * .5
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, "228bfa", 49, 0, 6)
-	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7][i], 22, 11, 113)
+	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
 	fit(label(header, "", 136, 0, 627, 128, 70, WHITE, 11), title(i), 70)
 	label(
 		button(header, 777, 14, 108, 98, "ff4757", open.bind(2), 43, 5, 6),
@@ -558,7 +592,7 @@ func open(i):
 	match i:
 		0:
 			shop()
-		1:
+		1, 15, 16, 17, 18:
 			collection()
 		3:
 			var city = box(popup, 55, 198, 840, 341, "84dcff", 42)
@@ -605,7 +639,7 @@ func open(i):
 			suite_panel()
 		4:
 			icon(popup, 8, 387, 181, 176)
-			label(popup, "EVOTAP  v0.2.1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.3.0", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -754,124 +788,30 @@ func tabs(names):
 		)
 
 
+var pc = {
+	"query": "",
+	"sorting": 0,
+	"filter": 0,
+	"egg": 0,
+	"pool": -1,
+	"batch": 0,
+	"mode": 0,
+	"pulse": false
+}
+var panel
+var pet_dot
+
+
 func collection():
-	tabs(tr2(["Команда", "Коллекция", "Яйца"], ["Team", "Collection", "Eggs"]))
-	var catalog = C.visible(state.pets)
-	text_at(
-		popup,
-		43,
-		311,
-		864,
-		77,
-		43,
-		(
-			tr2("Собрано %d/%d    ·    В команде %d/%d", "Found %d/%d    ·    Equipped %d/%d")
-			% [state.pets.size(), catalog.size(), state.active.size(), state.slots]
-		)
-	)
-	if tab == 2:
-		icon(popup, 14, 350, 525, 250)
-		text_at(
-			popup, 52, 850, 846, 100, 51, tr2("Яйца появятся в v0.3.0", "Eggs are coming in v0.3.0")
-		)
-		return
-	if tab == 1:
-		for i in catalog.size():
-			var id = catalog[i]
-			var known = id == 0 or id in state.pets
-			var x = 48 + (i % 2) * 432
-			var y = 410 + int(i / 2) * 365
-			if known:
-				var card = button(popup, x, y, 418, 342, WHITE, select_pet.bind(id))
-				picture(card, "portrait%d" % id, 99, 5, 220, 220)
-				text_at(card, 0, 214, 418, 66, 46, C.NAMES[id][int(state.en)])
-				text_at(card, 0, 274, 418, 55, 34, status(id), "3574b3")
-				if id in state.new_pets:
-					text_at(
-						box(card, 4, 4, 159, 55, "eb5381", 28),
-						0,
-						0,
-						159,
-						55,
-						34,
-						tr2("Новый!", "New!"),
-						WHITE
-					)
-			else:
-				var card = box(popup, x, y, 418, 342, "263a63", 45, 5, 5)
-				label(card, "?", 0, 2, 418, 244, 184, "6783b6", 10)
-				icon(card, 14, 237, 135, 90)
-				text_at(card, 0, 231, 418, 87, 36, tr2("Неизвестный питомец", "Unknown pet"), WHITE)
-		return
-	for j in 5:
-		var x = 55 + j * 170
-		if j < state.active.size():
-			var id = state.active[j]
-			picture(
-				button(popup, x, 403, 157, 157, "fff5da", select_pet.bind(id), 43, 5),
-				"portrait%d" % id,
-				4,
-				2,
-				148,
-				148
-			)
-		elif j < state.slots:
-			label(
-				button(popup, x, 403, 157, 157, "a9c8ea", set_tab.bind(1)), "+", 0, 0, 157, 157, 85
-			)
-		else:
-			icon(box(popup, x, 403, 157, 157, "c8dbee", 43), 14, 34, 32, 89)
-	var team = box(popup, 45, 595, 860, 193, INK, 42)
-	var unit = tr2("/с", "/s")
-	text_at(
-		team,
-		0,
-		7,
-		860,
-		69,
-		44,
-		tr2("Доход команды   ", "Team income   ") + game.team_bonus().fmt() + unit,
-		WHITE
-	)
-	text_at(
-		team,
-		0,
-		72,
-		860,
-		57,
-		38,
-		(
-			tr2("База  ", "Base  ")
-			+ game.team_base().fmt()
-			+ unit
-			+ "   × "
-			+ game.team_factor().fmt().trim_suffix(" ₽")
-		),
-		"89f2db"
-	)
-	text_at(
-		team,
-		0,
-		128,
-		860,
-		53,
-		32,
-		(
-			tr2("Копилка", "Bank")
-			+ " ×"
-			+ String.num(1 + state.levels[2] * game.R.BANK, 2)
-			+ "  ·  "
-			+ tr2("Усилитель", "Boost")
-			+ " "
-			+ game.benefit(4)
-			+ "  ·  "
-			+ tr2("Мир", "World")
-			+ " ×"
-			+ game.N.unpack(state.global).fmt().trim_suffix(" ₽")
-		),
-		"bad1ff"
-	)
-	pet_card(focus_id if focus_id in state.pets else 0)
+	panel = preload("res://scripts/pet_panel.gd").new()
+	popup.add_child(panel)
+	panel.build(self)
+
+
+func upgrade_pet(id):
+	focus_id = id
+	open(1)
+	set_tab(3)
 
 
 func status(id):
@@ -889,7 +829,9 @@ func pet_card(id):
 	text_at(
 		box(card, 432, 206, 321, 62, badge[2], 31), 0, 0, 321, 62, 38, badge[int(state.en)], WHITE
 	)
-	text_at(card, 349, 279, 490, 88, 44, "+" + game.N.new(C.BASE[id]).fmt() + tr2("/с", "/s"))
+	text_at(
+		card, 349, 279, 490, 88, 44, "+" + game.N.new(game.pets.base(id)).fmt() + tr2("/с", "/s")
+	)
 	if id not in state.pets:
 		pet_cost = text_at(card, 10, 377, 836, 91, 42, "")
 		update_cost()
@@ -1016,13 +958,42 @@ func inspect_pet():
 			+ "   ·   "
 			+ status(id)
 			+ "   ·   +"
-			+ game.N.new(C.BASE[id]).fmt()
+			+ game.N.new(game.pets.base(id)).fmt()
 			+ tr2("/с", "/s")
 		)
 	)
 	action(popup, 51, 1136, 347, 120, tr2("Назад", "Back"), open.bind(1))
 	if id in state.pets:
 		equip_button(popup, id, 424, 1136, 470)
+		text_at(
+			popup,
+			51,
+			1042,
+			840,
+			72,
+			37,
+			(
+				preload("res://scripts/pet_panel.gd").LABELS[C.SKILL[id]][int(state.en)]
+				+ " +"
+				+ String.num(game.pets.power(id), 2)
+				+ "%"
+			)
+		)
+		action(
+			popup,
+			51,
+			1300,
+			843,
+			121,
+			(
+				tr2("Улучшить · ур. ", "Train · lv. ")
+				+ str(state.pet_levels[id])
+				+ tr2(" · звёзды ", " · stars ")
+				+ str(state.stars[id])
+			),
+			upgrade_pet.bind(id),
+			"8c57d2"
+		)
 	else:
 		action(popup, 424, 1136, 470, 120, status(id), adopt, MINT)
 
@@ -1102,7 +1073,7 @@ func profile():
 			if j == 2:
 				stats_money = value
 		if legacy:
-			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.2.1", "* Since version 0.2.1"))
+			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.3.0", "* Since version 0.3.0"))
 		return
 	if tab == 2:
 		rewards()
@@ -1139,25 +1110,17 @@ func profile():
 			42,
 			tr2("До следующего уровня %d XP", "%d XP to next level") % (req - state.xp)
 		)
-	text_at(popup, 40, 1175, 870, 82, 42, tr2("Выбор аватарки", "Choose avatar"))
-	var ids = [-1] + state.pets
-	for i in ids.size():
-		var id = ids[i]
-		var b = button(
-			popup,
-			475 - 72 * ids.size() + 144 * i,
-			1297,
-			132,
-			132,
-			"ffc842" if id == state.avatar else WHITE,
-			set_face.bind(id),
-			66,
-			5
-		)
-		if id < 0:
-			icon(b, 8, 7, 7, 118)
-		else:
-			picture(b, "portrait%d" % id, 6, 5, 120, 120)
+	action(
+		popup,
+		60,
+		1220,
+		826,
+		114,
+		tr2("Аватар, рамки и питомцы", "Avatar, frames and pets"),
+		open.bind(17)
+	)
+	if 30 in state.badges:
+		text_at(popup, 55, 1360, 840, 80, 48, tr2("Повелитель питомцев", "Pet Master"), "9247e6")
 
 
 func set_face(id):
@@ -1295,7 +1258,7 @@ func demo_panel():
 		"7151bd"
 	)
 	row_y += 136
-	row(title(7), open.bind(7))
+	row(tr2("Мир питомцев · тест", "Pet World · test"), open.bind(18))
 	row(tr2("В обычную игру", "Exit demo"), controller.switch_mode, "7952cc")
 
 
@@ -1460,12 +1423,31 @@ func settings():
 			)
 			box(switch, 83 if state[key] else 8, 8, 64, 64, WHITE, 32, 0, 3)
 		row_y += 230 if j == 3 else 137
-	row_y = 1536
-	row(title(9), open.bind(9), "f75465")
-	label(popup, "EVOTAP  0.2.1", 55, 1665, 840, 45, 28, "6182a4")
+	action(
+		popup,
+		52,
+		1537,
+		483,
+		102,
+		(
+			tr2("3D · ", "3D · ")
+			+ (str(state.scale3d) + "%" if state.scale3d else tr2("По качеству", "Preset"))
+		),
+		cycle_scale
+	)
+	action(popup, 559, 1537, 337, 102, title(9), open.bind(9), "f75465")
+	label(popup, "EVOTAP  0.3.0", 55, 1665, 840, 45, 28, "6182a4")
+
+
+func cycle_scale():
+	var scales = [0, 65, 75, 85, 90, 100]
+	state.scale3d = scales[(scales.find(state.scale3d) + 1) % scales.size()]
+	state.auto_quality = false
+	apply_changes()
 
 
 func set_quality(q):
+	state.scale3d = 0
 	state.auto_quality = false
 	state.quality = q
 	apply_changes()
