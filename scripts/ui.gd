@@ -1,8 +1,10 @@
 extends Control
-const F = preload("res://assets/Nunito.ttf")
-const INK = "10244e"
+const MobileStyle = preload("res://scripts/mobile_theme.gd")
+const INK = MobileStyle.INK
 const WHITE = "ffffff"
-const BLUE = "198cff"
+const BLUE = MobileStyle.BLUE
+var skin = MobileStyle.new()
+var F = skin.default_font
 var game
 var state
 var audio
@@ -108,15 +110,14 @@ func place(parent, o, x, y, w, h):
 
 
 func style(c, r, b = 0, shadow = 0):
-	var s = StyleBoxFlat.new()
-	s.bg_color = Color(c)
-	s.set_corner_radius_all(r)
-	s.set_border_width_all(b)
-	s.border_color = Color.WHITE
-	s.shadow_color = Color(c).darkened(.39)
-	s.shadow_size = 4 if shadow else 0
-	s.shadow_offset = Vector2(0, shadow)
-	return s
+	return skin.surface(c, r, b, shadow)
+
+
+func clipped_fill(parent, x, y, w, h, tint):
+	var clip = place(parent, Control.new(), x, y, 0, h)
+	clip.clip_contents = true
+	box(clip, 0, 0, w, h, tint, int(h * .5))
+	return clip
 
 
 func box(p, x, y, w, h, c, r, b = 0, d = 0):
@@ -130,7 +131,12 @@ func label(p, s, x, y, w, h, sz, c = WHITE, stroke = 0):
 	l.text = s
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", F)
+	var logo = s in ["EVO", "TAP"]
+	l.add_theme_font_override(
+		"font", preload("res://assets/Nunito.ttf") if logo else skin.heading if sz >= 49 else F
+	)
+	if not logo:
+		stroke = 0 if stroke <= 6 else mini(8, stroke / 2)
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", Color(c))
 	l.add_theme_color_override("font_outline_color", Color(INK))
@@ -168,6 +174,7 @@ func icon(p, i, x, y, w):
 
 
 func build():
+	theme = skin
 	selected.clear()
 	for n in get_children():
 		if n == effects_layer:
@@ -221,9 +228,9 @@ func build():
 	footer = place(self, Control.new(), 0, 0, 1080, 505)
 	var track = button(footer, 119, 5, 842, 101, INK, open.bind(3), 51, 5, 0)
 	box(track, 16, 15, 810, 71, "253f78", 37)
-	bar = box(track, 16, 15, 1, 71, "35fba7", 37)
+	bar = clipped_fill(track, 16, 15, 810, 71, "1bc88e")
 	meter = label(track, "", 0, 0, 842, 101, 55, WHITE, 14)
-	var buy = button(footer, 102, 136, 876, 136, "9af41c", purchase.bind(0), 64, 4, 19)
+	var buy = button(footer, 102, 136, 876, 136, MINT, purchase.bind(0), 64, 4, 19)
 	box(buy, 52, 8, 772, 7, "e3ff7e", 4)
 	upgrade = label(buy, "", 0, 0, 876, 136, 65, WHITE, 17)
 	box(footer, 9, 319, 1062, 170, "fffaf4", 58, 5, 10)
@@ -232,30 +239,20 @@ func build():
 		var btn = button(
 			footer,
 			15 + i * 211,
-			292 if home else 329,
+			329,
 			206,
-			191 if home else 144,
+			144,
 			BLUE if home else "fffaf4",
 			open.bind(i),
-			95 if home else 46,
+			40,
 			5 if home else 0,
 			7 if home else 0
 		)
 		selected.append(btn)
 		if i == 1:
 			pet_dot = box(btn, 145, 3, 36, 36, "ed355a", 18, 4)
-		icon(btn, i, 46 if home else 52, 8 if home else 0, 117 if home else 101)
-		label(
-			btn,
-			title(i),
-			0,
-			116 if home else 93,
-			206,
-			50,
-			37,
-			WHITE if home else INK,
-			9 if home else 0
-		)
+		icon(btn, i, 52, 0, 101)
+		label(btn, title(i), 0, 93, 206, 50, 37, WHITE if home else INK, 9 if home else 0)
 	effects_layer = (
 		place(self, Control.new(), 0, 0, 1080, 1920) if not effects_layer else effects_layer
 	)
@@ -322,8 +319,8 @@ func fit(l, s, sz):
 		var x = (
 			(
 				l.size.x
-				+ F.get_string_size(parts[0], 0, -1, fs).x
-				- F.get_string_size(parts[1], 0, -1, fs).x
+				+ l.get_theme_font("font").get_string_size(parts[0], 0, -1, fs).x
+				- l.get_theme_font("font").get_string_size(parts[1], 0, -1, fs).x
 			)
 			* .5
 		)
@@ -339,7 +336,16 @@ func fit(l, s, sz):
 	l.text = s
 	l.add_theme_font_size_override(
 		"font_size",
-		mini(sz, int((l.size.x - 36) * sz / maxf(1, F.get_string_size(s, 0, -1, sz).x)))
+		mini(
+			sz,
+			int(
+				(
+					(l.size.x - 36)
+					* sz
+					/ maxf(1, l.get_theme_font("font").get_string_size(s, 0, -1, sz).x)
+				)
+			)
+		)
 	)
 
 
@@ -384,8 +390,14 @@ func refresh():
 	upgrade.get_parent().modulate = (
 		Color.WHITE if game.money.cmp(cost) >= 0 else Color(.77, .85, .85)
 	)
-	meter_goal = game.progress()
-	var caption = tr2("Эволюция ", "Evolution ") + str(floori(meter_goal * 100)) + "%"
+	meter_goal = clampf(game.progress(), 0, 1)
+	bar.size.x = 810 * meter_goal
+	bar.visible = meter_goal > 0
+	var caption = (
+		tr2("Эволюция ", "Evolution ")
+		+ ("<1" if meter_goal > 0 and meter_goal < .01 else str(floori(meter_goal * 100 + 1e-8)))
+		+ "%"
+	)
 	if game.eligible():
 		caption = tr2("Эволюция|", "Evolve|") + game.face(state.stage + 1)
 	if game.final_stage():
@@ -433,8 +445,6 @@ func animate(dt):
 	portal.rotation = .046 * sin(t)
 	for badge in rarity_badges:
 		badge.modulate = Color.from_hsv(fmod(t * .14, 1.), .78, 1.)
-	bar.size.x = lerpf(bar.size.x, 810 * meter_goal, minf(1, dt * 9))
-	bar.visible = bar.size.x > 1
 
 
 func purchase(i):
@@ -461,14 +471,14 @@ func flash(s):
 
 var row_y
 var modal_height
-const MINT = "19c78c"
+const MINT = MobileStyle.GREEN
 
 
 func row(s, cb = Callable(), c = BLUE):
 	var item = (
 		button(popup, 55, row_y, 840, 112, c, cb, 42, 0, 8)
 		if cb.is_valid()
-		else box(popup, 55, row_y, 840, 112, "ffffff", 37, 0, 5)
+		else box(popup, 55, row_y, 840, 112, MobileStyle.PAPER, 24)
 	)
 	fit(label(item, "", 0, 0, 840, 112, 48, WHITE if cb.is_valid() else INK), s, 48)
 	row_y += 136
@@ -565,23 +575,23 @@ func open(i, requested_tab = -1):
 		1530,
 		1530
 	][i]
-	popup = box(self, 65, 0, 950, modal_height, "e8f5ff", 68, 13, 16)
+	popup = box(self, 65, 0, 950, modal_height, MobileStyle.PAPER, 56, 4, 16)
 	popup.pivot_offset = popup.size * .5
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
-	var header = box(popup, 22, 22, 906, 134, "228bfa", 49, 0, 6)
+	var header = box(popup, 22, 22, 906, 134, MobileStyle.PAPER, 39)
 	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
-	fit(label(header, "", 136, 0, 627, 128, 70, WHITE, 11), title(i), 70)
+	fit(label(header, "", 136, 0, 627, 128, 60, INK), title(i), 60)
+	box(popup, 55, 164, 840, 3, "e8e4de", 1)
 	label(
-		button(header, 777, 14, 108, 98, "ff4757", open.bind(2), 43, 5, 6),
+		button(header, 765, 0, 132, 132, "edf2f7", open.bind(2), 66, 0, 0),
 		"×",
 		0,
-		-6,
-		108,
-		98,
-		76,
-		WHITE,
-		6
+		-4,
+		132,
+		132,
+		65,
+		INK
 	)
 	if prev_page != page:
 		popup.scale = Vector2.ONE * .89
@@ -644,7 +654,7 @@ func open(i, requested_tab = -1):
 		14:
 			suite_panel()
 		4:
-			icon(popup, 8, 387, 181, 176)
+			face(popup, 387, 181, 176)
 			label(popup, "EVOTAP  v0.3.0", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
@@ -661,8 +671,8 @@ func open(i, requested_tab = -1):
 				"4c70a5"
 			)
 			row_y = 540
-			row(tr2("Нажатия  ", "Taps  ") + str(int(state.taps)))
-			row(tr2("Заработано  ", "Earned  ") + game.total.fmt())
+			row(title(8) + "   ·   " + state.nickname, open.bind(8))
+			row_y += 65
 			row(title(7), open.bind(7))
 			row(
 				tr2(
@@ -670,7 +680,7 @@ func open(i, requested_tab = -1):
 					"Normal game" if game.demo else "Demo"
 				),
 				get_parent().get_parent().switch_mode,
-				"9551ec"
+				"506587"
 			)
 			if game.demo:
 				row(title(12), open.bind(12), MINT)
@@ -720,17 +730,18 @@ func shop():
 		["Tap power", "Auto tap", "Piggy bank", "Critical hit", "Income boost"]
 	)
 	for j in 5:
-		var card = box(popup, 43, 426 + j * 217, 864, 198, WHITE, 42, 0, 6)
+		var card = box(popup, 43, 426 + j * 217, 864, 198, MobileStyle.PAPER, 24)
+		box(card, 10, 196, 844, 2, "e7dfd7", 1)
 		box(card, 19, 25, 142, 142, ["fff3cd", "dcf4ff", "ffe1ec", "ffe7c0", "f0e2ff"][j], 46)
 		icon(card, j + 9, 28, 34, 124)
 		var name_label = label(card, names[j], 173, 11, 414, 64, 43, INK)
 		fit(name_label, names[j], 43)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var lvl = label(card, "", 174, 72, 413, 49, 34, "6380ab")
+		var lvl = label(card, "", 174, 72, 413, 49, 34, "536883")
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var stats = label(card, "", 174, 119, 425, 66, 34, "194581")
 		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var buy = button(card, 596, 29, 245, 129, MINT, purchase.bind(j), 36, 0, 8)
+		var buy = button(card, 596, 29, 245, 133, MINT, purchase.bind(j), 36, 0, 8)
 		label(buy, tr2("Купить", "Buy"), 0, 5, 245, 54, 36, WHITE, 5)
 		var price = label(buy, "", 0, 53, 245, 70, 40, WHITE, 6)
 		shop_lines.append([lvl, stats, buy, price, null])
@@ -759,9 +770,7 @@ func refresh_shop():
 		fit(line[0], tr2("Ур. ", "Lv. ") + "%d » %d  (+%d)" % [state.levels[i], q.level, q.n], 34)
 		var unit = [tr2(" за тап", " /tap"), tr2("/с", "/s"), "", "", ""][i]
 		fit(line[1], game.benefit(i) + " » " + game.benefit(i, q.n) + unit, 35)
-		line[2].add_theme_stylebox_override(
-			"panel", style("65d334" if rich else "91a6be", 36, 0, 7)
-		)
+		line[2].add_theme_stylebox_override("panel", style(MINT if rich else "657991", 36, 0, 7))
 		fit(line[3], cost.fmt() if q.n else "—", 43)
 
 
@@ -1103,7 +1112,7 @@ func profile():
 	var track = box(popup, 72, 931, 806, 92, INK, 46)
 	var ratio = 1. if full else float(state.xp) / req
 	if ratio > 0:
-		box(track, 10, 10, maxf(12., 786 * ratio), 72, MINT, 35)
+		clipped_fill(track, 10, 10, 786, 72, MINT).size.x = 786 * ratio
 	label(track, "MAX" if full else "%d / %d XP" % [state.xp, req], 0, 0, 806, 92, 48, WHITE, 9)
 	if not full:
 		text_at(
@@ -1366,9 +1375,33 @@ func settings():
 			"Show FPS"
 		]
 	)
-	for j in keys.size():
+	if tab == 1:
+		row(tr2("Назад", "Back"), set_tab.bind(0))
+		row(tr2("Диагностика", "Diagnostics"))
+		row(names[8] + "   ·   " + ("ON" if state.show_fps else "OFF"), change.bind("show_fps"))
+		row_y += 172
+		row(tr2("Управление данными", "Game data"))
+		row(title(9), open.bind(9), "c8354a")
+		return
+	for j in [0, 1, 2, 3, 4, 7, 5, 6]:
+		if j in [0, 3, 5]:
+			label(
+				popup,
+				{
+					0: tr2("Звук и отклик", "Audio and feedback"),
+					3: tr2("Графика", "Graphics"),
+					5: tr2("Доступность", "Accessibility")
+				}[j],
+				60,
+				row_y,
+				830,
+				52,
+				39,
+				BLUE
+			)
+			row_y += 55
 		var key = keys[j]
-		var item = box(popup, 51, row_y, 848, 221 if j == 3 else 122, WHITE, 34, 0, 5)
+		var item = box(popup, 51, row_y, 848, 221 if j == 3 else 122, MobileStyle.PAPER, 24)
 		var left = label(item, names[j], 31, 21, 431, 77, 43, INK)
 		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if j == 0:
@@ -1431,7 +1464,7 @@ func settings():
 	action(
 		popup,
 		52,
-		1537,
+		1550,
 		483,
 		102,
 		(
@@ -1440,8 +1473,8 @@ func settings():
 		),
 		cycle_scale
 	)
-	action(popup, 559, 1537, 337, 102, title(9), open.bind(9), "f75465")
-	label(popup, "EVOTAP  0.3.0 RC2", 55, 1665, 840, 45, 28, "6182a4")
+	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
+	label(popup, "EVOTAP  0.3.0 RC3", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

@@ -12,7 +12,7 @@ var restart = false
 var last_second = -1
 
 const Phone = preload("res://scripts/phone_check.gd")
-const SLOT = "user://rc2-latest.json"
+const SLOT = "user://rc3-latest.json"
 
 
 func begin(m, short = false, mode = 0):
@@ -107,7 +107,7 @@ func rate(samples, key):
 
 
 func summary():
-	var out = "EVOTAP RC2 / 60 / 5 taps/s (active)\n"
+	var out = "EVOTAP RC3 / 60 / 5 taps/s (active)\n"
 	for r in reports:
 		var rows = r.rows
 		if rows.is_empty():

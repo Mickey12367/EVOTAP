@@ -1,13 +1,13 @@
 """Verify the Pages path and WebGL buffer with a separate stable save sentinel."""
 import web30 as w
 
-preview = w.site / "test-0.3.0-rc2"
+preview = w.site / "test-0.3.0-rc3"
 preview.mkdir(exist_ok=True)
 for f in w.site.glob("index.*"):
     link = preview / f.name
     if not link.exists():
         link.symlink_to("../" + f.name)
-w.url += "test-0.3.0-rc2/"
+w.url += "test-0.3.0-rc3/"
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     b = w.launch(pw, path, scale=2)
     b.add_init_script("""(() => {
@@ -27,7 +27,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("WebGL", p.evaluate("buffers"))
     assert p.evaluate("localStorage.getItem('EVOTAP.save.v4')") == "sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v5')")
-    assert p.evaluate("JSON.parse(localStorage.getItem('preview30rc2.EVOTAP.save.v5').slice(65)).taps") == 1
+    assert p.evaluate("JSON.parse(localStorage.getItem('preview30rc3.EVOTAP.save.v5').slice(65)).taps") == 1
     print("ISOLATION PASS")
     b.close()
 w.server.shutdown()

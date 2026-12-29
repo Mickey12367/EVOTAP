@@ -19,14 +19,14 @@ func run():
 		var pet = load("res://scripts/animal.gd").new()
 		pet.setup(i, pet.material(), 0, true)
 		root.add_child(pet)
-		pet.rotation.y = -.31 if i % 2 else .29
+		pet.rotation.y = -.17 if i % 2 else .16
 		pet.clock = .25
 		pet.pose()
 		cam.rotation.x = -.19
-		cam.size = [1.21, 1.31, .936, 1.22, 1.48][pet.rig_id]
+		cam.size = [.89, 1.04, .816, 1.02, 1.21][pet.rig_id]
 		if i == 6:
-			cam.size = 1.79
-		if i in [9, 21, 28]:
+			cam.size = 1.64
+		if i in [28, 18, 26]:
 			cam.size *= 1.33
 		cam.position = (
 			pet.sk.global_transform * pet.sk.get_bone_global_pose(pet.bone.Head).origin
@@ -34,10 +34,37 @@ func run():
 			+ cam.basis.z * 6.
 		)
 		if i == 6:
-			cam.position.y += .20
+			cam.position.y += .238
+		if i == 9:
+			cam.position = Vector3(0, .82, 0) + cam.basis.z * 6.
+			cam.size = .64
+		elif i == 19:
+			cam.size = .76
+		elif i == 21:
+			cam.position.y += .12
+			cam.size *= 1.24
+		elif i in [4, 17, 20, 23, 25]:
+			cam.size *= 1.14
+			cam.position.y += .037
 		for j in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://assets/portrait%d.png" % i)
 		pet.queue_free()
+	for k in 6:
+		var egg = load("res://scripts/shell.gd").new()
+		root.add_child(egg)
+		egg.setup(k)
+		var light = DirectionalLight3D.new()
+		egg.add_child(light)
+		light.rotation = Vector3(-.6, -.6, 0)
+		light.light_energy = 1.6
+		cam.position = cam.basis.z * 6.
+		cam.size = 2.68
+		egg.set_process(false)
+		for j in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://assets/shell%d.png" % k)
+		egg.free()
 	quit()
