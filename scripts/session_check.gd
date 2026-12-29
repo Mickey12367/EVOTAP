@@ -7,6 +7,7 @@ var intervals = []
 var marks = []
 var started = 0
 var prev = 0
+var worst = {}
 var sent = 0
 var credited = 0
 var scenario = ""
@@ -47,6 +48,7 @@ func prepare(m, key):
 	sent = 0
 	credited = 0
 	rows = []
+	worst = {}
 	intervals = []
 	marks = []
 	events = []
@@ -213,7 +215,18 @@ func sample(m):
 			)
 		return
 	var sec = (now - started) * .000001
-	intervals.append((now - prev) * .001)
+	var dt = (now - prev) * .001
+	if dt > worst.get("ms", 0.):
+		worst = {
+			"ms": dt,
+			"from": sec - dt * .001,
+			"to": sec,
+			"last": marks.back()[1] if marks else "start",
+			"page": m.ui.page,
+			"stage": m.game.state.stage,
+			"visible": not JavaScriptBridge.eval("document.hidden", true) if raf else null
+		}
+	intervals.append(dt)
 	prev = now
 	var target = target_hits(sec)
 	while sent < target:
@@ -226,7 +239,7 @@ func sample(m):
 		var t = Time.get_ticks_usec()
 		action(m, ev[1])
 		marks.append([snappedf(sec, .001), ev[1], Time.get_ticks_usec() - t, m.game.state.stage])
-	if sec >= rows.size() + 1:
+	if sec >= floorf(rows.back().t) + 1 if rows else sec >= 1.:
 		var sample_start = Time.get_ticks_usec()
 		var data = resources(m)
 		if m.game is TrialGame:
@@ -250,7 +263,10 @@ func sample(m):
 		ordered.sort()
 		data.p95 = ordered[ceili(.95 * ordered.size()) - 1]
 		data.ms = intervals
-		data.t = snappedf(sec, .001)
+		data.t = sec
+		data.frames = intervals.size()
+		data.span = sec - (rows.back().t if rows else 0.)
+		data.skipped = maxi(0, floori(sec) - floori(sec - data.span + .0000001) - 1)
 		if raf:
 			data.raf = JSON.parse_string(
 				JavaScriptBridge.eval("JSON.stringify(window.evoSession.frames.splice(0))", true)
@@ -274,7 +290,14 @@ func length_s():
 
 
 func result():
-	return {"case": scenario, "events": marks, "rows": rows, "sent": sent, "credited": credited}
+	return {
+		"worst": worst,
+		"case": scenario,
+		"events": marks,
+		"rows": rows,
+		"sent": sent,
+		"credited": credited
+	}
 
 
 func target_hits(sec):

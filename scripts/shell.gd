@@ -199,18 +199,32 @@ var lens
 var base_camera
 var framing
 
+var pending = -1
+var probe
 
-func hatch(id):
+
+func hatch(id, trace = null):
+	probe = trace
 	lens = get_viewport().get_camera_3d()
 	base_camera = lens.position
 	framing = FIT[id]
 	splitting = true
 	premium = preload("res://scripts/catalog.gd").RARITY[id] >= 4
 	elapsed = 0
+	pending = id
+
+
+func load_pet():
+	var start = Time.get_ticks_usec()
+	var id = pending
+	pending = -1
 	pet = preload("res://scripts/animal.gd").new()
 	add_child(pet)
 	pet.setup(id, pet.material(), 0, true)
 	pet.hide()
+	if probe:
+		probe.record("pet + material", (Time.get_ticks_usec() - start) * .001)
+		probe.mark("pet loaded")
 
 
 func _process(dt):
@@ -219,6 +233,9 @@ func _process(dt):
 		rotation.y = elapsed * .49
 		position.y = .05 * sin(elapsed * 2)
 		return
+	# Do not block confirmation on model import. Warm it during the rock.
+	if pending >= 0 and elapsed >= .19:
+		load_pet()
 	if elapsed >= .64 and not has_cracked:
 		has_cracked = true
 		cracked.emit()
@@ -227,13 +244,13 @@ func _process(dt):
 		rotation.z = .18 * sin(elapsed * 29) * smoothstep(.15, .83, elapsed) * (1 - f)
 		position.y = -.44 + .44 * smoothstep(0, .34, elapsed)
 		for c in cracks:
-			c.visible = elapsed > .57
+			c.visible = elapsed > .49 + .12 * cracks.find(c)
 		shine.scale = (
-			Vector3.ONE * (.02 + (2.32 if premium else 2.) * smoothstep(.64, 1., elapsed) * (1 - f))
+			Vector3.ONE * (.02 + (.65 if premium else .44) * smoothstep(.64, 1., elapsed) * (1 - f))
 		)
 		for j in 2:
 			var dir = j * 2 - 1
-			parts[j].position = Vector3(dir * f * 1.35, dir * f * 1.43, 0)
+			parts[j].position = Vector3(dir * f * 1.65, dir * f * 1.23, 0)
 			parts[j].rotation.z = -f * dir * 1.07
 			parts[j].scale = Vector3.ONE * maxf(.001, 1 - f * .998)
 		var zoom = smoothstep(.22, 1., f)
@@ -248,7 +265,7 @@ func _process(dt):
 		pet.clock += dt
 		pet.play = 1.
 		pet.rotation.y = .35 * sin(elapsed * 3.)
-		pet.position.y = -.65 + .24 * sin(f * PI)
+		pet.position.y = -.65 + .085 * sin(f * PI)
 		pet.scale = Vector3.ONE * (f * (1 + .17 * sin(PI * f)))
 		pet.pose()
 		if elapsed >= 1.61 and not has_revealed:

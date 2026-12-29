@@ -653,7 +653,7 @@ func open(i, requested_tab = -1):
 		65,
 		INK
 	)
-	if prev_page != page:
+	if prev_page != page and page != 15:
 		popup.scale = Vector2.ONE * .89
 		(
 			popup
@@ -664,6 +664,8 @@ func open(i, requested_tab = -1):
 		)
 		backdrop.modulate.a = .43
 		backdrop.create_tween().tween_property(backdrop, "modulate:a", 1., .139)
+	if game.demo and (i == 1 and tab == 2 or is_instance_valid(trace)):
+		action(popup, 164, 37, 122, 103, "F", manual_f)
 	row_y = 196
 	match i:
 		0:
@@ -876,6 +878,32 @@ var pc = {
 }
 var panel
 var transfer = {}
+var trace
+
+
+func manual_f():
+	if not game.demo:
+		return
+	if is_instance_valid(trace):
+		var report = trace.summary()
+		DisplayServer.clipboard_set(report)
+		trace.publish()
+		flash(tr2("Отчёт F скопирован", "F report copied"))
+		print(report)
+		return
+	var m = controller
+	m.simulate(true)
+	var q = m.ui
+	q.adopt()
+	q.game.money = m.Game.N.new(1e14)
+	m.stage_demo(13)
+	q.trace = preload("res://scripts/gesture_check.gd").new()
+	q.trace.ui = q
+	q.add_child(q.trace)
+	q.open(1, 2)
+	q.trace.publish()
+
+
 var pet_dot
 
 

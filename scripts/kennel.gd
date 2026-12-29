@@ -67,7 +67,10 @@ func normalize():
 	for key in ["badges", "pinned", "egg_seen", "active", "pets", "new_pets"]:
 		var clean = []
 		for i in s[key]:
-			if int(i) in range(31 if key == "badges" else 6 if key == "egg_seen" else 30) and not clean.has(int(i)):
+			if (
+				int(i) in range(31 if key == "badges" else 6 if key == "egg_seen" else 30)
+				and not clean.has(int(i))
+			):
 				clean.append(int(i))
 		s[key] = clean
 	for key in ["tokens", "opened", "duplicates", "frame", "scale3d", "revision", "away_secs"]:
@@ -188,6 +191,10 @@ func table(k):
 	return E.table(k, mods.luck, s.pets.has(0))
 
 
+var roll_us = 0
+var commit_us = 0
+
+
 func hatch(k, count, expected, reward = 0):
 	if (
 		busy
@@ -208,6 +215,7 @@ func hatch(k, count, expected, reward = 0):
 			return false
 	elif not E.unlocked(s, k) or g.money.cmp(N.new(count * E.COST[k])) < 0:
 		return false
+	var stamp = Time.get_ticks_usec()
 	busy = true
 	var t = table(k)
 	var prior = s.duplicate(true)
@@ -235,12 +243,15 @@ func hatch(k, count, expected, reward = 0):
 		if s.history.size() > 30:
 			s.history.pop_back()
 	s.revision += 1
+	roll_us = Time.get_ticks_usec() - stamp
+	stamp = Time.get_ticks_usec()
 	if not g.demo and not g.Store.save(g):
 		s.clear()
 		s.merge(prior)
 		g.money = cash
 		busy = false
 		return false
+	commit_us = Time.get_ticks_usec() - stamp if not g.demo else 0
 	busy = false
 	return true
 

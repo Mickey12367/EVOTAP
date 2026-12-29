@@ -149,6 +149,23 @@ func summary():
 			low = minf(low, row.fps)
 			if phone and recovery < 0 and row.t >= 9 and row.t < 15 and row.fps >= .9 * reference:
 				recovery = row.t - 8
+		if r.get("worst", {}):
+			var w = r.worst
+			var slow = rows.filter(func(a): return a.fps == low)[0]
+			out += (
+				"max %.1fms %.3f–%.3f s last %s page %d visible %s · min n%d/%.3fs gaps %d\n"
+				% [
+					w.ms,
+					w.from,
+					w.to,
+					w.last,
+					w.page,
+					str(w.visible),
+					slow.frames,
+					slow.span,
+					slow.skipped
+				]
+			)
 		raw.sort()
 		out += (
 			"min %.1f p50/95/99 %.1f/%.1f/%.1f >33/50 %.1f%%/%.1f%%\n"

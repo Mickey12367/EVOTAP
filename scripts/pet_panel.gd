@@ -762,6 +762,13 @@ func eggs():
 			lock(b, 16, 19)
 	rail.offset = k * 304
 	rail.settled.connect(select_egg)
+	if u.trace:
+		rail.gesture.connect(
+			func():
+				u.trace.gestures += 1
+				u.trace.mark("drag")
+		)
+		rail.settled.connect(func(_i): u.trace.publish())
 	wallet = txt(root, 590, 549, 293, 76, "", 42)
 	if p.mods.luck > 0:
 		txt(root, 60, 549, 264, 76, "✦ +" + pct(p.mods.luck), 38, MINT)
@@ -816,6 +823,8 @@ func select_egg(j):
 
 func batch(j):
 	cfg.batch = j
+	if u.trace:
+		u.trace.publish()
 	for i in 3:
 		var b = quantities[i]
 		for mode in ["normal", "hover"]:
@@ -911,12 +920,25 @@ func history():
 
 
 func buy(k, n, rev):
+	var now = Time.get_ticks_usec()
 	if p.hatch(k, n, rev):
+		if u.trace:
+			u.trace.mark("purchase")
+			u.trace.begin = now
+			u.trace.attempts += 1
+			if rail and rail.busy():
+				u.trace.mistakes += 1
+			u.trace.record("roll", p.roll_us * .001)
+			u.trace.after_draw("opening", now)
+		var start = Time.get_ticks_usec()
 		if is_instance_valid(tray) and k == egg_model.k:
 			u.transfer = {"tray": tray, "egg": egg_model, "view": viewport, "art": stage_art}
 			viewport = null
 			root.remove_child(tray)
 		u.open(15)
+		if u.trace:
+			u.trace.record("view", (Time.get_ticks_usec() - start) * .001)
+			u.trace.publish()
 	else:
 		u.flash(t("Проверьте баланс и хранилище", "Check balance and storage"))
 
@@ -955,9 +977,14 @@ func reveal():
 	root.add_child(guard)
 	guard.start(6.)
 	guard.timeout.connect(results.bind(id))
-	egg_model.cracked.connect(func(): u.audio.play(14, s))
+	egg_model.cracked.connect(
+		func():
+			u.audio.play(14, s)
+			if s.vibrate and OS.has_feature("mobile") and not s.few:
+				Input.vibrate_handheld(18)
+	)
 	egg_model.revealed.connect(results.bind(id))
-	egg_model.hatch(id)
+	egg_model.hatch(id, u.trace)
 	u.audio.play(8 + k, s)
 	if s.few:
 		egg_model.elapsed = 1.45
@@ -971,6 +998,12 @@ func results(id):
 	if opened or not is_instance_valid(u) or root != u.popup or u.page != 15:
 		return
 	opened = true
+	if u.trace:
+		u.trace.mark("results")
+		if u.trace.begin:
+			u.trace.record("until result", (Time.get_ticks_usec() - u.trace.begin) * .001)
+			u.trace.begin = 0
+		u.trace.publish()
 	if skip:
 		skip.hide()
 	if not egg_model or not egg_model.pet or not is_instance_valid(egg_model.pet.sk):
@@ -1049,6 +1082,8 @@ func done():
 	s.receipt.clear()
 	g.save()
 	u.open(1, 2)
+	if u.trace:
+		u.trace.publish()
 
 
 func profile():
