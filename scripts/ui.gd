@@ -241,7 +241,6 @@ func build():
 	bar = clipped_fill(track, 16, 15, 810, 71, "1bc88e")
 	meter = label(track, "", 0, 0, 842, 101, 55, WHITE, 14)
 	var buy = button(footer, 102, 136, 876, 136, MINT, purchase.bind(0), 64, 4, 19)
-	box(buy, 52, 8, 772, 7, "e3ff7e", 4)
 	upgrade = label(buy, "", 0, 0, 876, 136, 65, WHITE, 17)
 	box(footer, 9, 319, 1062, 170, "fffaf4", 58, 5, 10)
 	for i in 5:
@@ -313,36 +312,8 @@ func layout():
 
 
 func fit(l, s, sz):
-	if "|" in s:
-		var parts = s.split("|", true, 1)
-		var text = parts[0] + "       " + parts[1]
-		if l.text == text:
-			return
-		fit(l, text, sz)
-		var arrow = l.get_node_or_null("EvolutionArrow")
-		if not arrow:
-			arrow = place(l, TextureRect.new(), 0, 0, 1, 1)
-			arrow.name = "EvolutionArrow"
-			arrow.texture = preload("res://assets/evolution.svg")
-			arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		var fs = l.get_theme_font_size("font_size")
-		var x = (
-			(
-				l.size.x
-				+ l.get_theme_font("font").get_string_size(parts[0], 0, -1, fs).x
-				- l.get_theme_font("font").get_string_size(parts[1], 0, -1, fs).x
-			)
-			* .5
-		)
-		arrow.size = Vector2(1.34 * fs, 1.04 * fs)
-		arrow.position = Vector2(x, l.size.y * .51) - arrow.size * .5
-		arrow.show()
-		return
 	if l.text == s:
 		return
-	var old_arrow = l.get_node_or_null("EvolutionArrow")
-	if old_arrow:
-		old_arrow.hide()
 	l.text = s
 	l.add_theme_font_size_override(
 		"font_size",
@@ -449,13 +420,9 @@ func refresh():
 	meter_goal = clampf(game.progress(), 0, 1)
 	bar.size.x = 810 * meter_goal
 	bar.visible = meter_goal > 0
-	var caption = (
-		tr2("Эволюция ", "Evolution ")
-		+ ("<1" if meter_goal > 0 and meter_goal < .01 else str(floori(meter_goal * 100 + 1e-8)))
-		+ "%"
-	)
+	var caption = tr2("Эволюция ", "Evolution ") + stage_percent(meter_goal)
 	if game.eligible():
-		caption = tr2("Эволюция|", "Evolve|") + game.face(state.stage + 1)
+		caption = tr2("Эволюция до ", "Evolve to ") + game.face(state.stage + 1)
 	if game.final_stage():
 		caption = tr2("Мир завершён", "World complete")
 	fit(meter, caption, 55)
@@ -701,7 +668,7 @@ func open(i, requested_tab = -1):
 				var next = C.DENOMINATIONS[state.stage]
 				evolve_button = row(
 					(
-						tr2("Эволюция|", "Evolve|")
+						tr2("Эволюция до ", "Evolve to ")
 						+ game.face(state.stage + 1)
 						+ "   ·   ×"
 						+ str(next[5])
@@ -1601,8 +1568,15 @@ var evolve_button
 var skip_button
 
 
+func stage_percent(progress):
+	if progress > 0 and progress < .01:
+		var percent = floori(progress * 10000 + 1e-8) * .01
+		return String.num(percent, 2).trim_suffix(".0").replace(".", tr2(",", ".")) + "%"
+	return str(floori(progress * 100 + 1e-8)) + "%"
+
+
 func refresh_growth():
-	fit(growth_readout, world_percent() + "   ·   " + str(floori(game.progress() * 100)) + "%", 42)
+	fit(growth_readout, world_percent() + "   ·   " + stage_percent(game.progress()), 42)
 	if game.final_stage():
 		fit(growth_target, tr2("Денежный мир пройден", "Money world complete"), 46)
 		return
