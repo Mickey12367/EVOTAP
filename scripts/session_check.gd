@@ -30,7 +30,8 @@ class TrialGame:
 
 func cleanup():
 	if raf:
-		JavaScriptBridge.eval("window.evoSession=null", true)
+		JavaScriptBridge.eval("window.evoSession=null; if(window.rcStop)window.rcStop()", true)
+		raf = false
 	if sandbox_path != "":
 		for suffix in ["", ".bak"]:
 			var file = sandbox_path + suffix
@@ -130,9 +131,37 @@ func resources(m):
 		if n.material_override:
 			materials[n.material_override] = true
 	var vp = m.get_viewport()
+	var web = {}
+	if OS.has_feature("web"):
+		web = (
+			JSON
+			. parse_string(
+				(
+					JavaScriptBridge
+					. eval(
+						"""JSON.stringify({dpr:devicePixelRatio,css:[innerWidth,innerHeight],canvas:[document.querySelector('canvas').width,document.querySelector('canvas').height],viewports:window.rcViews||{}})""",
+						true
+					)
+				)
+			)
+		)
 	var scenes = m.find_children("*", "Skeleton3D", true, false)
 	var shown = scenes.filter(func(n): return n.is_visible_in_tree()).size()
 	return {
+		"web": web,
+		"window": str(vp.size),
+		"msaa": vp.msaa_3d,
+		"auto": m.game.state.auto_quality,
+		"sound": m.audio.players.filter(func(n): return n.playing).size(),
+		"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+		"drawn": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		"animating":
+		(
+			root
+			. find_children("*", "AnimationPlayer", true, false)
+			. filter(func(n): return n.is_playing())
+			. size()
+		),
 		"nodes": m.get_tree().get_node_count(),
 		"views": views.size(),
 		"activeViews":
@@ -173,12 +202,12 @@ func sample(m):
 	if started == 0:
 		started = now
 		prev = now
-		raf = OS.has_feature("web")
+		raf = OS.has_feature("web") and scenario != "H-lite"
 		if raf:
 			(
 				JavaScriptBridge
 				. eval(
-					"""(()=>{const a=window.evoSession={frames:[],t:performance.now()};function frame(){if(a!==window.evoSession)return;const t=performance.now();a.frames.push(Math.round((t-a.t)*100)/100);a.t=t;requestAnimationFrame(frame)}requestAnimationFrame(frame)})()""",
+					"""(()=>{const a=window.evoSession={frames:[],t:0};const gl=document.querySelector('canvas').getContext('webgl2');window.rcViews={};if(gl){const old=gl.viewport;gl.viewport=function(x,y,w,h){if(h>150)window.rcViews[w+'x'+h]=1;return old.call(this,x,y,w,h)};window.rcStop=()=>{gl.viewport=old;window.rcStop=null}};function frame(){if(a!==window.evoSession)return;const t=performance.now();if(a.t)a.frames.push(Math.round((t-a.t)*100)/100);a.t=t;requestAnimationFrame(frame)}requestAnimationFrame(frame)})()""",
 					true
 				)
 			)
@@ -186,13 +215,7 @@ func sample(m):
 	var sec = (now - started) * .000001
 	intervals.append((now - prev) * .001)
 	prev = now
-	var target = roundi(
-		(
-			floor(minf(sec, 20.) * 5)
-			+ floor(clampf(sec - 59., 0., 23.) * 5)
-			+ floor(clampf(sec - 110., 0., 25.) * 5)
-		)
-	)
+	var target = target_hits(sec)
 	while sent < target:
 		var count = m.game.state.taps
 		m.strike(0)
@@ -204,6 +227,7 @@ func sample(m):
 		action(m, ev[1])
 		marks.append([snappedf(sec, .001), ev[1], Time.get_ticks_usec() - t, m.game.state.stage])
 	if sec >= rows.size() + 1:
+		var sample_start = Time.get_ticks_usec()
 		var data = resources(m)
 		if m.game is TrialGame:
 			data.saveUs = m.game.write_us
@@ -231,6 +255,13 @@ func sample(m):
 			data.raf = JSON.parse_string(
 				JavaScriptBridge.eval("JSON.stringify(window.evoSession.frames.splice(0))", true)
 			)
+		data.p50 = ordered[ceili(.5 * ordered.size()) - 1]
+		data.p99 = ordered[ceili(.99 * ordered.size()) - 1]
+		data.over33 = 100. * ordered.filter(func(x): return x > 33.3).size() / ordered.size()
+		data.over50 = 100. * ordered.filter(func(x): return x > 50.).size() / ordered.size()
+		data.probeUs = Time.get_ticks_usec() - sample_start
+		if raf:
+			JavaScriptBridge.eval("window.rcViews={}", true)
 		rows.append(data)
 		intervals = []
 	if sec >= length_s():
@@ -244,3 +275,13 @@ func length_s():
 
 func result():
 	return {"case": scenario, "events": marks, "rows": rows, "sent": sent, "credited": credited}
+
+
+func target_hits(sec):
+	return roundi(
+		(
+			floor(minf(sec, 20.) * 5)
+			+ floor(clampf(sec - 59., 0., 23.) * 5)
+			+ floor(clampf(sec - 110., 0., 25.) * 5)
+		)
+	)

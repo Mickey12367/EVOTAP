@@ -11,14 +11,22 @@ var stop
 var restart = false
 var last_second = -1
 
+const Phone = preload("res://scripts/phone_check.gd")
+const SLOT = "user://rc2-latest.json"
 
-func begin(m, short = false):
+
+func begin(m, short = false, mode = 0):
 	if running or not m.game.demo or m.perf.running:
 		return
+	trial = Phone.new() if mode else Check.new()
 	original = m.normal_game
 	demo = m.game
 	reports.clear()
 	jobs = ["D"] if short else ["base"] + Check.CASES
+	if mode == 1:
+		jobs = [Phone.RUN]
+	if mode == 2:
+		jobs = Phone.PAIRS.duplicate() + ["H-lite", "H0", "H-lite"]
 	running = true
 	restart = false
 	overlay = CanvasLayer.new()
@@ -55,6 +63,10 @@ func finish(m):
 		reports.append(trial.result())
 	trial.active = false
 	trial.cleanup()
+	if reports:
+		var file = FileAccess.open(SLOT, FileAccess.WRITE)
+		if file:
+			file.store_string(JSON.stringify(reports))
 	overlay.queue_free()
 	m.normal_game = demo
 	m.start(false)
@@ -95,13 +107,16 @@ func rate(samples, key):
 
 
 func summary():
-	var out = "EVOTAP 0.3.0 / high 60 / 5 taps/s\n"
+	var out = "EVOTAP RC2 / 60 / 5 taps/s (active)\n"
 	for r in reports:
 		var rows = r.rows
 		if rows.is_empty():
 			continue
-		var first = rows.slice(0, 20)
-		var last = rows.slice(-20)
+		var phone = r.case == Phone.RUN or r.case.length() == 2 or r.case == "H-lite"
+		var first = rows.slice(4, 6) if phone else rows.slice(0, 20)
+		if first.is_empty():
+			first = rows
+		var last = rows.slice(9, 15) if phone and rows.size() >= 15 else rows.slice(-20)
 		var start = rate(first, "ms")
 		var end = rate(last, "ms")
 		var max_save = 0
@@ -114,7 +129,7 @@ func summary():
 		var tail = last.back()
 		out += (
 			"%s  %.1fs  stage %d-%d  %s\n"
-			% [r.case, tail.t, first[0].stage, tail.stage, tail.buffer]
+			% [r.case, tail.t, rows[0].stage, tail.stage, tail.buffer]
 		)
 		out += (
 			"FPS %.2f / %.2f (%+.1f%%) p95 %.1fms\n"
@@ -125,6 +140,29 @@ func summary():
 				frames[ceili(.95 * frames.size()) - 1]
 			]
 		)
+		var raw = []
+		var low = INF
+		var recovery = -1.
+		var reference = rate(rows.slice(4, 6), "ms")
+		for row in rows:
+			raw.append_array(row.ms)
+			low = minf(low, row.fps)
+			if phone and recovery < 0 and row.t >= 9 and row.t < 15 and row.fps >= .9 * reference:
+				recovery = row.t - 8
+		raw.sort()
+		out += (
+			"min %.1f p50/95/99 %.1f/%.1f/%.1f >33/50 %.1f%%/%.1f%%\n"
+			% [
+				low,
+				raw[ceili(.5 * raw.size()) - 1],
+				raw[ceili(.95 * raw.size()) - 1],
+				raw[ceili(.99 * raw.size()) - 1],
+				100. * raw.filter(func(x): return x > 33.3).size() / raw.size(),
+				100. * raw.filter(func(x): return x > 50.).size() / raw.size()
+			]
+		)
+		if phone:
+			out += "rec90 %.1fs (-1 n/a) end %.1f FPS\n" % [recovery, rate(rows.slice(-7), "ms")]
 		if tail.has("raf"):
 			out += "rAF %.2f / %.2f\n" % [rate(first, "raf"), rate(last, "raf")]
 		out += (

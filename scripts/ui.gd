@@ -1552,6 +1552,11 @@ func suite_panel():
 	if not game.demo:
 		return
 	var suite = controller.suite
+	if suite.reports.is_empty() and FileAccess.file_exists(suite.SLOT):
+		var saved=JSON.parse_string(FileAccess.get_file_as_string(suite.SLOT))
+		if saved is Array: suite.reports=saved
+	row(tr2("E · Сессия iPhone · 60 с","E · iPhone session · 60 s"),suite.begin.bind(controller,false,1),MINT)
+	row(tr2("Сравнить · 15 проб · 5 мин 45 с","Compare · 15 trials · 5m45"),suite.begin.bind(controller,false,2))
 	row(
 		tr2("Все сценарии · 14 мин 05 с", "All scenarios · 14 min 05 s"),
 		suite.begin.bind(controller, false),
@@ -1583,7 +1588,7 @@ func suite_panel():
 		)
 	)
 	row_y += 87
-	var field = place(popup, TextEdit.new(), 55, row_y, 840, 761)
+	var field = place(popup, TextEdit.new(), 55, row_y, 840, 489)
 	field.editable = false
 	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	field.add_theme_stylebox_override("read_only", style("142c51", 25))
@@ -1593,11 +1598,11 @@ func suite_panel():
 		suite.summary()
 		if suite.reports.size()
 		else tr2(
-			"Прогрев 5 с перед каждым тестом.\n\nБаза 20 с\nA   Без окон\nB   Осмотр кота\nC   Подарок без получения и с ним\nD   Демо, магазин, кот, подарок, рост\nE   20 осмотров подряд\n\nРезультаты появятся здесь.",
-			"5 s warmup before each test.\n\n20 s baseline\nA   No windows\nB   Cat preview\nC   Gift with and without claim\nD   Demo, shop, cat, gift, growth\nE   20 previews\n\nResults appear here."
+			"Прогрев 5 с перед каждым тестом.\n\nБаза 20 с\nA   Без окон\nB   Осмотр кота\nC   Подарок без получения и с ним\nD   Демо, магазин, кот, подарок, рост\nE-old   20 осмотров подряд\n\nРезультаты появятся здесь.",
+			"5 s warmup before each test.\n\n20 s baseline\nA   No windows\nB   Cat preview\nC   Gift with and without claim\nD   Demo, shop, cat, gift, growth\nE-old   20 previews\n\nResults appear here."
 		)
 	)
-	row_y += 793
+	row_y += 521
 	action(
 		popup,
 		55,
