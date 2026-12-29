@@ -384,7 +384,8 @@ func refresh():
 	upgrade.get_parent().modulate = (
 		Color.WHITE if game.money.cmp(cost) >= 0 else Color(.77, .85, .85)
 	)
-	var caption = tr2("Эволюция ", "Evolution ") + str(floori(game.progress() * 100)) + "%"
+	meter_goal = game.progress()
+	var caption = tr2("Эволюция ", "Evolution ") + str(floori(meter_goal * 100)) + "%"
 	if game.eligible():
 		caption = tr2("Эволюция|", "Evolve|") + game.face(state.stage + 1)
 	if game.final_stage():
@@ -402,6 +403,9 @@ func refresh():
 		map_title.text = world_percent()
 
 
+var meter_goal = 0.
+
+
 func animate(dt):
 	var t = Time.get_ticks_msec() * .002
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
@@ -412,7 +416,7 @@ func animate(dt):
 		preview.clock += dt
 		preview.pose()
 	notice_time -= dt
-	if notice_time <= 0:
+	if notice_time <= 0 and (notice.text != "" or notices):
 		notice.text = ""
 		if notices:
 			move_child(notice, -1)
@@ -429,7 +433,7 @@ func animate(dt):
 	portal.rotation = .046 * sin(t)
 	for badge in rarity_badges:
 		badge.modulate = Color.from_hsv(fmod(t * .14, 1.), .78, 1.)
-	bar.size.x = lerpf(bar.size.x, 810 * game.progress(), minf(1, dt * 9))
+	bar.size.x = lerpf(bar.size.x, 810 * meter_goal, minf(1, dt * 9))
 	bar.visible = bar.size.x > 1
 
 
@@ -1436,7 +1440,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1537, 337, 102, title(9), open.bind(9), "f75465")
-	label(popup, "EVOTAP  0.3.0", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.3.0 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
@@ -1457,7 +1461,7 @@ func claim():
 	if game.gift():
 		open(2)
 		audio.play(4, state)
-		flash("+" + game.daily_reward().detailed())
+		flash("+" + game.last_gift.detailed())
 	else:
 		flash(tr2("Уже получено", "Already claimed"))
 
@@ -1553,10 +1557,18 @@ func suite_panel():
 		return
 	var suite = controller.suite
 	if suite.reports.is_empty() and FileAccess.file_exists(suite.SLOT):
-		var saved=JSON.parse_string(FileAccess.get_file_as_string(suite.SLOT))
-		if saved is Array: suite.reports=saved
-	row(tr2("E · Сессия iPhone · 60 с","E · iPhone session · 60 s"),suite.begin.bind(controller,false,1),MINT)
-	row(tr2("Сравнить · 15 проб · 5 мин 45 с","Compare · 15 trials · 5m45"),suite.begin.bind(controller,false,2))
+		var saved = JSON.parse_string(FileAccess.get_file_as_string(suite.SLOT))
+		if saved is Array:
+			suite.reports = saved
+	row(
+		tr2("E · Сессия iPhone · 60 с", "E · iPhone session · 60 s"),
+		suite.begin.bind(controller, false, 1),
+		MINT
+	)
+	row(
+		tr2("Сравнить · 15 проб · 5 мин 45 с", "Compare · 15 trials · 5m45"),
+		suite.begin.bind(controller, false, 2)
+	)
 	row(
 		tr2("Все сценарии · 14 мин 05 с", "All scenarios · 14 min 05 s"),
 		suite.begin.bind(controller, false),

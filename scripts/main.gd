@@ -55,8 +55,13 @@ func start(demo, clear = false, fresh = false):
 	critical = false
 
 	if world:
-		world.set_process(false)
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		world.hide()
+		world.cam.clear_current(false)
 		world.queue_free()
+		ui.stop_preview()
+		ui.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
+		ui.get_parent().hide()
 		ui.get_parent().queue_free()
 	effects.clear()
 	if demo and game and not game.demo:
@@ -76,10 +81,12 @@ func start(demo, clear = false, fresh = false):
 		game.restore()
 	game.pets.refresh()
 	journal_taps = game.state.taps
+	applied_tier = -1
 	world = preload("res://scripts/actors.gd").new()
 	world.stage = game.state.stage
 	world.rich = world.stage >= 7
 	add_child(world)
+	world.cam.make_current()
 	world.setup(game.state.active)
 	var layer = CanvasLayer.new()
 	add_child(layer)
@@ -130,10 +137,11 @@ func stage_demo(stage):
 
 
 func rebuild():
-	world.set_process(false)
+	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.hide()
 	world.cam.clear_current(false)
 	world.queue_free()
+	applied_tier = -1
 	world = preload("res://scripts/actors.gd").new()
 	world.stage = game.state.stage
 	world.rich = world.stage >= 7
@@ -217,11 +225,16 @@ func apply_settings():
 	render_quality(game.state.quality)
 
 
+var applied_tier = -1
+
+
 func render_quality(tier):
-	world.set_quality(tier)
-	world.coat.set_shader_parameter("detail", .5 * tier)
-	for mat in world.metals:
-		mat.set_shader_parameter("detail", .5 * tier)
+	if applied_tier != tier:
+		applied_tier = tier
+		world.set_quality(tier)
+		world.coat.set_shader_parameter("detail", .5 * tier)
+		for mat in world.metals:
+			mat.set_shader_parameter("detail", .5 * tier)
 	get_viewport().msaa_3d = 0
 	get_viewport().scaling_3d_scale = (
 		game.state.scale3d * .01 if game.state.scale3d else [.65, .8, .90][tier]

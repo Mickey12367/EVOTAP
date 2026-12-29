@@ -18,6 +18,7 @@ func run():
 		s.quality = 2 if job[0] == "H" else 0
 		s.show_fps = true
 		m.apply_settings()
+		assert(m.world.cam.current)
 		await create_timer(3).timeout
 		var prev = Time.get_ticks_usec()
 		var start = prev

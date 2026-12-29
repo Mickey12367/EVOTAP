@@ -170,7 +170,7 @@ func go(tab):
 
 
 func pct(v):
-	return String.num(v, 4).trim_suffix(".0") + "%"
+	return String.num(v, 7).replace(".", t(",", ".")) + "%"
 
 
 func nm(i):
@@ -190,7 +190,7 @@ func ability(i, lv = -1, star = -1):
 
 
 func rate(i, lv = -1, star = -1):
-	return N.new(p.base(i, lv, star)).fmt() + t("/с", "/s")
+	return String.num(p.base(i, lv, star), 6).replace(".", t(",", ".")) + t(" ₽/с", " ₽/s")
 
 
 func stats(i):
@@ -510,7 +510,8 @@ func upgrade():
 		)
 	y += 110
 	var q = p.quote(id, [1, 5, 10, -1][cfg.mode])
-	line(rate(id) + "   >   " + rate(id, q.level))
+	line(t("Уровень  ", "Level  ") + str(s.pet_levels[id]) + "  >  " + str(q.level), BLUE, 38)
+	line(rate(id) + "   >   " + rate(id, q.level), NAVY, 36)
 	line(ability(id) + "   >   " + pct(p.power(id, q.level)), VIOLET, 36)
 	if s.pet_levels[id] == 50:
 		line("MAX")
@@ -527,17 +528,14 @@ func upgrade():
 			MINT if q.count and g.money.cmp(q.cost) >= 0 else "8494ac"
 		)
 	if star < 5:
-		line(
-			(
-				rate(id)
-				+ "   >   "
-				+ rate(id, -1, star + 1)
-				+ "   ·   "
-				+ pct(p.power(id, -1, star + 1))
-			)
-		)
+		line(t("Звезда  ", "Star  ") + str(star) + "  >  " + str(star + 1), VIOLET, 38)
+		line(rate(id) + "   >   " + rate(id, -1, star + 1))
+		line(ability(id) + "  >  " + pct(p.power(id, -1, star + 1)), VIOLET, 36)
 		wide(
-			t("Повысить звезду", "Star up") + "   %d / %d" % [s.copies[id], 2 << star],
+			(
+				t("Повысить звезду · копии", "Star up · copies")
+				+ "   %d / %d" % [s.copies[id], 2 << star]
+			),
 			promote.bind(id),
 			VIOLET if p.ready_star(id) else "8494ac"
 		)

@@ -268,12 +268,16 @@ func daily_reward():
 	return N.new(R.DAILY) if scaled.cmp(N.new(R.DAILY)) < 0 else scaled
 
 
+var last_gift
+
+
 func gift():
 	var day = floori(Time.get_unix_time_from_system() / 86400)
 	if state.gift >= day:
 		return false
 	state.gift = day
-	earn(daily_reward())
+	last_gift = daily_reward()
+	earn(last_gift)
 	save()
 	return true
 

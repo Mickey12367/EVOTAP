@@ -11,7 +11,8 @@ func inventory():
 		root.find_children("*", "Camera3D", true, false).size(),
 		root.find_children("*", "SubViewport", true, false).size(),
 		root.find_children("*", "Skeleton3D", true, false).size(),
-		OS.get_static_memory_usage()
+		OS.get_static_memory_usage(),
+		root.find_children("*", "AudioStreamPlayer", true, false).size()
 	]
 
 
@@ -66,6 +67,9 @@ func run():
 		m.strike(0)
 	assert(m.game.state.taps == 1000 and not original.state.taps)
 	print("STRESS PASS ", inventory())
+	await create_timer(1.).timeout
+	print("POST quiet ", m.audio.players.filter(func(p): return p.playing).size(), " ", inventory())
+	assert(m.world.cam.current)
 	m.queue_free()
 	await process_frame
 	await process_frame

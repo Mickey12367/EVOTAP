@@ -73,31 +73,55 @@ func allowed(p):
 	return absf(p.x) <= 4.43 - radius and p.y >= -1.42 + radius and p.y < 4.53 - radius
 
 
+# Orthographic pitch is 0.306 radians. Include the raised body above each
+# footprint, allowing more depth separation when viewed almost head-on.
+func projected(p):
+	return Vector2(p.x, p.y * .301)
+
+
+func overlap(p, other, gap):
+	var r = radius + other.radius + gap
+	if p.distance_squared_to(other.point()) < r * r:
+		return true
+	var v = projected(p - other.point())
+	return Vector2(v.x * .79, v.y).length_squared() < pow(.49 * r, 2)
+
+
 func clear_at(p, team, gap = 0.):
 	if not allowed(p):
 		return false
 	for other in team:
-		if (
-			other != self
-			and p.distance_squared_to(other.point()) < pow(radius + other.radius + gap, 2)
-		):
+		if other != self and overlap(p, other, gap):
 			return false
 	return true
 
 
 func route(team):
 	var best = -1.
-	for trial in 18:
+	var dense = rich and team.size() == 5
+	for trial in 42 if dense else 18:
 		var target = Vector2(rng.randf_range(-3.9, 3.9), rng.randf_range(-.34, 3.86))
+		if dense and trial >= 12:
+			target = point() + Vector2.from_angle(trial * 2.4) * rng.randf_range(.43, 1.18)
 		var distance = point().distance_to(target)
-		if distance < .88 or distance > remain * C.SPEED[id] or not clear_at(target, team, .085):
+		if (
+			distance < (.41 if dense else .88)
+			or distance > remain * C.SPEED[id]
+			or not clear_at(target, team, .085)
+		):
 			continue
 		var ok = true
 		for other in team:
 			if other == self:
 				continue
 			var nearest = Geometry2D.get_closest_point_to_segment(other.point(), point(), target)
-			if other.point().distance_to(nearest) < radius + other.radius + .018:
+			var screen = Geometry2D.get_closest_point_to_segment(
+				projected(other.point()), projected(point()), projected(target)
+			)
+			if (
+				other.point().distance_to(nearest) < radius + other.radius + .018
+				or screen.distance_to(projected(other.point())) < .49 * (radius + other.radius)
+			):
 				ok = false
 		if ok and distance > best:
 			aim = target

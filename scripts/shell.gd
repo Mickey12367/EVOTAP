@@ -126,7 +126,49 @@ func setup(index):
 	shine.material_override.emission = Color("fff3ae")
 
 
+# Visible mesh bounds sampled offline, including tail sweep. Avoid GPU
+# readbacks while opening an egg. x = ortho size, y = camera lift.
+const FIT = [
+	Vector2(1.79066, -0.13332),
+	Vector2(1.64872, -0.16160),
+	Vector2(0.97176, -0.42015),
+	Vector2(1.63780, -0.18180),
+	Vector2(2.40210, 0.08484),
+	Vector2(1.72515, -0.14140),
+	Vector2(2.11822, 0.00404),
+	Vector2(1.84525, -0.10504),
+	Vector2(0.94992, -0.45247),
+	Vector2(1.47402, -0.22623),
+	Vector2(0.77031, -0.49131),
+	Vector2(1.98760, -0.12928),
+	Vector2(1.79066, -0.10100),
+	Vector2(2.06362, -0.01616),
+	Vector2(2.00903, -0.03636),
+	Vector2(1.17921, -0.39187),
+	Vector2(1.01148, -0.42419),
+	Vector2(2.52221, 0.15352),
+	Vector2(2.14006, 0.02020),
+	Vector2(1.65963, -0.15756),
+	Vector2(2.24924, 0.03636),
+	Vector2(3.08998, 0.33127),
+	Vector2(2.12914, 0.01616),
+	Vector2(2.72966, 0.20603),
+	Vector2(1.92168, -0.06868),
+	Vector2(2.63139, 0.16968),
+	Vector2(2.28200, 0.06464),
+	Vector2(1.85250, -0.15352),
+	Vector2(1.85617, -0.11716),
+	Vector2(1.86028, -0.17776),
+]
+var lens
+var base_camera
+var framing
+
+
 func hatch(id):
+	lens = get_viewport().get_camera_3d()
+	base_camera = lens.position
+	framing = FIT[id]
 	splitting = true
 	premium = preload("res://scripts/catalog.gd").RARITY[id] >= 4
 	elapsed = 0
@@ -155,6 +197,13 @@ func _process(dt):
 		parts[j].position = Vector3(dir * f * 1.35, dir * f * 1.43, 0)
 		parts[j].rotation.z = -f * dir * 1.07
 		parts[j].scale = Vector3.ONE * maxf(.001, 1 - f * .998)
+	var zoom = smoothstep(.22, 1., f)
+	lens.size = lerpf(3.24, framing.x, zoom)
+	lens.position = base_camera + lens.basis.y * framing.y * zoom
+	if f >= 1.:
+		parts[0].hide()
+		parts[1].hide()
+		shine.hide()
 	if f > .08:
 		pet.show()
 		pet.clock += dt

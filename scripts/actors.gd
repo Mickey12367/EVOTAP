@@ -78,6 +78,9 @@ func set_pets(ids, arrival = false):
 		[[-2.45, .14], [2.45, .14], [-1.28, 2.22], [1.28, 2.22]],
 		[[-2.66, .08], [2.66, .08], [0, .58], [-1.39, 2.30], [1.39, 2.30]]
 	][ids.size()]
+	var crowded = ids.size() == 5 and ids.filter(func(i): return C.RADIUS[i] >= 1.).size() >= 3
+	if crowded:
+		points = [[-2.84, -.16], [2.84, -.16], [0, .58], [-1.42, 2.88], [1.42, 2.88]]
 	for j in ids.size():
 		var id = int(ids[j])
 		var pet = Animal.new()
@@ -92,6 +95,8 @@ func set_pets(ids, arrival = false):
 			scale_factor = minf(scale_factor, 1.052)
 		if ids.size() >= 4:
 			scale_factor = minf(scale_factor, 1.08 / C.RADIUS[id])
+		if crowded:
+			scale_factor = minf(scale_factor, .97 / C.RADIUS[id])
 		pet.scale = Vector3.ONE * scale_factor
 		pet.radius = C.RADIUS[id] * scale_factor
 		pet.position = Vector3(points[j][0], pet.ground_y, points[j][1])
