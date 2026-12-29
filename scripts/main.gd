@@ -48,6 +48,7 @@ var countdown = 0.
 
 
 func start(demo, clear = false, fresh = false):
+	preload("res://scripts/animal.gd").compare_rc4 = false
 	batch_count = 0
 	test_hits = 0
 	pending = null

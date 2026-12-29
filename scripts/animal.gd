@@ -4,6 +4,8 @@ enum { IDLE, WALK, SIT, LIE_DOWN, REST, SLEEP, LOOK_AROUND, GROOM, PLAY, INTERAC
 const DUR = [
 	[3, 10], [3, 12], [5, 20], [1, 1.35], [10, 30], [20, 60], [3, 6], [3, 7], [3, 6], [3, 6], [2, 9]
 ]
+static var compare_rc4 = false
+const SCULPTS = [0, 3, 4]
 var rig_id
 var id
 var sk
@@ -46,9 +48,8 @@ func setup(species, mat, index = 0, detail = false):
 	rng.seed = randi() + index * 123
 	clock = rng.randf_range(0, 6)
 	remain = rng.randf_range(3., 9.)
-	var model = (
-		load("res://assets/" + C.MESH[id] + ("_detail" if detail else "") + ".glb").instantiate()
-	)
+	var directory = "res://assets/rc4/" if compare_rc4 and id in SCULPTS else "res://assets/"
+	var model = load(directory + C.MESH[id] + ("_detail" if detail else "") + ".glb").instantiate()
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	var mesh = model.find_children("*", "MeshInstance3D", true, false)[0]

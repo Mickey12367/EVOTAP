@@ -1076,6 +1076,7 @@ func select_pet(id):
 func inspect_pet():
 	var id = focus_id
 	var panel = box(popup, 57, 184, 836, 475, "b3d3e2", 40)
+	var placeholder = picture(panel, "portrait%d" % id, 202, 20, 434, 434)
 	var view = SubViewport.new()
 	view.size = Vector2i(704, 400)
 	view.transparent_bg = true
@@ -1101,6 +1102,19 @@ func inspect_pet():
 	var image = place(panel, TextureRect.new(), 0, 0, 836, 475)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture = view.get_texture()
+	image.modulate.a = 0
+	RenderingServer.frame_post_draw.connect(
+		func():
+			if (
+				is_instance_valid(placeholder)
+				and placeholder.is_inside_tree()
+				and is_instance_valid(image)
+				and focus_id == id
+			):
+				image.modulate.a = 1
+				placeholder.queue_free(),
+		CONNECT_ONE_SHOT
+	)
 	preview.rotation.y = .56
 	var own = id in state.pets
 	var active = id in state.active
@@ -1559,6 +1573,15 @@ func rewards():
 			)
 
 
+const PetRig = preload("res://scripts/animal.gd")
+
+
+func compare_models(old):
+	if game.demo:
+		PetRig.compare_rc4 = old
+		demo_team([0, 3, 4])
+
+
 func demo_panel():
 	if not game.demo:
 		return
@@ -1578,8 +1601,19 @@ func demo_panel():
 				MINT if state.stage == stage else "7851c5"
 			)
 	row_y += 310
-	text_at(popup, 44, row_y, 862, 69, 41, tr2("Питомцев на площадке", "Active pets"))
-	row_y += 80
+	text_at(popup, 44, row_y, 414, 74, 40, tr2("Сравнить трио", "Compare trio"))
+	for i in 2:
+		action(
+			popup,
+			465 + i * 223,
+			row_y,
+			212,
+			80,
+			"RC" + str(i + 4),
+			compare_models.bind(i == 0),
+			MINT if PetRig.compare_rc4 == (i == 0) else BLUE
+		)
+	row_y += 96
 	for n in 6:
 		action(popup, 48 + n * 144, row_y, 129, 106, str(n), demo_team.bind(range(n)))
 	row_y += 145
