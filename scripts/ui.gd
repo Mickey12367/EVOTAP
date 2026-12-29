@@ -409,6 +409,8 @@ func refresh():
 		("×" + str(game.combo()) + "   •   " + str(game.streak)) if game.streak >= 10 else ""
 	)
 
+	if page == 1 and tab == 2 and is_instance_valid(panel):
+		panel.refresh_wallet()
 	if page == 0:
 		refresh_shop()
 	if page == 6 and is_instance_valid(map_title):
@@ -804,6 +806,7 @@ func tabs(names):
 
 
 var pc = {
+	"offset": 0,
 	"query": "",
 	"sorting": 0,
 	"filter": 0,
@@ -909,7 +912,7 @@ func equip_button(p, id, x, y, w):
 func equip(id):
 	if game.equip(id):
 		world.set_pets(state.active)
-		open(page)
+		open(1, 0)
 	else:
 		flash(tr2("Нет свободного места", "Team is full"))
 
@@ -926,9 +929,9 @@ func select_pet(id):
 
 func inspect_pet():
 	var id = focus_id
-	var panel = box(popup, 57, 200, 836, 652, "b3dfef", 40)
+	var panel = box(popup, 57, 184, 836, 475, "b3d3e2", 40)
 	var view = SubViewport.new()
-	view.size = Vector2i(548, 426)
+	view.size = Vector2i(704, 400)
 	view.transparent_bg = true
 	view.own_world_3d = true
 	panel.add_child(view)
@@ -949,67 +952,151 @@ func inspect_pet():
 	cam.position = Vector3(0, bounds.get_center().y, 0) + cam.basis.z * 6
 	var vertical = bounds.size.y * cos(cam.rotation.x) + 2 * radius * absf(sin(cam.rotation.x))
 	cam.size = maxf(vertical, 2 * radius * view.size.y / view.size.x) * 1.12
-	var image = place(panel, TextureRect.new(), 0, 0, 836, 652)
+	var image = place(panel, TextureRect.new(), 0, 0, 836, 475)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture = view.get_texture()
+	preview.rotation.y = .56
+	var own = id in state.pets
+	var active = id in state.active
+	var st = state.stars[id]
+	var panel_api = preload("res://scripts/pet_panel.gd").new()
+	popup.add_child(panel_api)
+	panel_api.lang = int(state.en)
+	panel_api.p = game.pets
 	text_at(
 		popup,
-		42,
-		875,
-		866,
-		82,
-		56,
-		C.NAMES[id][int(state.en)] + "  ·  " + C.BREEDS[id][int(state.en)]
+		33,
+		666,
+		884,
+		74,
+		55,
+		C.NAMES[id][int(state.en)] + "   ·   " + C.BREEDS[id][int(state.en)]
 	)
 	text_at(
 		popup,
-		42,
-		960,
-		866,
-		79,
+		38,
+		741,
+		874,
+		65,
 		41,
 		(
 			game.R.RARITY[C.RARITY[id]][int(state.en)]
 			+ "   ·   "
-			+ status(id)
-			+ "   ·   +"
-			+ game.N.new(game.pets.base(id)).fmt()
-			+ tr2("/с", "/s")
+			+ tr2("Ур. ", "Lv. ")
+			+ str(state.pet_levels[id])
+			+ "   ·   "
+			+ panel_api.rate(id)
 		)
 	)
-	action(popup, 51, 1136, 347, 120, tr2("Назад", "Back"), open.bind(1))
-	if id in state.pets:
-		equip_button(popup, id, 424, 1136, 470)
+	text_at(popup, 42, 807, 866, 69, 42, panel_api.ability(id), BLUE)
+	action(popup, 55, 1362, 840, 120, tr2("К питомцам", "My pets"), open.bind(1, 0), "536c87")
+	if not own:
+		pet_cost = text_at(popup, 48, 974, 850, 75, 43, "")
+		update_cost()
+		action(popup, 55, 1080, 840, 138, status(id), adopt, MINT)
+		return
+	var stars = button(popup, 55, 884, 840, 112, "f9ebce", upgrade_pet.bind(id))
+	for j in 5:
+		var star = place(stars, TextureRect.new(), 28 + 83 * j, 19, 73, 73)
+		star.texture = preload("res://assets/petstar.svg")
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		if j >= st:
+			star.modulate = Color(.47, .56, .67, .5)
+	text_at(
+		stars,
+		464,
+		0,
+		359,
+		112,
+		41,
+		tr2("Копии ", "Copies ") + ("%d/%d" % [state.copies[id], 2 << st] if st < 5 else "MAX")
+	)
+	var q = game.pets.quote(id, 1)
+	if q.count:
 		text_at(
 			popup,
-			51,
-			1042,
-			840,
-			72,
-			37,
+			45,
+			1004,
+			860,
+			74,
+			40,
 			(
-				preload("res://scripts/pet_panel.gd").LABELS[C.SKILL[id]][int(state.en)]
-				+ " +"
-				+ String.num(game.pets.power(id), 2)
-				+ "%"
+				tr2("Ур. ", "Lv. ")
+				+ str(q.level)
+				+ "  ·  "
+				+ panel_api.rate(id, q.level)
+				+ "   ·   "
+				+ panel_api.ability(id, q.level)
 			)
+		)
+	else:
+		text_at(popup, 55, 1004, 840, 74, 44, "MAX")
+	if active:
+		if q.count:
+			action(
+				popup,
+				55,
+				1087,
+				840,
+				126,
+				(
+					tr2("Улучшить за ", "Upgrade for ")
+					+ q.cost.detailed()
+					+ ("  (−1)" if q.tokens else "")
+				),
+				single_level.bind(id, state.pet_levels[id]),
+				MINT if game.money.cmp(q.cost) >= 0 else "697d92"
+			)
+		else:
+			text_at(popup, 55, 1087, 840, 126, 42, tr2("Максимальный уровень", "Maximum level"))
+		action(popup, 55, 1231, 220, 110, tr2("Снять", "Remove"), equip.bind(id), "647990")
+		action(
+			popup,
+			290,
+			1231,
+			300,
+			110,
+			tr2("Открепить", "Unpin") if id in state.pinned else tr2("Закрепить", "Pin"),
+			toggle_pin.bind(id)
+		)
+		action(popup, 605, 1231, 290, 110, "×5 / MAX", upgrade_pet.bind(id))
+	else:
+		var full = state.active.size() >= state.slots
+		action(
+			popup,
+			55,
+			1087,
+			840,
+			126,
+			tr2("Заменить…", "Replace…") if full else tr2("В команду", "Equip"),
+			open.bind(1, 7) if full else equip.bind(id),
+			MINT
 		)
 		action(
 			popup,
-			51,
-			1300,
-			843,
-			121,
-			(
-				tr2("Улучшить · ур. ", "Train · lv. ")
-				+ str(state.pet_levels[id])
-				+ tr2(" · звёзды ", " · stars ")
-				+ str(state.stars[id])
-			),
-			upgrade_pet.bind(id),
-			"8c57d2"
+			55,
+			1231,
+			840,
+			110,
+			tr2("Развитие · ×5 / MAX", "Training · ×5 / MAX"),
+			upgrade_pet.bind(id)
 		)
+
+
+func single_level(id, expected):
+	if state.pet_levels[id] == expected and game.pets.level_up(id, 1):
+		open(11)
 	else:
-		action(popup, 424, 1136, 470, 120, status(id), adopt, MINT)
+		flash(tr2("Недостаточно средств", "Not enough funds"))
+
+
+func toggle_pin(id):
+	if id in state.pinned:
+		state.pinned.erase(id)
+	elif id in state.active:
+		state.pinned.append(id)
+	game.save()
+	open(11)
 
 
 func profile():

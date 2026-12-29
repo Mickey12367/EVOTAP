@@ -1,4 +1,8 @@
 extends Node3D
+signal cracked
+signal revealed
+var has_cracked = false
+var has_revealed = false
 # Profile of revolution with a shared broken rim for both shell fragments.
 const PALETTE = ["fff1d2", "22985c", "ffad17", "41bfff", "6136bb", "1c2358"]
 const TRIM = ["cf8952", "b9fb67", "fff395", "baffff", "ffce58", "ffc648"]
@@ -190,6 +194,9 @@ func _process(dt):
 		rotation.y = elapsed * .49
 		position.y = .05 * sin(elapsed * 2)
 		return
+	if elapsed >= .64 and not has_cracked:
+		has_cracked = true
+		cracked.emit()
 	var f = smoothstep(.86, 1.53, elapsed)
 	if parts[0].visible:
 		rotation.z = .18 * sin(elapsed * 29) * smoothstep(.15, .83, elapsed) * (1 - f)
@@ -219,3 +226,6 @@ func _process(dt):
 		pet.position.y = -.65 + .24 * sin(f * PI)
 		pet.scale = Vector3.ONE * (f * (1 + .17 * sin(PI * f)))
 		pet.pose()
+		if elapsed >= 1.61 and not has_revealed:
+			has_revealed = true
+			revealed.emit()

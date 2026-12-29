@@ -3,9 +3,9 @@ const C = preload("res://scripts/catalog.gd")
 const E = preload("res://scripts/eggs.gd")
 const N = preload("res://scripts/big.gd")
 const NAVY = "10244e"
-const MINT = "0bad83"
+const MINT = preload("res://scripts/mobile_theme.gd").GREEN
 const VIOLET = "7752c9"
-const BLUE = "207deb"
+const BLUE = preload("res://scripts/mobile_theme.gd").BLUE
 const WHITE = "ffffff"
 const LABELS = {
 	"passive": ["Пассивный доход", "Passive income"],
@@ -131,35 +131,41 @@ func build(ui):
 		scroll(184, 1280)
 		demo()
 	else:
-		var names = t(
-			["Команда", "Коллекция", "Яйца", "Развитие"], ["Team", "Collection", "Eggs", "Training"]
-		)
-		for j in 4:
+		for j in 2:
 			btn(
 				root,
-				40 + 219 * j,
+				44 + 436 * j,
 				181,
-				210,
-				103,
-				names[j],
-				go.bind(j),
-				BLUE if u.tab == j else "748caf"
+				424,
+				119,
+				t(["Мои питомцы", "Яйца"], ["My pets", "Eggs"])[j],
+				go.bind(j * 2),
+				BLUE if int(u.tab in [2, 6]) == j else "607693",
+				44
 			)
 		match u.tab:
-			0:
+			0, 1:
 				team()
-			1:
-				collection()
 			2:
 				eggs()
 			3:
 				upgrade()
-			4:
-				scroll(318, 1164)
-				rewards()
-			5:
-				scroll(318, 1164)
-				recommend()
+			4, 5, 6, 7, 8, 9:
+				btn(root, 52, 325, 830, 110, t("Назад", "Back"), go.bind(2 if u.tab == 6 else 0))
+				scroll(455, 1030)
+				match u.tab:
+					4:
+						rewards()
+					5:
+						recommend()
+					6:
+						odds()
+					7:
+						replace_team()
+					8:
+						options()
+					9:
+						slots()
 	if body:
 		body.custom_minimum_size = Vector2(847, y + 36)
 
@@ -225,53 +231,49 @@ func pin(i):
 	go(0)
 
 
-func team():
-	txt(
-		root,
-		40,
-		303,
-		870,
-		83,
-		t("Доход команды   ", "Team income   ") + g.team_bonus().fmt() + t("/с", "/s"),
-		49
-	)
-	for j in 5:
-		var x = 47 + 172 * j
-		if j < s.active.size():
-			var id = s.active[j]
-			var cell = btn(root, x, 406, 158, 196, "", u.select_pet.bind(id), color(id))
-			u.picture(cell, "portrait%d" % id, 9, 2, 140, 140)
-			txt(cell, 6, 137, 146, 53, "%d  ·  %d/5" % [s.pet_levels[id], s.stars[id]], 32, WHITE)
-		elif j < s.slots:
-			btn(root, x, 406, 158, 196, "+", go.bind(1), "8cb5d7", 80)
-		else:
-			var cell = btn(root, x, 406, 158, 196, "", slot_buy.bind(j), "516c98")
-			lock(cell, 54, 10)
-			txt(cell, 5, 75, 148, 48, t("Ур. ", "Lv. ") + str(p.SLOTS[j][0]), 35, WHITE)
-			txt(cell, 6, 126, 146, 55, N.new(p.SLOTS[j][1]).fmt(), 33, WHITE)
-	btn(root, 46, 632, 505, 103, t("Экипировать лучших", "Equip best"), go.bind(5), MINT)
-	btn(root, 569, 632, 335, 103, t("Снять всех", "Clear team"), set_team.bind([]), VIOLET)
-	if not 0 in s.pets:
-		u.pet_card(0)
-		return
-	scroll(764, 728)
-	if s.active.is_empty():
-		wide(t("Выбрать питомцев", "Choose pets"), go.bind(1))
-	for id in s.active:
-		var b = u.box(body, 7, y, 831, 150, WHITE, 36, 0, 4)
-		txt(b, 12, 4, 498, 65, nm(id) + "  ·  " + rate(id), 39, color(id))
-		txt(b, 12, 71, 498, 65, ability(id), 32)
-		btn(
-			b,
-			528,
-			23,
-			282,
-			99,
-			t("Открепить", "Unpin") if id in s.pinned else t("Закрепить", "Pin"),
-			pin.bind(id),
-			VIOLET
+var grid_y = 0
+
+
+func inspect(id):
+	if is_instance_valid(sc):
+		cfg.offset = sc.scroll_vertical
+	u.select_pet(id)
+
+
+func slots():
+	for j in range(s.slots, 5):
+		line(
+			(
+				t("Место ", "Slot ")
+				+ str(j + 1)
+				+ t("   ·   Уровень ", "   ·   Level ")
+				+ str(p.SLOTS[j][0])
+			)
 		)
-		y += 172
+		wide(
+			t("Купить за ", "Buy for ") + N.new(p.SLOTS[j][1]).fmt(),
+			slot_buy.bind(j),
+			MINT if j == s.slots and s.level >= p.SLOTS[j][0] else "63758a"
+		)
+
+
+func options():
+	wide(t("Снять всех", "Clear team"), set_team.bind([]))
+	wide(t("Стратегия · ", "Strategy · ") + goals[p.selected_goal], go.bind(5))
+	if s.slots < 5:
+		wide(t("Купить место", "Buy slot"), go.bind(9))
+	for id in s.active:
+		wide(
+			(
+				nm(id)
+				+ (
+					"   ·   " + t("Открепить", "Unpin")
+					if id in s.pinned
+					else "   ·   " + t("Закрепить", "Pin")
+				)
+			),
+			pin.bind(id)
+		)
 	line(t("Итоговые бонусы", "Effective bonuses"), BLUE)
 	for key in p.mods:
 		if key in LABELS and p.mods[key] > 0:
@@ -286,6 +288,74 @@ func team():
 	)
 
 
+func quick_best():
+	set_team(p.best(p.selected_goal))
+
+
+func replace_team():
+	line(t("Кого заменить?  Изменение дохода /с", "Replace whom?  Income change /s"))
+	for j in s.active.size():
+		var old = s.active[j]
+		if old in s.pinned:
+			wide(nm(old) + t(" · Открепить", " · Unpin"), pin.bind(old), "647994")
+			continue
+		var ids = s.active.duplicate()
+		ids[j] = u.focus_id
+		var diff = p.scores(ids)[0] - p.scores(s.active)[0]
+		wide(
+			(
+				nm(old)
+				+ "   "
+				+ ("+" if diff >= 0 else "−")
+				+ g.boost().mul(N.new(absf(diff))).detailed()
+			),
+			set_team.bind(ids)
+		)
+
+
+func team():
+	if not 0 in s.pets:
+		var cat = btn(root, 48, 342, 854, 270, "", inspect.bind(0), "e4eff7")
+		u.picture(cat, "portrait0", 14, 6, 248, 248)
+		txt(cat, 270, 24, 555, 105, nm(0), 61)
+		txt(cat, 270, 130, 555, 89, "+" + rate(0), 49)
+		u.pet_cost = txt(root, 45, 635, 860, 87, "", 43)
+		u.update_cost()
+		btn(root, 54, 739, 840, 135, t("Купить за 5 ₽", "Buy for 5 ₽"), u.adopt, MINT, 49)
+		grid_y = 930
+	else:
+		txt(
+			root,
+			45,
+			312,
+			856,
+			76,
+			(
+				t("Команда ", "Team ")
+				+ "%d/%d  ·  +" % [s.active.size(), s.slots]
+				+ g.team_bonus().fmt()
+				+ t("/с", "/s")
+			),
+			46
+		)
+		for j in mini(5, s.active.size() + 1):
+			var x = 50 + j * 171
+			if j < s.active.size():
+				var id = s.active[j]
+				var cell = btn(root, x, 401, 152, 152, "", inspect.bind(id), color(id))
+				u.box(cell, 5, 5, 142, 142, "c8deed", 28)
+				u.picture(cell, "portrait%d" % id, 5, 4, 142, 142)
+			elif j < s.slots:
+				btn(root, x, 401, 152, 152, "+", go.bind(1), BLUE, 68)
+			else:
+				lock(btn(root, x, 401, 152, 152, "", go.bind(9), "617891"), 50, 42)
+		btn(root, 47, 575, 421, 120, t("Лучшая команда", "Best team"), quick_best, BLUE, 42)
+		btn(root, 481, 575, 265, 120, t("Стратегия", "Strategy"), go.bind(5), "58708d", 39)
+		btn(root, 758, 575, 140, 120, "•••", go.bind(8), "58708d", 49)
+		grid_y = 725
+	collection()
+
+
 func lock(node, x, top):
 	u.box(node, x + 7, top + 3, 35, 41, "516c98", 17, 6)
 	u.box(node, x, top + 23, 50, 37, "ffc957", 9)
@@ -293,38 +363,48 @@ func lock(node, x, top):
 
 
 func collection():
-	txt(root, 39, 300, 436, 86, t("Собрано  ", "Collected  ") + "%d / 30" % s.pets.size(), 44)
-	u.box(root, 65, 384, 394, 19, "abcae5", 8)
+	txt(root, 43, grid_y, 420, 72, t("Собрано ", "Collected ") + "%d / 30" % s.pets.size(), 44)
+	u.box(root, 65, grid_y + 81, 378, 16, "cedde6", 8)
+	u.clipped_fill(root, 65, grid_y + 81, 378, 16, MINT).size.x = 378 * s.pets.size() / 30.
+	var prize = btn(root, 487, grid_y, 408, 116, "", go.bind(4), "eae4fa")
+	u.icon(prize, 5, 22, 12, 89)
+	txt(prize, 108, 0, 292, 116, t("Награды", "Rewards"), 42)
+	scroll(grid_y + 136, 1355 - grid_y)
 	if s.pets:
-		u.box(root, 65, 384, 394 * s.pets.size() / 30., 19, MINT, 8)
-	btn(root, 491, 311, 407, 93, t("Награды", "Rewards"), go.bind(4), VIOLET)
-	var field = u.place(root, LineEdit.new(), 48, 438, 335, 93)
-	field.add_theme_font_override("font", u.F)
-	field.add_theme_font_size_override("font_size", 36)
-	field.placeholder_text = t("Поиск", "Search")
-	field.mouse_filter = Control.MOUSE_FILTER_STOP
-	field.text = cfg.query
-	field.text_changed.connect(filter_name)
-	btn(
-		root,
-		396,
-		438,
-		248,
-		93,
-		t(["По ID", "По уровню", "По доходу"], ["By ID", "By level", "By income"])[cfg.sorting],
-		cycle.bind("sorting", 3)
-	)
-	btn(
-		root,
-		658,
-		438,
-		241,
-		93,
-		t("Все", "All") if cfg.filter == 0 else rank_name(cfg.filter - 1),
-		cycle.bind("filter", 7)
-	)
-	scroll(557, 938)
+		var field = u.place(body, LineEdit.new(), 7, 6, 323, 110)
+		field.add_theme_font_override("font", u.F)
+		field.add_theme_font_size_override("font_size", 40)
+		field.add_theme_color_override("font_placeholder_color", Color("536884"))
+		field.placeholder_text = t("Поиск", "Search")
+		field.mouse_filter = Control.MOUSE_FILTER_STOP
+		field.text = cfg.query
+		field.text_changed.connect(filter_name)
+		btn(
+			body,
+			343,
+			6,
+			240,
+			110,
+			t(["По ID", "Уровень", "Доход"], ["By ID", "Level", "Income"])[cfg.sorting],
+			cycle.bind("sorting", 3),
+			"536d89"
+		)
+		btn(
+			body,
+			595,
+			6,
+			240,
+			110,
+			t("Все", "All") if not cfg.filter else rank_name(cfg.filter - 1),
+			cycle.bind("filter", 7),
+			"536d89"
+		)
 	var ids = C.visible(s.pets)
+	if not s.pets:
+		ids = ids.duplicate()
+		ids.erase(0)
+		cfg.query = ""
+		cfg.filter = 0
 	if cfg.sorting:
 		ids.sort_custom(
 			func(a, b):
@@ -340,11 +420,12 @@ func collection():
 		var known = i == 0 or i in s.pets
 		var b
 		if known:
-			b = btn(body, 0, 0, 267, 322, "", u.select_pet.bind(i), color(i))
-			u.box(b, 7, 7, 253, 238, "edf7ff", 24)
-			u.picture(b, "portrait%d" % i, 33, 6, 201, 201)
+			b = btn(body, 0, 0, 267, 322, "", inspect.bind(i), "e8f0f7")
+			u.box(b, 7, 7, 253, 182, "94b9d1", 24)
+			u.box(b, 11, 179, 245, 10, color(i), 5)
+			u.picture(b, "portrait%d" % i, 43, 4, 179, 179)
 			txt(b, 5, 188, 257, 55, nm(i), 40)
-			txt(b, 6, 247, 255, 68, rank_name(C.RARITY[i]), 33, WHITE)
+			txt(b, 6, 247, 255, 68, rank_name(C.RARITY[i]), 37, NAVY)
 			if i in s.new_pets:
 				txt(
 					u.box(b, 4, 0, 149, 51, MINT, 19), 0, 0, 149, 51, t("Новый!", "New!"), 32, WHITE
@@ -353,12 +434,15 @@ func collection():
 			b = u.box(body, 0, 0, 267, 322, "243961", 32, 5)
 			txt(b, 0, 7, 267, 164, "?", 132, "99b5dc")
 			lock(b, 108, 159)
-			txt(b, 9, 218, 249, 92, t("Неизвестный\nпитомец", "Unknown\npet"), 33, WHITE)
+			txt(b, 9, 218, 249, 92, t("Закрыто", "Hidden"), 38, WHITE)
 		cards.append([b, i, known])
 	filter_name(cfg.query)
+	sc.set_deferred("scroll_vertical", cfg.offset)
 
 
 func filter_name(q):
+	if q != cfg.query:
+		cfg.offset = 0
 	cfg.query = q
 	var n = 0
 	for c in cards:
@@ -368,9 +452,9 @@ func filter_name(q):
 			and (cfg.filter == 0 or (c[2] and C.RARITY[i] == cfg.filter - 1))
 		)
 		if c[0].visible:
-			c[0].position = Vector2(6 + 280 * (n % 3), 8 + 341 * (n / 3))
+			c[0].position = Vector2(6 + 280 * (n % 3), (136 if s.pets else 8) + 341 * (n / 3))
 			n += 1
-	y = ceilf(n / 3.) * 341
+	y = ceilf(n / 3.) * 341 + 136
 	body.custom_minimum_size = Vector2(847, y + 36)
 	sc.scroll_vertical = 0
 
@@ -452,11 +536,8 @@ func upgrade():
 		u.pet_card(0)
 		return
 	var id = u.focus_id if u.focus_id in s.pets else s.pets[0]
-	var idx = s.pets.find(id)
-	btn(root, 46, 323, 132, 107, "<", choose.bind(s.pets[posmod(idx - 1, s.pets.size())]))
-	btn(root, 773, 323, 132, 107, ">", choose.bind(s.pets[(idx + 1) % s.pets.size()]))
-	txt(root, 196, 314, 552, 74, nm(id), 51, color(id))
-	txt(root, 191, 388, 560, 52, stats(id), 34)
+	btn(root, 48, 320, 273, 110, t("Назад", "Back"), u.select_pet.bind(id))
+	txt(root, 333, 319, 553, 110, nm(id) + "  ·  " + stats(id), 43)
 	scroll(462, 1038)
 	var card = u.box(body, 7, y, 830, 248, WHITE, 38)
 	u.picture(card, "portrait%d" % id, 8, 7, 230, 230)
@@ -580,7 +661,8 @@ func promote(id):
 
 
 func model(k, top, h):
-	var holder = u.box(root, 56, top, 838, h, "163467", 42)
+	var holder = u.box(root, 56, top, 838, h, "dcecf2", 42)
+	u.box(holder, 265, h * .802, 308, h * .114, "abc6db", 36)
 	viewport = SubViewport.new()
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
@@ -609,123 +691,177 @@ func model(k, top, h):
 	return holder
 
 
+func chance(table, j):
+	if g.demo and p.force in range(6):
+		return 100. if p.force == j else 0.
+	return table.weights[j] * 100. / table.total
+
+
 func eggs():
 	var k = cfg.egg
-	var t1 = p.table(k)
+	var table = p.table(k)
+	var rail = u.place(root, ScrollContainer.new(), 42, 318, 866, 247)
+	rail.mouse_filter = Control.MOUSE_FILTER_STOP
+	rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rail.scroll_deadzone = 12
+	var strip = Control.new()
+	strip.custom_minimum_size = Vector2(1840, 225)
+	rail.add_child(strip)
 	for j in 6:
-		if E.unlocked(s, j) and not j in s.egg_seen:
+		var available = E.unlocked(s, j)
+		if available and not j in s.egg_seen:
 			s.egg_seen.append(j)
-		btn(
-			root,
-			46 + j * 145,
-			314,
-			130,
-			86,
-			str(j + 1),
-			select_egg.bind(j),
-			VIOLET if j == k else BLUE if E.unlocked(s, j) else "73849c"
+		var b = btn(
+			strip, 6 + j * 306, 3, 294, 217, "", select_egg.bind(j), BLUE if j == k else "e5edf6"
 		)
-	var b = model(k, 428, 316)
-	txt(b, 12, 25, 275, 68, E.NAMES[k][lang], 38, WHITE)
-	txt(b, 8, 114, 283, 66, N.new(E.COST[k]).fmt(), 41, "ffdd6e")
-	txt(b, 566, 63, 254, 64, t("Удача", "Luck"), 36, WHITE)
-	txt(b, 566, 135, 254, 68, "+" + pct(p.mods.luck), 44, "58ffd5")
+		u.picture(b, "shell%d" % j, 73, 3, 145, 145)
+		txt(b, 0, 144, 294, 69, E.NAMES[j][lang], 39, WHITE if j == k else NAVY)
+		if not available:
+			lock(b, 16, 22)
+	rail.set_deferred("scroll_horizontal", maxi(0, 306 * k - 280))
+	var tray = model(k, 580, 314)
+	txt(tray, 8, 27, 269, 90, E.NAMES[k][lang], 46)
+	txt(tray, 8, 127, 269, 72, t("Удача", "Luck") + " +" + pct(p.mods.luck), 38)
+	txt(tray, 562, 27, 270, 82, t("Баланс", "Balance"), 41)
+	wallet = txt(tray, 552, 126, 287, 82, g.money.fmt(), 43)
 	for j in 3:
 		btn(
 			root,
-			48 + j * 144,
-			767,
-			132,
-			98,
-			"×" + str([1, 3, 10][j]),
+			48 + 287 * j,
+			907,
+			274,
+			111,
+			["×1", "×3", "×10"][j],
 			batch.bind(j),
-			MINT if cfg.batch == j else BLUE
+			BLUE if cfg.batch == j else "637891",
+			46
 		)
-	var count = [1, 3, 10][cfg.batch]
-	if s.receipt:
-		btn(root, 482, 767, 418, 98, t("Результат", "Results"), u.open.bind(15), MINT)
-	elif E.unlocked(s, k):
-		var cost = N.new(E.COST[k] * count)
-		btn(
-			root,
-			482,
-			767,
-			418,
-			98,
-			t("Открыть ", "Open ") + cost.fmt(),
-			buy.bind(k, count, s.revision),
-			MINT if cost.cmp(g.money) <= 0 else "788ba5"
-		)
-	else:
-		lock(root, 495, 784)
+	btn(
+		root,
+		48,
+		1036,
+		855,
+		111,
+		t("Шансы выпадения и история", "Odds and history"),
+		go.bind(6),
+		"395679",
+		44
+	)
+	var summary = []
+	for j in 6:
+		if chance(table, j) > 0:
+			summary.append(rank_name(j) + " " + pct(chance(table, j)))
+	for row in 2:
 		txt(
 			root,
-			553,
-			767,
-			355,
-			98,
+			28,
+			1151 + row * 53,
+			894,
+			52,
+			"   ·   ".join(summary.slice(row * 3, row * 3 + 3)),
+			38
+		)
+	var n = [1, 3, 10][cfg.batch]
+	var cost = N.new(E.COST[k] * n)
+	if s.receipt:
+		btn(root, 49, 1338, 852, 139, t("Результат", "Results"), u.open.bind(15), MINT)
+	elif E.unlocked(s, k):
+		var rich = g.money.cmp(cost) >= 0
+		due = cost
+		deficit = txt(root, 46, 1264, 858, 65, "", 40)
+		buy_button = btn(
+			root,
+			49,
+			1338,
+			852,
+			139,
+			t("Открыть %d за ", "Open %d for ") % n + cost.detailed(),
+			buy.bind(k, n, s.revision),
+			MINT if rich else "657892",
+			48
+		)
+	else:
+		lock(root, 66, 1360)
+		txt(
+			root,
+			132,
+			1310,
+			752,
+			105,
 			(
 				t("Купите Рыжика", "Buy Ginger")
-				if k == 0
-				else t("Этап ", "Stage ") + g.face(E.STAGE[k])
+				if not k
+				else t("Достигните этапа ", "Reach ") + g.face(E.STAGE[k])
 			),
-			34
+			44
 		)
-	scroll(892, 596)
+		txt(root, 58, 1415, 830, 76, cost.detailed(), 41)
+
+	refresh_wallet()
+
+
+var wallet
+var deficit
+var due
+var buy_button
+var affordable = null
+
+
+func refresh_wallet():
+	if not is_instance_valid(wallet):
+		return
+	u.fit(wallet, g.money.fmt(), 43)
+	if due:
+		var enough = g.money.cmp(due) >= 0
+		u.fit(
+			deficit, "" if enough else t("Не хватает ", "Need ") + due.sub(g.money).detailed(), 40
+		)
+		if affordable != enough:
+			affordable = enough
+			var col = MINT if enough else "657892"
+			buy_button.add_theme_stylebox_override("normal", u.style(col, 30, 0, 5))
+			buy_button.add_theme_stylebox_override("hover", u.style(col, 30, 0, 5))
+
+
+func odds():
+	var k = cfg.egg
+	var table = p.table(k)
+	line(E.NAMES[k][lang] + "   ·   " + t("Удача ", "Luck +") + pct(p.mods.luck), BLUE, 45)
 	line(
-		t("Редкость   ·   Пул   ·   База   ·   Итог", "Tier   ·   Pool   ·   Base   ·   Actual"),
-		NAVY,
-		35
+		t("Редкость   ·   Число   ·   База   ·   Итог", "Tier   ·   Count   ·   Base   ·   Actual")
 	)
 	for j in 6:
-		var odds = t1.weights[j] * 100. / t1.total
-		if g.demo and p.force in range(6):
-			odds = 100.0 if p.force == j else 0.0
-		var pool = t1.pools[j]
-		var label = (
-			rank_name(j)
-			+ "   ·   %d   ·   " % pool.size()
-			+ pct(E.WEIGHTS[k][j] * .01)
-			+ "   ·   "
-			+ pct(odds)
+		var pool = table.pools[j]
+		line(
+			(
+				rank_name(j)
+				+ "  ·  %d  ·  " % pool.size()
+				+ pct(E.WEIGHTS[k][j] * .01)
+				+ "  ·  "
+				+ pct(chance(table, j))
+			),
+			NAVY,
+			39
 		)
-		btn(body, 8, y, 822, 93, label, expand_pool.bind(j), g.R.RARITY[j][2], 36)
-		y += 106
-		if cfg.pool == j:
-			for id in pool:
-				var known = id in s.pets
-				var cell = u.box(body, 9, y, 819, 104, WHITE if known else NAVY, 27)
-				if known:
-					u.picture(cell, "portrait%d" % id, 10, 3, 96, 96)
-				txt(
-					cell,
-					103,
-					0,
-					697,
-					104,
-					(nm(id) if known else "?") + "    ·    %.7f%%" % (odds / pool.size()),
-					38,
-					NAVY if known else WHITE
+		u.box(body, 14, y - 7, 805, 3, "d4dfe8", 1)
+	for j in 6:
+		var pool = table.pools[j]
+		if not pool:
+			continue
+		line(rank_name(j), BLUE)
+		for id in pool:
+			line(
+				(
+					(nm(id) if id in s.pets else "?")
+					+ "    ·    "
+					+ pct(chance(table, j) / pool.size())
 				)
-				y += 116
-	line(
-		t("Нажмите на редкость для шансов каждого питомца", "Tap a tier for individual odds"),
-		NAVY,
-		31
-	)
+			)
+	line(t("Последние открытия", "Recent hatches"), BLUE)
+	for hit in s.history:
+		line(E.NAMES[int(hit[2])][lang] + "   ·   " + nm(int(hit[0])))
 	if g.demo:
 		wide(t("Тест редкости", "Test rarity"), u.open.bind(18))
-	line(t("Последние открытия", "Recent hatches"))
-	for hit in s.history:
-		line(E.NAMES[int(hit[2])][lang] + "   ·   " + nm(int(hit[0])), color(int(hit[0])))
-
-
-func expand_pool(j):
-	cfg.pool = -1 if cfg.pool == j else j
-	var old = sc.scroll_vertical
-	go(2)
-	if u.panel.sc:
-		u.panel.sc.set_deferred("scroll_vertical", old)
 
 
 func select_egg(j):
@@ -756,60 +892,88 @@ func reveal():
 			top = hit
 	var id = int(top[0])
 	var k = int(top[2])
-	var b = model(k, 190, 542)
-	b.add_theme_stylebox_override("panel", u.style(Color(color(id)).darkened(.39), 42, 5))
+	var b = model(k, 192, 542)
+	b.add_theme_stylebox_override("panel", u.style(Color(color(id)).lightened(.67), 42))
+	skip = btn(root, 221, 1275, 510, 135, t("Пропустить", "Skip"), results.bind(id), "506889", 46)
+	# Fallback for a failed model import. Ordinary completion comes from the shell.
+	var guard = Timer.new()
+	guard.one_shot = true
+	root.add_child(guard)
+	guard.start(6.)
+	guard.timeout.connect(results.bind(id))
+	egg_model.cracked.connect(func(): u.audio.play(14, s))
+	egg_model.revealed.connect(results.bind(id))
 	egg_model.hatch(id)
 	u.audio.play(8 + k, s)
-	btn(root, 221, 1040, 510, 118, t("Пропустить", "Skip"), results.bind(id), VIOLET)
-	var tw = root.create_tween()
-	tw.tween_interval(1.62)
-	tw.tween_callback(results.bind(id))
+	if s.few:
+		egg_model.elapsed = 1.45
+		egg_model.has_cracked = true
+
+
+var skip
 
 
 func results(id):
-	if opened or root != u.popup:
+	if opened or not is_instance_valid(u) or root != u.popup or u.page != 15:
 		return
 	opened = true
-	root.get_child(root.get_child_count() - 1).hide()
+	skip.hide()
+	if not egg_model.pet or not is_instance_valid(egg_model.pet.sk):
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		viewport.get_parent().hide()
+		u.picture(root, "portrait%d" % id, 245, 222, 462, 462)
+	elif egg_model.elapsed < 1.6:
+		egg_model.elapsed = 1.65
+		egg_model._process(0.)
 	u.audio.play(4 if C.RARITY[id] >= 4 else 6, s)
 	if s.receipt.size() > 1:
+		scroll(766, 514)
 		for j in s.receipt.size():
 			var hit = s.receipt[j]
 			var i = int(hit[0])
-			var cell = u.box(root, 49 + 172 * (j % 5), 765 + 236 * (j / 5), 157, 219, color(i), 28)
-			u.picture(cell, "portrait%d" % i, 6, 0, 145, 145)
-			txt(cell, 2, 138, 153, 43, nm(i), 31, WHITE)
-			txt(
-				cell,
-				2,
-				179,
-				153,
-				39,
-				t("Новый!", "New!") if hit[1] else t("Копия", "Copy"),
-				27,
-				WHITE
+			var col = j % 3
+			var x = 12 + col * 277 + (277 if j == 9 else 0)
+			var cell = btn(
+				body,
+				x,
+				12 + 390 * (j / 3),
+				264,
+				367,
+				"",
+				u.select_pet.bind(i),
+				Color(color(i)).lightened(.66)
 			)
+			u.picture(cell, "portrait%d" % i, 21, 4, 222, 222)
+			txt(cell, 1, 227, 262, 62, nm(i), 43)
+			txt(cell, 1, 290, 262, 62, t("Новый", "New") if hit[1] else t("Копия", "Copy"), 39)
+		body.custom_minimum_size = Vector2(847, ceilf(s.receipt.size() / 3.) * 390 + 16)
 	else:
-		var b = u.box(root, 54, 765, 841, 471, WHITE, 38)
-		txt(b, 8, 12, 825, 84, nm(id) + "  ·  " + rank_name(C.RARITY[id]), 53, color(id))
-		txt(b, 12, 103, 817, 76, C.BREEDS[id][lang])
-		txt(b, 12, 188, 817, 66, t("База  ", "Base  ") + N.new(C.BASE[id]).fmt() + t("/с", "/s"))
-		txt(b, 12, 262, 817, 78, ability(id), 43, VIOLET)
-		txt(
-			b,
-			12,
-			351,
-			817,
-			85,
-			(
-				(t("Новый!", "New!") if s.receipt[0][1] else t("Дубликат", "Duplicate"))
-				+ t("  ·  Копии ", "  ·  Copies ")
-				+ str(s.copies[id])
-			),
-			44,
-			MINT
+		txt(root, 24, 753, 902, 91, nm(id) + "  ·  " + rank_name(C.RARITY[id]), 53)
+		txt(root, 22, 848, 904, 78, C.BREEDS[id][lang] + "   ·   " + rate(id), 43)
+		txt(root, 26, 929, 898, 82, ability(id), 43, BLUE)
+		var status = (
+			t("Новый!", "New!")
+			if s.receipt[0][1]
+			else (
+				t("Копия", "Copy")
+				+ "  ·  "
+				+ ("%d / %d" % [s.copies[id], 2 << s.stars[id]] if s.stars[id] < 5 else "MAX")
+			)
 		)
-	btn(root, 69, 1301, 810, 117, t("Продолжить", "Continue"), done, MINT)
+		txt(root, 40, 1017, 870, 87, status, 48, MINT)
+		if s.receipt[0][1]:
+			btn(root, 64, 1124, 822, 131, t("В команду", "Equip"), result_equip.bind(id), MINT, 48)
+	btn(root, 65, 1324, 820, 124, t("Готово", "Done"), done, BLUE, 45)
+
+
+func result_equip(id):
+	s.receipt.clear()
+	g.save()
+	u.focus_id = id
+	if s.active.size() < s.slots:
+		u.equip(id)
+	else:
+		u.open(1, 7)
 
 
 func done():
