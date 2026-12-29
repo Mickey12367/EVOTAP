@@ -754,7 +754,9 @@ func eggs():
 	var summary = []
 	for j in 6:
 		if chance(table, j) > 0:
-			summary.append(rank_name(j) + " " + pct(chance(table, j)))
+			summary.append(
+				rank_name(j) + " " + String.num(chance(table, j), 2).replace(".", t(",", ".")) + "%"
+			)
 	for row in 2:
 		txt(
 			root,
@@ -762,7 +764,7 @@ func eggs():
 			1151 + row * 53,
 			894,
 			52,
-			"   ·   ".join(summary.slice(row * 3, row * 3 + 3)),
+			"  ·  ".join(summary.slice(row * 3, row * 3 + 3)),
 			38
 		)
 	var n = [1, 3, 10][cfg.batch]

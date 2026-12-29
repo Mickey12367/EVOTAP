@@ -21,6 +21,7 @@ func audit(pet):
 					continue
 				total += w
 				var name = str(m.skin.get_bind_name(a[Mesh.ARRAY_BONES][k]))
+				assert(name != "" and pet.sk.find_bone(name) >= 0)
 				if "Fore" in name or "Hind" in name:
 					assert(side == "" or side == name.right(1))
 					side = name.right(1)
@@ -63,6 +64,8 @@ func run():
 					box.end.y * 1.25,
 					2.1 * maxf(absf(box.position.z), absf(box.end.z)) * sin(angle) + .28
 				)
+				if j == 4 and not film:
+					cam.size *= 1.54
 				await process_frame
 				await RenderingServer.frame_post_draw
 				var path = "movie%04d" % frame if film else "%d-%d-%02d" % [int(detail), j, i]

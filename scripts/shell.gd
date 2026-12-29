@@ -62,6 +62,36 @@ func point(theta, y):
 	return Vector3(sin(theta) * radius, y, cos(theta) * radius)
 
 
+# Bake the jagged seam and the thinner forks into one emissive surface per half.
+func fissures(part, sign_y, segments):
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segments:
+		var az = TAU * i / segments
+		var lip = .11 if i % 2 else -.05
+		var opposite = -.05 if i % 2 else .11
+		stroke(st, Vector2(az, lip), Vector2(az + TAU / segments, opposite), .021)
+		if i % 4 == 0:
+			var start = Vector2(az, lip)
+			var elbow = start + Vector2(.11, .18 * sign_y)
+			var end = elbow + Vector2(-.07, .15 * sign_y)
+			stroke(st, start, elbow, .019)
+			stroke(st, elbow, end, .013)
+			stroke(st, elbow, elbow + Vector2(.16, .05 * sign_y), .011)
+			stroke(st, end, end + Vector2(.14, .14 * sign_y), .008)
+	var seam = mesh(part, st.commit(), "fff1aa", Vector3.ZERO)
+	seam.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	seam.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	seam.hide()
+	cracks.append(seam)
+
+
+func stroke(st, a, b, width):
+	var side = (b - a).orthogonal().normalized() * width
+	for q in [a - side, a + side, b + side, a - side, b + side, b - side]:
+		st.add_vertex(point(q.x, q.y) * 1.012)
+
+
 func setup(index):
 	k = index
 	var segments = 16 if k == 3 else 40
@@ -80,12 +110,6 @@ func setup(index):
 				for b in 13:
 					line.append(point(theta, lerpf(lip, sign_y, sin(PI * .5 * b / 12))))
 				edge.append(line)
-				if a == j and sign_y == 1:
-					var crack = gem(part, line[0] * 1.01, Vector3(.028, .122, .025), "ffecab")
-					crack.rotation.z = .62 if a % 2 else -.62
-					crack.rotation.y = theta
-					crack.hide()
-					cracks.append(crack)
 			for b in 12:
 				for q in [[0, b], [1, b + 1], [1, b], [0, b], [0, b + 1], [1, b + 1]]:
 					var v = edge[1 - q[0] if sign_y < 0 else q[0]][q[1]]
@@ -93,6 +117,7 @@ func setup(index):
 					if k == 3:
 						st.set_color(Color.WHITE * (1. - .085 * ((j + b) % 3)))
 					st.add_vertex(v)
+		fissures(part, sign_y, segments)
 		var skin = mesh(part, st.commit(), PALETTE[k], Vector3.ZERO)
 		if k == 3:
 			skin.material_override.vertex_color_use_as_albedo = true

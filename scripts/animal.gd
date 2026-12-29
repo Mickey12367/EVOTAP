@@ -312,7 +312,7 @@ func pose():
 	var wag = sin(clock * (5.6 if dog else 1.64)) * (.103 if sleep else .29 if dog else .157)
 	for i in 4:
 		bend("Tail" + str(i), .064 * sin(clock + i * .44), .17 + wag + .295 * rest)
-	if dog:
+	if dog and bone.has("Tongue"):
 		sk.set_bone_pose_scale(bone.Tongue, Vector3(1, .61 + .39 * pulse, 1))
 	if ham:
 		sk.set_bone_pose_scale(bone.Nose, Vector3.ONE * (1. + .118 * sin(clock * 15.)))

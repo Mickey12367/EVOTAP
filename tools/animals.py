@@ -286,18 +286,22 @@ def animal(id, name):
                 w * (0.515 if tabby else 0.49),
                 0.169,
                 0.241 if dog else 0.193,
-                shadow if dog else fur,
+                shadow if dog and name not in ("archie","bambi","oscar") else fur,
                 "Chest",
             )
     muzzle = 0.335 if dog else 0.196 if corgi else 0.011
     if variant:muzzle=snout
+    if name=="bambi":muzzle=.128
     nose_y = hy - hd - muzzle - 0.076
     nz = hz - hh * (0.258 if ham else 0.215)
     for sign, side in [(-1, "L"), (1, "R")]:
         ear = "Ear" + side
         x = sign * hw * 0.672
         bone(ear, (x, hy, hz + hh * 0.549), "Head")
-        if name in ("bobik","archie","oscar","busya"):
+        if name=="bambi":
+            for inner in [False, True]:
+                loft([(hz+.11+.30*t,x*(.81+1.6*t),hy+.07*t-(.038 if inner else 0),(.085 if inner else .116)*f,(.021 if inner else .061)*f) for t,f in [(0,.25),(.4,1),(.67,.92),(.9,.48),(1,.05)]],pale if inner else fur,ear,"z")
+        elif name in ("bobik","archie","oscar","busya"):
             drop=.48 if name=="busya" else .384 if name=="archie" else .28
             loft([(hz-drop,x*1.52,hy,.016,.027),(hz-drop*.78,x*1.64,hy,.06,.134),(hz,x*1.55,hy,.089,.147),(hz+.16,x*1.26,hy,.059,.11),(hz+.185,x,hy,.014,.026)],shadow,ear,"z")
         elif name=="snowball":
@@ -361,8 +365,8 @@ def animal(id, name):
                     "z",
                 )
         eye = "Eye" + side
-        ex = sign * hw * (0.55 if ham else 0.456)
-        ey = hy - hd * 0.864
+        ex = sign * hw * (0.55 if ham else .60 if name=="bambi" else 0.456)
+        ey = hy - hd * (.78 if name=="bambi" else .914 if name in ("archie","oscar") else .864)
         ez = hz + hh * 0.061
         bone(eye, (ex, ey, ez), "Head")
         rad = 0.029 if ham else 0.049 if fold else 0.043 if dog or corgi else 0.039
@@ -437,9 +441,9 @@ def animal(id, name):
             (fur if name in ("bambi","archie","oscar") else pale if name in ("alice","thunder","tyson","rex") else shadow if dog else pale),
             "Head",
         )
-        egg(0, nose_y + 0.178, nz - 0.149, 0.112, 0.147, 0.058, dark)
+        if name!="bambi":egg(0, nose_y + 0.178, nz - 0.149, 0.112, 0.147, 0.058, dark)
         bone("Tongue", (0, nose_y + 0.041, nz - 0.143), "Head")
-        egg(0, nose_y + 0.072, nz - 0.174, 0.054, 0.044, 0.066, "fc797d", "Tongue")
+        if name!="bambi":egg(0, nose_y + 0.072, nz - 0.174, 0.054, 0.044, 0.066, "fc797d", "Tongue")
     egg(
         0,
         nose_y,
@@ -622,6 +626,11 @@ def animal(id, name):
     if variant:
         verts[:]=list(map(morph,verts))
         for key,(p,parent) in list(rig.items()):rig[key]=(morph(p),parent)
+    if name=="bambi":
+        # Extend the throat into the head and taper the bridge below the brow.
+        for j,(x,y,z) in enumerate(verts):
+            if weights[j].get("Head") and y<-1.08 and z<hz:
+                verts[j]=(x*(1-.26*min(1,(-y-1.08)/.25)),y,z)
     mesh = b.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
