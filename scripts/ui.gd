@@ -645,7 +645,8 @@ func open(i, requested_tab = -1):
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, MobileStyle.PAPER, 39)
 	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
-	fit(label(header, "", 136, 0, 627, 128, 60, INK), title(i), 60)
+	popup_title = label(header, "", 136, 0, 627, 128, 60, INK)
+	fit(popup_title, title(i), 60)
 	box(popup, 55, 164, 840, 3, "e8e4de", 1)
 	label(
 		button(header, 765, 0, 132, 132, "edf2f7", open.bind(2), 66, 0, 0),
@@ -881,7 +882,7 @@ var pc = {
 	"pulse": false
 }
 var panel
-var transfer = {}
+var popup_title
 var trace
 
 

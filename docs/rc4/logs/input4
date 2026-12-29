@@ -12,3 +12,5 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 9 index 0 offset 0.0
 Mouse rail PASS 0
 100 UI cycles PASS 100
+WARNING: 38 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

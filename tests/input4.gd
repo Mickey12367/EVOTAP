@@ -72,7 +72,9 @@ func run():
 		mouse(Vector2(302, 925), 2)
 		mouse(Vector2(302, 925), 0)
 		assert(m.game.state.revision == v)
+		var live = u.panel.viewport
 		click(418, 1414)
+		assert(u.panel.viewport == live and live.is_inside_tree())
 		click(418, 1414)
 		assert(u.page == 15 and m.game.state.revision == v + 1 and not u.panel.opened)
 		if j % 2:

@@ -707,7 +707,7 @@ func model(k, top, h):
 	viewport = SubViewport.new()
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
-	viewport.size = Vector2i(619, int(h * .74))
+	viewport.size = Vector2i(619, 401)
 	holder.add_child(viewport)
 	var cam = Camera3D.new()
 	viewport.add_child(cam)
@@ -726,7 +726,8 @@ func model(k, top, h):
 	egg_model = preload("res://scripts/shell.gd").new()
 	viewport.add_child(egg_model)
 	egg_model.setup(k)
-	var image = u.place(holder, TextureRect.new(), 0, 0, 838, h)
+	var w = roundi(h * 619. / 401.)
+	var image = u.place(holder, TextureRect.new(), (838 - w) * .5, 0, w, h)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture = viewport.get_texture()
 	return holder
@@ -963,10 +964,17 @@ func buy(k, n, rev):
 			u.trace.after_draw("opening", now)
 		var start = Time.get_ticks_usec()
 		if is_instance_valid(tray) and k == egg_model.k:
-			u.transfer = {"tray": tray, "egg": egg_model, "view": viewport, "art": stage_art}
-			viewport = null
-			root.remove_child(tray)
-		u.open(15)
+			# Keep the existing render target attached and sized throughout. A new
+			# Viewport texture or GL framebuffer here stalls the purchase frame.
+			for child in root.get_children():
+				if child is Control and child.get_index() > get_index() and child != tray:
+					child.hide()
+			u.page = 15
+			u.tab = 0
+			u.fit(u.popup_title, u.title(15), 60)
+			reveal()
+		else:
+			u.open(15)
 		if is_instance_valid(u.trace):
 			u.trace.record("view", (Time.get_ticks_usec() - start) * .001)
 			u.trace.publish()
@@ -985,23 +993,17 @@ func reveal():
 	var id = int(top[0])
 	var k = int(top[2])
 	cfg.egg = k
-	if not u.transfer:
+	if not is_instance_valid(tray):
 		txt(root, 48, 1318, 852, 100, t("Награда уже получена", "Already collected"), 39, MINT)
 		results(id)
 		return
-	var b = u.transfer.tray
-	root.add_child(b)
-	b.position.y = 192
-	b.size.y = 542
-	viewport = u.transfer.view
-	viewport.size.y = 401
-	egg_model = u.transfer.egg
-	u.transfer.art.size.y = 542
-	u.transfer.art.queue_redraw()
-	var pic = b.get_child(-1)
-	pic.size.y = 542
-	pic.texture = viewport.get_texture()
-	u.transfer = {}
+	tray.position.y = 192
+	tray.size.y = 542
+	stage_art.size.y = 542
+	stage_art.queue_redraw()
+	var pic = tray.get_child(-1)
+	pic.position.x = 0
+	pic.size = Vector2(838, 542)
 	skip = btn(root, 221, 780, 510, 135, t("Пропустить", "Skip"), results.bind(id), "506889", 46)
 	# Fallback for a failed model import. Ordinary completion comes from the shell.
 	var guard = Timer.new()
