@@ -163,6 +163,7 @@ func availability(control, enabled, radius = 30):
 		for mode in ["normal", "hover"]:
 			control.add_theme_stylebox_override(mode, skin.action_surface(MINT, radius))
 	else:
+		control.focus_mode = FOCUS_ALL if enabled else FOCUS_NONE
 		control.set_meta("armed", false)
 		control.modulate = Color.WHITE
 		control.add_theme_stylebox_override("panel", skin.action_surface(MINT, radius, enabled))
@@ -174,7 +175,25 @@ func offer(control, cost, radius = 30):
 
 
 func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
-	var o = box(p, x, y, w, h, c, r, b, d)
+	var o = box(p, x, y, w, h, c, r, 0, 0)
+	o.focus_mode = FOCUS_ALL
+	var ring = skin.keyboard_ring(r)
+	o.draw.connect(
+		func():
+			if o.has_focus() and o.get_meta("keyboard", false):
+				ring.draw(o.get_canvas_item(), Rect2(Vector2.ZERO, o.size))
+	)
+	o.focus_entered.connect(
+		func():
+			o.set_meta("keyboard", true)
+			o.queue_redraw()
+	)
+	o.focus_exited.connect(
+		func():
+			o.modulate = Color.WHITE
+			o.set_meta("key_down", false)
+			o.queue_redraw()
+	)
 	if c in [MINT, BLUE] and h >= 88:
 		o.add_theme_stylebox_override("panel", skin.action_surface(c, r))
 	o.pivot_offset = o.size * .5
@@ -184,6 +203,17 @@ func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
 		func(ev):
 			if not o.get_meta("available", true):
 				return
+			if ev is InputEventKey and ev.is_action("ui_accept") and not ev.echo:
+				var was_down = o.get_meta("key_down", false)
+				o.set_meta("key_down", ev.pressed)
+				o.modulate = Color(.85, .85, .85) if ev.pressed else Color.WHITE
+				o.accept_event()
+				if was_down and not ev.pressed:
+					cb.call()
+				return
+			if ev is InputEventMouseButton:
+				o.set_meta("keyboard", false)
+				o.queue_redraw()
 			if ev is InputEventMouseMotion and o.get_meta("armed", false):
 				if not Rect2(Vector2.ZERO, o.size).has_point(ev.position):
 					o.modulate = Color.WHITE
@@ -191,7 +221,7 @@ func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
 			if ev is InputEventMouseButton and ev.button_index == 1:
 				var armed = o.get_meta("armed", false)
 				o.set_meta("armed", ev.pressed)
-				o.modulate = Color(.78, .86, .97) if ev.pressed else Color.WHITE
+				o.modulate = Color(.85, .85, .85) if ev.pressed else Color.WHITE
 				if (
 					armed
 					and not ev.pressed
@@ -1787,7 +1817,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.3.0 RC4", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.3.0 RC5", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

@@ -69,9 +69,9 @@ func start(demo, clear = false, fresh = false):
 	game = Game.new(demo, fresh)
 	if (
 		OS.has_feature("web")
-		and JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0-rc4/')", true)
+		and JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0-rc5/')", true)
 	):
-		game.PATH = "user://preview30rc4"
+		game.PATH = "user://preview30rc5"
 	if normal_game and not demo and not clear:
 		game = normal_game
 		normal_game = null

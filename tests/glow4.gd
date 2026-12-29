@@ -13,6 +13,13 @@ func shot(label):
 
 
 func run():
+	var theme5 = preload("res://scripts/mobile_theme.gd").new()
+	for tint in [theme5.GREEN, theme5.BLUE]:
+		for enabled in [true, false]:
+			for r in [30, 36, 64]:
+				var skin = theme5.action_surface(tint, r, enabled)
+				assert(skin.shadow_size == 0 and skin.border_width_top == 0)
+				assert(skin.bg_color == Color(tint if enabled else "617287"))
 	root.size = Vector2i(390, 844)
 	var m = load("res://Main.tscn").instantiate()
 	root.add_child(m)
@@ -66,7 +73,7 @@ func run():
 	await shot("5")
 	u.open(8, 2)
 	await shot("6")
-	print("GLOW PASS")
+	print("NO HALO PASS")
 	m.queue_free()
 	await process_frame
 	await process_frame

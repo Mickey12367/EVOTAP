@@ -56,9 +56,10 @@ func txt(node, x, top, w, h, label, sz = 39, col = NAVY):
 func btn(node, x, top, w, h, label, cb, col = BLUE, sz = 37):
 	var b = u.place(node, Button.new(), x, top, w, h)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_stylebox_override("normal", u.style(col, 30, 0, 5))
-	b.add_theme_stylebox_override("hover", u.style(Color(col).lightened(.055), 30, 0, 5))
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_stylebox_override("focus", u.skin.keyboard_ring(30))
+	b.add_theme_stylebox_override("normal", u.style(col, 30))
+	b.add_theme_stylebox_override("hover", u.style(col, 30))
 	if col in [BLUE, MINT]:
 		for state_name in ["hover", "normal"]:
 			b.add_theme_stylebox_override(state_name, u.skin.action_surface(col, 30))
@@ -894,7 +895,7 @@ func batch(j):
 		var b = quantities[i]
 		for mode in ["normal", "hover"]:
 			b.add_theme_stylebox_override(
-				mode, u.skin.action_surface(BLUE, 30) if j == i else u.style("e5ebf2", 30, 0, 4)
+				mode, u.skin.action_surface(BLUE, 30) if j == i else u.style("e5ebf2", 30)
 			)
 		b.get_child(0).add_theme_color_override("font_color", Color(WHITE if j == i else NAVY))
 	var k = cfg.egg
