@@ -125,8 +125,12 @@ func build(ui):
 		)
 		return
 	if u.page == 17:
-		scroll(184, 1280)
-		profile()
+		if u.tab == 3:
+			btn(root, 55, 184, 840, 116, t("К профилю", "Back"), u.open.bind(8, 0))
+			scroll(326, 1138)
+			profile()
+		else:
+			editor()
 	elif u.page == 18:
 		scroll(184, 1280)
 		demo()
@@ -1025,40 +1029,56 @@ func profile():
 		line(t("Повелитель питомцев", "Pet Master"), VIOLET, 51)
 	for i in rows.size():
 		line(rows[i] + "    ·    " + str(values[i]))
-	line(t("Рамки", "Frames"), BLUE)
-	for j in [0, 25, 30]:
-		if j == 0 or j in s.badges:
-			wide(
-				t("Стандарт", "Classic") if not j else t("Коллекция ", "Collection ") + str(j),
-				frame.bind(j),
-				MINT if j == s.frame else VIOLET
-			)
-	line(t("Аватар", "Avatar"))
-	var ids = [-1] + s.pets
+
+
+func choose_face(j):
+	if u.frame_mode:
+		u.draft_frame = j
+	else:
+		u.draft_id = j
+	u.open(17, 0)
+
+
+func editor_tab(frames):
+	u.frame_mode = frames
+	u.open(17, 0)
+
+
+func editor():
+	u.face(root, 282, 196, 386, u.draft_id, u.draft_frame)
+	for i in 2:
+		btn(
+			root,
+			47 + i * 434,
+			614,
+			421,
+			120,
+			t(["Аватары", "Рамки"], ["Avatars", "Frames"])[i],
+			editor_tab.bind(i == 1),
+			BLUE if int(u.frame_mode) == i else "657991",
+			46
+		)
+	scroll(769, 546)
+	var ids = (
+		[-1] + s.pets if not u.frame_mode else [0] + [25, 30].filter(func(j): return j in s.badges)
+	)
 	for j in ids.size():
 		var id = ids[j]
-		var b = btn(
+		var selected = (u.draft_frame if u.frame_mode else u.draft_id) == id
+		var cell = btn(
 			body,
-			6 + 167 * (j % 5),
-			y + 168 * (j / 5),
-			157,
-			152,
+			6 + 210 * (j % 4),
+			9 + 212 * (j / 4),
+			194,
+			194,
 			"",
-			u.set_face.bind(id),
-			BLUE if s.avatar == id else WHITE
+			choose_face.bind(id),
+			BLUE if selected else "deebf2"
 		)
-		if id < 0:
-			u.icon(b, 8, 7, 5, 138)
-		else:
-			u.picture(b, "portrait%d" % id, 8, 5, 139, 139)
-	y += ceilf(ids.size() / 5.) * 168
-
-
-func frame(j):
-	if j == 0 or j in s.badges:
-		s.frame = j
-		g.save()
-		u.open(17)
+		u.face(cell, 10, 10, 174, u.draft_id if u.frame_mode else id, id if u.frame_mode else 0)
+	y = ceili(ids.size() / 4.) * 212
+	btn(root, 54, 1344, 309, 127, t("Отмена", "Cancel"), u.open.bind(8, 0), "617591", 42)
+	btn(root, 384, 1344, 510, 127, t("Сохранить", "Save"), u.commit_face, MINT, 46)
 
 
 func demo():

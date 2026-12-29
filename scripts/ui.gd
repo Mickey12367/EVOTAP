@@ -74,7 +74,7 @@ func title(i):
 			"Проверка просадки",
 			"Открытие",
 			"С возвращением!",
-			"Моя коллекция",
+			"Мой образ",
 			"Мир питомцев"
 		],
 		[
@@ -95,7 +95,7 @@ func title(i):
 			"Session stability",
 			"Hatch",
 			"Welcome back!",
-			"My collection",
+			"Appearance",
 			"Pet World"
 		]
 	)[i]
@@ -349,14 +349,60 @@ func fit(l, s, sz):
 	)
 
 
-func face(p, x, y, w):
-	var frame = box(p, x, y, w, w, "ffcb42", int(w / 2))
+var draft_id = -1
+var draft_frame = 0
+var frame_mode = false
+
+
+func face(p, x, y, w, id = -2, trim = -1):
+	if id == -2:
+		id = state.avatar
+	if trim == -1:
+		trim = state.frame
+	var outline = box(
+		p, x, y, w, w, "ffcb42" if trim == 25 else "6d42ac" if trim == 30 else WHITE, int(w / 2)
+	)
+	var rim = roundi(w * (.06 if trim else .028))
+	var d = w - 2 * rim
+	var frame = box(outline, rim, rim, d, d, "77a3c6", int(d / 2))
 	frame.clip_children = CLIP_CHILDREN_AND_DRAW
-	if state.avatar < 0:
-		icon(frame, 8, 0, 0, w)
+	if id < 0:
+		icon(frame, 8, 0, 0, d)
 	else:
-		picture(frame, "portrait%d" % state.avatar, 0, 0, w, w)
-	return frame
+		picture(frame, "portrait%d" % id, 0, 0, d, d)
+	if trim:
+		for j in 8 if trim == 30 else 4:
+			var v = Vector2.from_angle(PI / 4 + TAU * j / (8 if trim == 30 else 4)) * w * .459
+			var jewel = box(
+				outline,
+				w * .463 + v.x,
+				w * .463 + v.y,
+				w * .074,
+				w * .074,
+				"82fbe7" if trim == 30 else "ffffe2",
+				3
+			)
+			jewel.pivot_offset = jewel.size * .5
+			jewel.rotation = PI * .25
+	return outline
+
+
+func edit_face():
+	draft_id = state.avatar
+	draft_frame = state.frame
+	frame_mode = false
+	open(17)
+
+
+func commit_face():
+	if draft_frame and draft_frame not in state.badges:
+		return
+	if draft_id != -1 and draft_id not in state.pets:
+		return
+	state.frame = draft_frame
+	ring.frame = draft_frame
+	ring.queue_redraw()
+	set_face(draft_id)
 
 
 func refresh():
@@ -1100,7 +1146,11 @@ func toggle_pin(id):
 
 
 func profile():
-	tabs(tr2(["Профиль", "Статистика", "Награды"], ["Profile", "Statistics", "Rewards"]))
+	if tab:
+		action(popup, 44, 187, 410, 111, tr2("К профилю", "Back"), set_tab.bind(0))
+		action(
+			popup, 479, 187, 429, 111, tr2("О питомцах", "Pet stats"), open.bind(17, 3), "597189"
+		)
 	if tab == 1:
 		var legacy = state.legacy_taps > 0
 		var unit = tr2("/с", "/s")
@@ -1179,8 +1229,10 @@ func profile():
 	if tab == 2:
 		rewards()
 		return
-	face(popup, 334, 337, 282)
-	var edit = place(popup, LineEdit.new(), 76, 658, 538, 104)
+	var portrait_button = button(popup, 321, 199, 308, 308, "f4e3bf", edit_face, 154)
+	face(portrait_button, 4, 4, 300)
+	text_at(popup, 60, 512, 830, 76, 39, tr2("Аватар и рамка", "Avatar and frame"), BLUE)
+	var edit = place(popup, LineEdit.new(), 76, 612, 538, 114)
 	edit.mouse_filter = MOUSE_FILTER_STOP
 	edit.max_length = 16
 	edit.placeholder_text = tr2("Игрок", "Player")
@@ -1192,11 +1244,11 @@ func profile():
 	edit.add_theme_color_override("font_placeholder_color", Color("6683ac"))
 	edit.add_theme_stylebox_override("focus", style("edf6ff", 33, 4))
 	edit.add_theme_stylebox_override("normal", style(WHITE, 33))
-	action(popup, 637, 658, 244, 104, tr2("Сохранить", "Save"), rename_player.bind(edit), MINT)
-	text_at(popup, 30, 807, 890, 90, 58, tr2("Уровень ", "Level ") + str(state.level))
+	action(popup, 637, 612, 244, 114, tr2("Сохранить", "Save"), rename_player.bind(edit), MINT)
+	text_at(popup, 30, 758, 890, 90, 58, tr2("Уровень ", "Level ") + str(state.level))
 	var req = P.need(state.level)
 	var full = state.level >= P.CAP
-	var track = box(popup, 72, 931, 806, 92, INK, 46)
+	var track = box(popup, 72, 874, 806, 92, INK, 46)
 	var ratio = 1. if full else float(state.xp) / req
 	if ratio > 0:
 		clipped_fill(track, 10, 10, 786, 72, MINT).size.x = 786 * ratio
@@ -1205,23 +1257,65 @@ func profile():
 		text_at(
 			popup,
 			43,
-			1046,
+			978,
 			864,
 			82,
 			42,
 			tr2("До следующего уровня %d XP", "%d XP to next level") % (req - state.xp)
 		)
+	var pending = P.pending(state)
+	var next = state.level + 1
+	for lv in range(2, state.level + 1):
+		if lv not in state.claimed:
+			next = lv
+			break
+	if next <= P.CAP:
+		text_at(
+			popup,
+			48,
+			1060,
+			856,
+			80,
+			40,
+			(
+				tr2("Награда за ур. ", "Reward for lv. ")
+				+ str(next)
+				+ "   ·   "
+				+ P.reward(game, next).fmt()
+			)
+		)
+	text_at(
+		popup,
+		30,
+		1149,
+		890,
+		76,
+		42,
+		(
+			tr2("Нажатия ", "Taps ")
+			+ str(state.taps)
+			+ "    ·    "
+			+ tr2("Питомцы ", "Pets ")
+			+ str(state.pets.size())
+			+ "/30"
+		)
+	)
 	action(
 		popup,
-		60,
-		1220,
-		826,
-		114,
-		tr2("Аватар, рамки и питомцы", "Avatar, frames and pets"),
-		open.bind(17)
+		55,
+		1250,
+		840,
+		120,
+		tr2("Награды · ", "Rewards · ") + str(pending),
+		set_tab.bind(2),
+		MINT if pending else BLUE
 	)
+	action(popup, 55, 1388, 840, 112, tr2("Статистика", "Statistics"), set_tab.bind(1), "5a718a")
 	if 30 in state.badges:
-		text_at(popup, 55, 1360, 840, 80, 48, tr2("Повелитель питомцев", "Pet Master"), "9247e6")
+		text_at(popup, 0, 177, 294, 116, 38, tr2("Повелитель", "Pet Master"), "9247e6")
+	# Pencil on the editable name field.
+	var pen = box(edit, 24, 31, 13, 51, BLUE, 5)
+	pen.rotation = .65
 
 
 func set_face(id):
@@ -1229,7 +1323,7 @@ func set_face(id):
 		portrait.queue_free()
 		portrait = face(ring.get_parent(), 12, 10, 147)
 		portrait.get_parent().move_child(portrait, 0)
-		open(8)
+		open(8, 0)
 
 
 func rename_player(edit):

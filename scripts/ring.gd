@@ -5,7 +5,7 @@ var pulse = 0.
 
 
 func update(dt, percent):
-	var value = clampf(percent,0,1)
+	var value = clampf(percent, 0, 1)
 	if absf(value - display) < .00001 and pulse <= 0:
 		return
 	display = value

@@ -88,24 +88,27 @@ func run():
 			assert(g.state.gift > 0 and not g.gift())
 		elif ui.page != 7:
 			await close()
-	await modal(476, 250)
+	await modal(476, 302)
 	assert(g.state.volume != 60)
 	for k in [
-		["fx", 401],
-		["vibrate", 545],
-		["few", 1174],
-		["fps", 903],
-		["en", 1038],
-		["auto_quality", 1309],
-		["show_fps", 1447]
+		["fx", 450],
+		["vibrate", 590],
+		["few", 1460],
+		["fps", 1010],
+		["en", 1320],
+		["auto_quality", 1151]
 	]:
 		var prev = g.state[k[0]]
 		await modal(766, k[1])
 		assert(g.state[k[0]] != prev)
 	for q in [2, 0, 1]:
-		await modal(212 + q * 272, 746)
+		await modal(212 + q * 272, 867)
 		assert(main.world.quality == q)
 	await modal(721, 1582)
+	var prev = g.state.show_fps
+	await modal(460, 521)
+	assert(g.state.show_fps != prev)
+	await modal(430, 963)
 	assert(ui.page == 9)
 	await modal(429, 523)
 	assert(ui.page == 10 and g.state.levels[0] == 2)
@@ -113,44 +116,38 @@ func run():
 	assert(main.game.state.levels[0] == 0 and main.game.demo)
 	for demo in [false, true]:
 		await click(main.ui.selected[4].global_position + Vector2(94, 71))
-		await modal(460, 1001)
+		await modal(460, 940)
 		assert(main.game.demo == demo)
 		assert(main.world.pets.size() == (3 if demo else 0))
 	await click(main.world.cam.unproject_position(main.world.coin.position))
 	assert(main.game.state.taps == 1)
 	await click(main.ui.selected[4].global_position + Vector2(94, 71))
-	await modal(404, 1137)
+	await modal(404, 1070)
 	assert(main.ui.page == 12)
 	await modal(459, 393)
 	assert(main.ui.page == 1 and main.game.demo and main.game.money.fmt() == "5 ₽")
-	await modal(220, 1372)
-	assert(main.ui.page == 11 and main.ui.preview != null)
-	await modal(672, 1192)
+	await modal(420, 801)
 	assert(main.ui.page == -1 and main.game.state.active == [0])
 	assert(not main.game.adopt() and main.game.money.m == 0)
 	await click(main.ui.position + Vector2(100, 98))
-	await modal(500, 1270)
+	await modal(460, 336)
 	assert(main.ui.page == 17)
-	main.ui.panel.sc.scroll_vertical = 180
-	await process_frame
-	await process_frame
-	var avatar = main.ui.panel.body.get_children().back()
-	await click(avatar.global_position + avatar.size * .5)
+	await modal(350, 859)
+	assert(main.ui.draft_id == 0 and main.game.state.avatar == -1)
+	await modal(600, 1412)
 	assert(main.game.state.avatar == 0)
-	await modal(760, 236)
+	await modal(471, 1301)
 	assert(main.ui.tab == 2)
 	await close()
 	await click(main.ui.selected[1].global_position + Vector2(94, 71))
 	await modal(108, 501)
-	await modal(610, 1192)
-	assert(main.game.state.active.is_empty())
-	await modal(610, 1192)
-	await modal(220, 1192)
-	assert(main.game.state.active == [0])
-	await modal(355, 232)
-	assert(main.ui.tab == 1)
-	await modal(183, 703)
 	assert(main.ui.page == 11)
+	await modal(152, 1281)
+	assert(main.game.state.active.is_empty())
+	await modal(174, 1099)
+	assert(main.ui.page == 11)
+	await modal(459, 1138)
+	assert(main.game.state.active == [0])
 	await close()
 	main.switch_mode()
 	await process_frame
