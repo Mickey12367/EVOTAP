@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+first roll/write us 73 597
+saved vs original [[5.0,true,0.0]] [[5,true,0]]
+Hatches + restores 463
+roll ms p50/95/max 0.083 0.488 0.681
+write ms p50/95/max 0.270 2.717 20.174
+cold load ms p50/95/max 2.202 6.782 17.068
+cold material ms p50/95/max 0.010 0.081 0.539
+cold instance ms p50/95/max 0.121 0.336 0.583
+cached load ms p50/95/max 0.003 0.008 0.009
+cached material ms p50/95/max 0.005 0.008 0.010
+cached instance ms p50/95/max 0.067 0.122 0.187
