@@ -278,7 +278,7 @@ func pose():
 				(
 					step_phase
 					+ (.5 if side == "L" else 0.)
-					+ (0. if front else [.31, .38, .48, .28, .34][rig_id])
+					+ (0. if front else [.23, .32, .44, .24, .29][rig_id])
 				),
 				1.
 			)
@@ -301,7 +301,7 @@ func pose():
 				var shin = sk.get_bone_global_pose(bone["Shin" + limb])
 				if not planted.has(foot):
 					var pos = shin * origin
-					pos.y = .071
+					pos.y = sk.get_bone_global_rest(foot).origin.y
 					planted[foot] = transform * pos
 				var wanted = shin.affine_inverse() * (transform.affine_inverse() * planted[foot])
 				sk.set_bone_pose_position(
