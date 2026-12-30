@@ -53,7 +53,7 @@ func run():
 		elif i in [4, 17, 20, 23, 25]:
 			cam.size *= 1.14
 			cam.position.y += .037
-		var sizes = [.83,1.,.79,.93,1.08,.94,1.44,.72,.816,.64,.59,.79,.96,1.01,1.2,1.02,.77,1.11,1.05,1.,1.,.94,.92,1.05,.72,1.12,.91,.85,.98,.92]
+		var sizes = [.83,1.,.79,.93,1.08,.94,1.44,.72,.816,.64,.775,.79,.96,1.01,1.2,1.02,.77,1.11,1.05,1.,1.,.94,.92,1.05,.72,1.12,.91,.85,.98,.92]
 		if i not in [1,2,8,9,13,14,15,30]:
 			var eyes = (pet.sk.get_bone_global_pose(pet.bone.EyeL).origin + pet.sk.get_bone_global_pose(pet.bone.EyeR).origin)*.5
 			cam.position = pet.sk.global_transform * eyes + cam.basis.z * 6.

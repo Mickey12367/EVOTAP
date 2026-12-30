@@ -229,7 +229,7 @@ def make(line, field):
             x *= 1 + 0.15 * head
         if i == 10:
             x *= 1 - 0.15 * fade(y, 0.33, 0.15)
-            z += 0.065 * fade(y, 0.46, 0.88)
+            z += 0.07 * fade(y, 0.46, 0.88) + .11 * fade(y,.158,0.)
         if i == 8:
             z *= 1 - 0.20 * fade(y, 0.45, 0.16) * fade(z, 0.62, 1)
             x *= 1 - 0.17 * fade(y, 0.55, 0.13)
@@ -452,7 +452,7 @@ def make(line, field):
                 c = lerp(c, rgb("26222a"), spots)
         if i == 10:
             c = rgb("92847e" if z > 0.274 else "f8eee0")
-            if y > 0.431 or z > 0.696 and u > 0.22:
+            if y > 0.448 or z > 0.838 and u > 0.291 and y < 0.19:
                 c = rgb("da9e9a")
         if i == 28:
             c = lerp(
