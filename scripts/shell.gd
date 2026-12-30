@@ -194,6 +194,7 @@ const FIT = [
 	Vector2(1.85250, -0.15352),
 	Vector2(1.85617, -0.11716),
 	Vector2(1.86028, -0.17776),
+	Vector2(1.94, .08),
 ]
 var lens
 var base_camera

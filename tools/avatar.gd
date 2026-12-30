@@ -15,7 +15,7 @@ func run():
 	cam.environment = Environment.new()
 	cam.environment.background_mode = Environment.BG_COLOR
 	cam.environment.background_color = Color.TRANSPARENT
-	for i in 30:
+	for i in ([30] if "--bao" in OS.get_cmdline_user_args() else range(31)):
 		if "--pilot" in OS.get_cmdline_user_args() and not i in preload("res://scripts/animal.gd").SCULPTS: continue
 		var pet = load("res://scripts/animal.gd").new()
 		pet.setup(i, pet.material(), 0, true)
@@ -49,12 +49,15 @@ func run():
 		elif i in [4, 17, 20, 23, 25]:
 			cam.size *= 1.14
 			cam.position.y += .037
+		if i == 30:
+			cam.position = Vector3(0,1.02,0)+cam.basis.z*6.
+			cam.size = 1.16
 		for j in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://assets/portrait%d.png" % i)
 		pet.queue_free()
-	if "--pilot" in OS.get_cmdline_user_args():
+	if "--bao" in OS.get_cmdline_user_args() or "--pilot" in OS.get_cmdline_user_args():
 		quit()
 		return
 	for k in 6:

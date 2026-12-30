@@ -221,7 +221,38 @@ func bend(key, x, y = 0., z = 0.):
 	sk.set_bone_pose_rotation(bone[key], Quaternion.from_euler(Vector3(x, y, z)))
 
 
+func traveller():
+	var phase = TAU * step_phase
+	var rise = .013 * sin(clock * 2.2) + .022 * stride * absf(sin(phase)) - .038 * (sit + rest)
+	sk.set_bone_pose_position(bone.Head, sk.get_bone_rest(bone.Head).origin + Vector3(0, rise, 0))
+	bend(
+		"Head",
+		.07 * sin(clock * 1.6) + .19 * rest - .14 * play,
+		(.15 + .23 * float(state == LOOK_AROUND)) * sin(clock * 1.31),
+		.065 * sin(clock * 1.14)
+	)
+	for side in ["L", "R"]:
+		var theta = phase + (0. if side == "L" else PI)
+		var walk = stride * cos(theta)
+		var lift = stride * maxf(0., -sin(theta))
+		var leg = bone["Leg" + side]
+		var ankle = bone["Foot" + side]
+		var at = sk.get_bone_rest(leg).origin
+		var foot = sk.get_bone_rest(ankle).origin
+		var angle = -.51 * walk
+		var reach = .205 * stride * (1. - 2. * acos(clampf(cos(theta), -1., 1.)) / PI)
+		var delta = Vector3(0, .08 * lift, reach)
+		bend("Leg" + side, angle)
+		sk.set_bone_pose_position(ankle, Basis(Vector3.RIGHT, -angle) * (foot + delta * .86))
+		bend("Foot" + side, -angle + .1 * lift)
+		bend("Arm" + side, .44 * walk + .08 * sin(clock * 2.2) + .32 * groom, .08 * play)
+		sk.set_bone_pose_position(leg, at + delta * .14)
+
+
 func pose():
+	if id == C.BAO:
+		traveller()
+		return
 	var dog = rig_id in [1, 4]
 	var ham = rig_id == 2
 	var pulse = sin(clock * (6.9 if ham else 3.8))

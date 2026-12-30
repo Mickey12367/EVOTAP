@@ -19,7 +19,7 @@ func run():
 	m.set_process(false)
 	var u = m.ui
 	var s = m.game.state
-	s.pets = range(30)
+	s.pets = range(31)
 	m.game.money = m.Game.N.new(99930)
 	for lang in 2:
 		s.en = bool(lang)
@@ -45,8 +45,9 @@ func run():
 	s.en = false
 	u.hide_panel()
 	u.build()
+	var latency = []
 	for j in 100:
-		var id = (j + 21) % 30
+		var id = (j + 21) % 31
 		u.select_pet(id)
 		assert(
 			(
@@ -59,9 +60,15 @@ func run():
 			await shot("bambi")
 		else:
 			await RenderingServer.frame_post_draw
+		await process_frame
+		latency.append(u.preview_ms)
+		if j == 0:
+			print("first preview ms ", u.preview_ms)
 	u.hide_panel()
 	await process_frame
 	await process_frame
 	assert(root.find_children("*", "SubViewport", true, false).is_empty())
+	latency.sort()
+	print("preview p50 p95 max ", latency[49], " ", latency[94], " ", latency[99])
 	print("SHOP LAYOUT AND 100 PREVIEWS PASS")
 	quit()

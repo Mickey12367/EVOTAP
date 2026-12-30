@@ -14,7 +14,7 @@ func run():
 	cam.rotation.x = -.1
 	seed(414)
 	var failures = []
-	for id in 30:
+	for id in 31:
 		cam.size = 3.24
 		cam.position = Vector3(0, .71, 6.)
 		var shell = preload("res://scripts/shell.gd").new()
@@ -30,8 +30,8 @@ func run():
 			await RenderingServer.frame_post_draw
 			var img = root.get_texture().get_image()
 			var rect = img.get_used_rect()
-			if id == 15:
-				img.save_png("res://build/sausage.png")
+			if id == 30:
+				img.save_png("res://build/arrival6.png")
 			if (
 				rect.size.x == 0
 				or rect.position.x < 2
@@ -41,5 +41,5 @@ func run():
 			):
 				failures.append([id, rect])
 		shell.free()
-	print("30 pets × 7 samples, edge hits ", failures)
+	print("31 pets × 7 samples, edge hits ", failures)
 	quit(0 if failures.is_empty() else 1)
