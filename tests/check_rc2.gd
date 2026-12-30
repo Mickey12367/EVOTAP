@@ -44,6 +44,11 @@ func run():
 	suite.stop.pressed.emit()
 	assert(not suite.running and m.game == demo and m.normal_game == original)
 	print("STOP PASS")
+	# The accelerated scenario can finish before the real audio clock.
+	var deadline = Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < deadline and m.audio.players.any(func(p): return p.playing):
+		await process_frame
+	assert(not m.audio.players.any(func(p): return p.playing))
 	m.queue_free()
 	await process_frame
 	await process_frame

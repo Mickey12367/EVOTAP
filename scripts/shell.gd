@@ -180,7 +180,7 @@ const FIT = [
 	Vector2(2.06362, -0.01616),
 	Vector2(2.00903, -0.03636),
 	Vector2(1.17921, -0.39187),
-	Vector2(1.01148, -0.42419),
+	Vector2(1.26, -0.365),
 	Vector2(2.52221, 0.15352),
 	Vector2(2.14006, 0.02020),
 	Vector2(1.65963, -0.15756),
@@ -264,7 +264,9 @@ func _process(dt):
 		pet.show()
 		pet.clock += dt
 		pet.play = 1.
-		pet.rotation.y = .35 * sin(elapsed * 3.)
+		# The idle shell may have turned for minutes before a purchase.
+		var sweep = .12 if pet.id in [10, 16, 29] else .24
+		pet.rotation.y = sweep * sin(elapsed * 3.) - rotation.y
 		pet.position.y = -.65 + .085 * sin(f * PI)
 		pet.scale = Vector3.ONE * (f * (1 + .17 * sin(PI * f)))
 		pet.pose()
