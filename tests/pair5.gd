@@ -20,7 +20,7 @@ func run():
 	for old in [true, false, false, true]:
 		seed(544)
 		m.ui.compare_models(old)
-		assert(A.compare_rc7 == old)
+		assert(A.compare_rc4 == old)
 		m.set_team([0, 3, 4, 1, 2])
 		m.ui.hide_panel()
 		await create_timer(2.).timeout
@@ -35,7 +35,7 @@ func run():
 		frames.sort()
 		print(
 			"RC",
-			7 if old else 8,
+			4 if old else 5,
 			" scale ",
 			root.scaling_3d_scale,
 			" FPS ",
@@ -46,5 +46,5 @@ func run():
 			frames.back()
 		)
 	m.switch_mode()
-	assert(not A.compare_rc7)
+	assert(not A.compare_rc4)
 	quit()
