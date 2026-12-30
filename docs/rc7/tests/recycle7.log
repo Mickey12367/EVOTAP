@@ -1,0 +1,9 @@
+100 scrolls nodes 509 bytes 73065632 -> 73370204
+EVOTAP RC7 · G · 31/31
+(405, 720) · 80%
+first UI 20.6 ms
+first draw 131.5 ms
+next 5 p50 182.4 ms
+p95/max 203.7 ms
+Godot → frame_post_draw
+GRID PASS
