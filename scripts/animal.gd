@@ -53,7 +53,13 @@ func setup(species, mat, index = 0, detail = false):
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	var mesh = model.find_children("*", "MeshInstance3D", true, false)[0]
-	mesh.material_override = mat
+	if id == C.BAO:
+		var hood = ShaderMaterial.new()
+		hood.shader = preload("res://assets/shaders/expedition.gdshader")
+		hood.set_shader_parameter("coat", mesh.mesh.surface_get_material(0).albedo_texture)
+		mesh.material_override = hood
+	else:
+		mesh.material_override = mat
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in sk.get_bone_count():
 		bone[sk.get_bone_name(i)] = i
@@ -187,7 +193,9 @@ func advance(dt, team, tier):
 		if state == ARRIVE or clear_at(next, team):
 			position.x = next.x
 			position.z = next.y
-			step_phase += ds / (scale.x * [.82, .645, .325, .78, 1.16][rig_id])
+			step_phase += (
+				ds / (scale.x * (.54 if id == C.BAO else [.82, .645, .325, .78, 1.16][rig_id]))
+			)
 			if diff.length() < .046:
 				if state == ARRIVE and aim.y < 0:
 					aim = Vector2(0, 1.64)
@@ -208,7 +216,7 @@ func advance(dt, team, tier):
 		shadow.position = Vector3(position.x, position.y + .01, position.z)
 		shadow.rotation.y = rotation.y
 	if id == 6:
-		position.y += .138 * stride * absf(sin(step_phase * PI))
+		position.y += .143 * stride * absf(sin(step_phase * PI * .5))
 	if id == 9:
 		position.y += stride * (.29 + .048 * sin(clock * 9.))
 	pose_delta += dt
@@ -223,12 +231,17 @@ func bend(key, x, y = 0., z = 0.):
 
 func traveller():
 	var phase = TAU * step_phase
-	var rise = .013 * sin(clock * 2.2) + .022 * stride * absf(sin(phase)) - .038 * (sit + rest)
+	bend(
+		"Cloak",
+		.021 * sin(clock * 2.2) + .052 * stride * absf(sin(phase)),
+		.062 * stride * sin(phase)
+	)
+	var rise = .008 * sin(clock * 2.2) + .013 * stride * absf(sin(phase)) - .038 * (sit + rest)
 	sk.set_bone_pose_position(bone.Head, sk.get_bone_rest(bone.Head).origin + Vector3(0, rise, 0))
 	bend(
 		"Head",
 		.07 * sin(clock * 1.6) + .19 * rest - .14 * play,
-		(.15 + .23 * float(state == LOOK_AROUND)) * sin(clock * 1.31),
+		(.113 + .13 * float(state == LOOK_AROUND)) * sin(clock * 1.31),
 		.065 * sin(clock * 1.14)
 	)
 	for side in ["L", "R"]:
@@ -239,19 +252,27 @@ func traveller():
 		var ankle = bone["Foot" + side]
 		var at = sk.get_bone_rest(leg).origin
 		var foot = sk.get_bone_rest(ankle).origin
-		var angle = -.51 * walk
-		var reach = .205 * stride * (1. - 2. * acos(clampf(cos(theta), -1., 1.)) / PI)
-		var delta = Vector3(0, .08 * lift, reach)
+		var angle = -.26 * walk
+		var reach = .135 * stride * (1. - 2. * acos(clampf(cos(theta), -1., 1.)) / PI)
+		var delta = Vector3(0, .075 * lift, reach)
 		bend("Leg" + side, angle)
 		sk.set_bone_pose_position(ankle, Basis(Vector3.RIGHT, -angle) * (foot + delta * .86))
 		bend("Foot" + side, -angle + .1 * lift)
-		bend("Arm" + side, .44 * walk + .08 * sin(clock * 2.2) + .32 * groom, .08 * play)
+		bend("Arm" + side, .127 * walk + .037 * sin(clock * 2.2) + .11 * groom, .08 * play)
 		sk.set_bone_pose_position(leg, at + delta * .14)
 
 
 func pose():
 	if id == C.BAO:
 		traveller()
+		return
+	if id == 9:
+		var flap = stride * sin(step_phase * TAU)
+		bend("Head", .05 * sin(clock * 3.), .31 * sin(clock * 1.65), .11 * sin(clock * 4.))
+		bend("Tail0", .17 * stride + .064 * sin(clock * 2.))
+		for k in ["L", "R"]:
+			bend("Wing" + k, 0., 0., stride * (1.17 + .77 * flap) * (-1 if k == "L" else 1))
+			bend("Hind" + k, -stride * .76)
 		return
 	var dog = rig_id in [1, 4]
 	var ham = rig_id == 2
@@ -264,9 +285,6 @@ func pose():
 		sniff -= .38 * maxf(0., sin(clock * .57)) ** 4
 	if id == 22:
 		glance += .32 * sin(clock * 2.7)
-	if id == 9:
-		bend("WingL", 0., 0., stride * (.8 + .51 * sin(clock * 18)))
-		bend("WingR", 0., 0., -stride * (.8 + .51 * sin(clock * 18)))
 	var tuck = (.31 if ham else .54) * rest
 	var reach = groom * (.688 + .19 * pulse)
 	var rear = play * .05 if not ham else groom * .61
@@ -315,6 +333,8 @@ func pose():
 				1.
 			)
 			# Half-cycle on the ground, half returning. Match the planted paw to travel.
+			if id == 6:
+				phase = fposmod(step_phase * 0.5 + (0. if front else .215), 1.)
 			var swing = (phase * 2. - .5) if phase < .5 else (.5 - smoothstep(.5, 1., phase))
 			var lift = sin(maxf(0., phase - .5) * TAU) * stride
 			if id == 19 and front:

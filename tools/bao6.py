@@ -174,6 +174,8 @@ def export(obj, weights, field, root=ROOT, private=False):
         joints["Leg" + j] = ((x, 0, 0.351), "Body")
         joints["Foot" + j] = ((x, -0.045, 0.126), "Leg" + j)
         joints["Arm" + j] = ((k * 0.31, -0.04, 0.74), "Body")
+    if private:
+        joints["Cloak"] = ((0, 0.24, 0.815), "Body")
     for key, (p, parent) in joints.items():
         bone = data.edit_bones.new(key)
         bone.head = p

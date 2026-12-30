@@ -87,7 +87,7 @@ snowball 2 f7f5ea ffffff dbd1cc .87 1.10 1.28 .93 .02 .11 .10
 kuzya 0 999798 fcf4ec 454450 1.08 1.05 1.04 1.02 .01 1 .09
 semyon 2 be663d fff1cf 492b2b 1.04 1.18 .91 .92 .02 .04 .02
 tosha 2 0e9cbf fbd348 183688 .87 1.05 1.15 .90 .01 .36 .05
-mouse 2 9a9392 ffe4db 675b61 .58 .91 .78 .75 .03 .7 .017
+mouse 2 b4a7a5 fff6ea 604e55 .58 .91 .78 .75 .03 .7 .017
 smoke 0 30313e 514852 1b1b25 .89 1.06 1.01 .93 .01 1.11 .067
 barsik 3 768698 b1bdc6 4f5964 1.12 1.02 1.06 1.08 .02 .78 .117
 bonya 1 de8236 fff2cc 96532c 1.04 .76 1.1 .97 .105 .53 .18
@@ -175,6 +175,11 @@ def animal(id, name):
             fleck=sin(29*x+sin(11*y))*cos(y*26+sin(z*22))*cos(17*z+sin(21*x))
             return (pale if name=="bambi" else shadow) if abs(fleck)>.43 else fur
         if name=="shere" and abs(sin(y*21+z*4+sin(z*10)))<.43:return shadow
+        if name=="mouse":
+            return pale if z<.31 or abs(y+.165+.046*sin(20*x))<.075 else fur
+        if name=="oscar":return shadow if cos(y*28+sin(25*z))*cos(x*21+sin(z*16))>.6 else fur
+        if name=="archie":return pale if z<shoulder-.19 else fur
+        if name=="corgi" and y>.07 and z>shoulder:return "563124"
         if name=="semyon":return shadow if y<-.10 else pale if y<.07 else fur
         if dog and (z > shoulder - 0.06 and y > neck - 0.035 or z > shoulder + 0.15):
             return shadow
@@ -241,6 +246,22 @@ def animal(id, name):
             flank=exp(-((t-.155)/.121)**2)
             rows[j]=(y,x,z+.032*flank-.021*rib,rx*(1+.075*rib-.048*flank),
                      rz+.033*rib-(.021 if fold else .039)*flank)
+    # Rib cage, a vaulted back and a tucked flank. Keep the rodent belly off the floor.
+    tuck={"busya":.061,"rex":.126,"alice":.105,"bambi":.11,"oscar":.097,"phil":.072,"bonya":.034}.get(name,.062)
+    revised=[]
+    for y,x,z,rx,rz in rows:
+        loin=exp(-((y-.17)/.23)**2)
+        shoulder_bulge=exp(-((y+.34)/.22)**2)
+        if ham:
+            rz=min(z-.139,rz*.84)
+            z+=.032*loin
+            rx*=.87 if name=="mouse" else .93
+        else:
+            rx*=1-.168*loin+.081*shoulder_bulge
+            rz+=.019*shoulder_bulge-tuck*.5*loin
+            z+=tuck*.5*loin
+        revised.append((y,x,z,rx,rz))
+    rows=revised
     loft(rows, coat, lambda p: weight("Body", "Chest", 0.45 - p[1] * 1.17), sides=20)
     if not ham:
         loft(
@@ -297,6 +318,10 @@ def animal(id, name):
         skull.append(
             (hz + hh * z, 0, hy + hd * offset, hw * breadth * cheek, hd * depth)
         )
+    if ham:
+        skull=[(z,x,y-.045*max(0.,(hz-z)/hh),rx*.88,ry*.944) for z,x,y,rx,ry in skull]
+    if canine:
+        skull=[(z,x,y,rx*(.91 if name in ("rex","alice","busya") else .97),ry) for z,x,y,rx,ry in skull]
     start_skull=len(verts)
     loft(skull, face, "Head", "z", 30 if feline or canine else 24)
     if feline or canine:
@@ -314,7 +339,7 @@ def animal(id, name):
     # Shoulder volume now follows the scapula loft instead of a fixed cap.
     muzzle = 0.335 if dog else 0.196 if corgi else 0.011
     if variant:muzzle=snout
-    if canine: muzzle*=.83 if dog else .94
+    if canine: muzzle*=.965 if dog else 1.1
     if name=="bambi":muzzle=.128
     nose_y = hy - hd - muzzle - 0.076
     nz = hz - hh * (0.258 if ham else 0.215)
@@ -517,6 +542,11 @@ def animal(id, name):
             if name in ("shere","north","everest","snowball"): r *= 1.09
             if name=="bambi": k *= .87
 
+            if ham:
+                x*=.94
+                r*=1.24 if name=="snowball" and not front else 1.01
+            if canine:
+                k*=1.12
             def limb(p):
                 f = p[2] / z
                 if f < 0.26:
@@ -550,9 +580,14 @@ def animal(id, name):
                     (1.151, 0, 0.54),
                     (1.182, 0, 0.14),
                 ]
+            if ham:
+                profile=[(.09,0,.68),(.21,.02,.72),(.32,.08,.91),(.45,-.04 if not front else .053,1.21),(.68,-.08 if not front else .05,1.61),(.89,0,1.34),(1,0,.65)]
+            else:
+                profile=[(f,dy*(1.16 if not front else .95),radius*(.89 if f<.4 else .94)) for f,dy,radius in profile]
+                profile.insert(2,(.182,.013 if front else .06,.82))
             if feline or canine:
                 # Carpus, elbow and greater trochanter; no long flat span across the hock.
-                profile[4:4]=[(.398,.035 if front else (.116 if dog else .076),.81),
+                profile[5:5]=[(.398,.035 if front else (.116 if dog else .076),.81),
                               (.474,.054 if front else .023,.92),
                               (.552,k*.92,1.14 if front else 1.51)]
                 profile=[(f,dy+.047*exp(-((f-1.04)/.142)**2) if front else dy,
@@ -581,15 +616,18 @@ def animal(id, name):
             hoof = name=="bambi"
             toe = "433430" if hoof else "ffb599" if ham and name!="snowball" else pale
             long = 1.74 if name=="snowball" and not front else 1.
-            pad = .043 if ham else .057 if cat or corgi else .063
-            egg(x,y-.025*long,pad,r*1.03,r*1.41*long,pad,toe,foot)
+            pad = .035 if ham else .057 if cat or corgi else .063
+            egg(x,y-.019*long,pad,r*.94,r*1.29*long,pad,toe,foot)
+            if hoof:
+                for half in [-1,1]:
+                    loft([(0,x+half*r*.46,y-.069,r*.42,.067),(.055,x+half*r*.44,y-.055,r*.45,.072),(.119,x+half*r*.25,y+.005,r*.32,.032)],toe,foot,"z",9)
             digits = 2 if hoof else 4 if ham or name=="bandit" else 3
-            depth=min(.039,r*.48)
+            depth=min(.037,r*.428)
             for j in range(digits):
                 dx=j-(digits-1)/2
-                egg(x+dx*r*(.84 if hoof else 1.53/digits),
+                egg(x+dx*r*(.84 if hoof else 1.76/digits),
                     y-.019-long*r*(1.34-.18*abs(dx)),depth,
-                    r*(.413 if hoof else 1.22/digits),r*(1.05 if ham else .66)*long,
+                    r*(.413 if hoof else 1.07/digits),r*(1.05 if ham else .66)*long,
                     depth,toe,foot,8,5)
             if not hoof:
                 egg(x,y-.037,.012,r*.72,r*.78,.011,"794b49",foot,8,4)
@@ -646,13 +684,16 @@ def animal(id, name):
             egg(.237*cos(t),neck+.137*sin(t),shoulder+.127+.11*sin(t),.086,.145,.182,fur if j<8 else pale,"Chest")
     if name=="tosha":
         verts.clear();weights.clear();uv.clear();colors.clear();faces.clear()
-        egg(0,.01,.424,.21,.239,.36,pale,"Body",20,14)
+        egg(0,.01,.424,.195,.211,.321,pale,"Body",20,14)
         egg(0,-.116,.748,.20,.19,.21,fur,"Head",18,12)
         loft([(.54,0,-.325,.008,.012),(.642,0,-.334,.096,.105),(.742,0,-.287,.124,.119),(.794,0,-.24,.068,.084)],"302a34","Nose","z")
         for side,sign in [("L",-1),("R",1)]:
             egg(sign*.137,-.239,.772,.069,.061,.084,"fffaf1")
             egg(sign*.155,-.282,.786,.028,.026,.032,dark,"Eye"+side)
             bone("Wing"+side,(.171*sign,.02,.59),"Chest")
+            for j in range(7):
+                x=sign*(.134+.018*j)
+                loft([(.12,x,.36+.029*j,.008,.01),(.32,x,.206+.024*j,.042,.082),(.531,x,.014,.028,.052)],"234bbb" if j<4 else "118fbe","Wing"+side,"z",8)
             for j in range(5):
                 egg((.184+j*.009)*sign,.049+.044*j,.49-.027*j,.052,.125,.212,fur if j<3 else shadow,"Wing"+side)
             egg(sign*.084,.02,.101,.038,.045,.117,"64504c","Hind"+side)
@@ -660,6 +701,15 @@ def animal(id, name):
                 for direction in (-1,1):
                     strand([(.084*sign,.02,.05),(.084*sign+.026*j,.02+.062*direction,.023),(.084*sign+.043*j,.02+.103*direction,.016)],.015,"514150","FootHind"+side)
         for j in [-1,0,1]:egg(.047*j,.332,.243,.049,.289,.076,shadow,"Tail0")
+    if name=="tosha":
+        for j in range(-2,3):
+            loft([(.079,.03*j,.762-.046*abs(j),.007,.019),(.169,.037*j,.541,.026,.067),(.327,.041*j,.15,.043,.082)],shadow if j%2 else fur,"Tail0","z",9)
+        for side,sign in [("L",-1),("R",1)]:
+            bone("Eye"+side,(sign*.155,-.282,.786),"Head")
+            bone("Hind"+side,(sign*.084,.02,.19),"Body")
+            bone("FootHind"+side,(sign*.084,.02,.051),"Hind"+side)
+        bone("Head",(0,-.116,.69),"Body")
+        bone("Tail0",(0,.14,.31),"Body")
     def morph(p):
         x,y,z=p
         u=min(1.,max(0.,(hz-z+.09)/.34)) if y>hy+.12 else 0.
@@ -675,6 +725,12 @@ def animal(id, name):
         for j,(x,y,z) in enumerate(verts):
             if weights[j].get("Head") and y<-1.08 and z<hz:
                 verts[j]=(x*(1-.26*min(1,(-y-1.08)/.25)),y,z)
+    # Small scale ambient pigments, lighter tips and dark roots
+    for j,(x,y,z) in enumerate(verts):
+        key=max(weights[j],key=weights[j].get)
+        if key in ("Body","Chest","Head"):
+            shade=.94+.055*sin(69*y+sin(21*z)+x*37)*cos(z*61)+.055*cos(29*x-36*z)
+            colors[j]=tuple(min(1,v*shade) for v in colors[j][:3])+(1.,)
     mesh = b.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
