@@ -17,8 +17,8 @@ func _initialize():
 	var loaded = G.new()
 	loaded.PATH = g.PATH
 	loaded.restore()
-	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v5") == original)
-	assert(loaded.state.version == 5 and loaded.state.xp == 71 and loaded.state.active == [0])
+	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v6") == original)
+	assert(loaded.state.version == 6 and loaded.state.xp == 71 and loaded.state.active == [0])
 	assert(loaded.state.stage == 1 and loaded.eligible() and loaded.money.cmp(g.money) == 0)
 	var cash = loaded.money
 	assert(loaded.evolve(1) and not loaded.evolve(1))
@@ -39,7 +39,7 @@ func simulate(style):
 	seed(811)
 	var g = G.new(true, true)
 	var marks = [0]
-	var order = [[0, 4, 3, 1, 2], [4, 0, 1, 3, 2], [1, 2, 4]][style]
+	var order = [[0, 4, 3, 1], [4, 0, 1, 3], [1, 4]][style]
 	var second = 0
 	while not g.final_stage() and second < 864000:
 		var rate = 4 if style == 0 or second < 90 else 1 if style == 1 else 0

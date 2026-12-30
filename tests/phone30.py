@@ -11,7 +11,8 @@ w.url += "test-0.3.0-rc5/"
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     b = w.launch(pw, path, scale=2)
     b.add_init_script("""(() => {
-        localStorage.setItem("EVOTAP.save.v4","sentinel");
+        if (!localStorage.getItem("EVOTAP.save.v4")) localStorage.setItem("EVOTAP.save.v4","sentinel");
+        if (!localStorage.getItem("preview30rc4.EVOTAP.save.v5")) localStorage.setItem("preview30rc4.EVOTAP.save.v5","rc4-sentinel");
         window.buffers={};
         const proto=WebGL2RenderingContext.prototype,original=proto.viewport;
         proto.viewport=function(x,y,w,h){
@@ -27,7 +28,9 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("WebGL", p.evaluate("buffers"))
     assert p.evaluate("localStorage.getItem('EVOTAP.save.v4')") == "sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v5')")
-    assert p.evaluate("JSON.parse(localStorage.getItem('preview30rc5.EVOTAP.save.v5').slice(65)).taps") == 1
+    assert p.evaluate("JSON.parse(localStorage.getItem('preview30rc5.EVOTAP.save.v6').slice(65)).taps") == 1
+    assert p.evaluate("localStorage.getItem('preview30rc4.EVOTAP.save.v5')") == "rc4-sentinel"
+    assert not p.evaluate("localStorage.getItem('EVOTAP.save.v6')")
     print("ISOLATION PASS")
     b.close()
 w.server.shutdown()

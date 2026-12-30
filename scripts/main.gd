@@ -39,6 +39,7 @@ var suite = preload("res://scripts/session_suite.gd").new()
 var perf = preload("res://scripts/performance.gd").new()
 var pending
 var batch_count = 0
+var celebration = false
 var critical = false
 var timer = 0.
 var lane = 0
@@ -53,6 +54,7 @@ func start(demo, clear = false, fresh = false):
 	test_hits = 0
 	pending = null
 	timer = 0.
+	celebration = false
 	critical = false
 
 	if world:
@@ -68,11 +70,6 @@ func start(demo, clear = false, fresh = false):
 	if demo and game and not game.demo:
 		normal_game = game
 	game = Game.new(demo, fresh)
-	if (
-		OS.has_feature("web")
-		and JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0-rc5/')", true)
-	):
-		game.PATH = "user://preview30rc5"
 	if normal_game and not demo and not clear:
 		game = normal_game
 		normal_game = null
@@ -318,7 +315,11 @@ func _process(dt):
 
 func show_sum():
 	var item = effects[lane]
-	var amount = "+" + pending.fmt() + (" ×%d" % batch_count if batch_count > 1 else "")
+	var amount = (
+		("100! +" if celebration else "+")
+		+ pending.fmt()
+		+ (" ×%d" % batch_count if batch_count > 1 else "")
+	)
 	item.l.position = Vector2([9, 725, 367][lane], size_y(lane))
 	item.l.add_theme_color_override("font_color", Color.GOLD if critical else Color.WHITE)
 	ui.fit(item.l, amount, 54)
@@ -328,6 +329,7 @@ func show_sum():
 	lane = (lane + 1) % 3
 	pending = null
 	batch_count = 0
+	celebration = false
 	critical = false
 
 
@@ -373,6 +375,7 @@ func strike(x):
 		timer = .14
 	batch_count += 1
 	pending = pending.add(v) if pending else v
+	celebration = celebration or game.milestone
 	critical = critical or game.crit
 	var center = world.cam.unproject_position(world.coin.position)
 	impact.premium = world.rich

@@ -302,7 +302,7 @@ func scores(ids):
 	var rate = (
 		all
 		* (m.raw * (1 + .01 * m.team) + g.R.AUTO * lv[1] * (1 + .01 * m.get("auto", 0)))
-		* (1 + lv[2] * g.R.BANK * (1 + .01 * m.get("bank", 0)))
+		* g.bank_factor(m)
 		* (1 + .01 * m.get("passive", 0))
 	)
 	var crit = minf(.99, minf(g.R.MAX_CRIT, g.R.CRIT + lv[3] * g.R.STEP) + m.get("crit", 0) * .01)
@@ -310,7 +310,19 @@ func scores(ids):
 		all
 		* (1 + .01 * m.get("tap", 0))
 		* (1 + .01 * m.get("double", 0))
-		* (1 + crit * (g.R.POWER * (1 + .01 * m.get("power", 0)) - 1))
+		* (
+			1
+			+ (
+				crit
+				* (
+					(
+						(g.R.POWER + g.extra("impact") * g.U.EXTRA.impact.step)
+						* (1 + .01 * m.get("power", 0))
+					)
+					- 1
+				)
+			)
+		)
 	)
 	hit *= g.R.TAP * (1 + lv[0])
 	var balanced = (
@@ -350,7 +362,7 @@ func away(now):
 	if g.demo or not s.has("last") or s.last <= 0:
 		return
 	var start = maxf(s.last, s.away_until)
-	var duration = clampi(floori(now - start), 0, 14400 - s.away_secs)
+	var duration = clampi(floori(now - start), 0, maxi(0, int(s.last_limit) - s.away_secs))
 	if duration < 30:
 		return
 	var amount = N.unpack(s.last_income).mul(N.new(duration * s.last_eff * .01))

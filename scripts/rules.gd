@@ -3,6 +3,7 @@ const COST = [.25, 1., 2., 3., 5.]
 const RATE = [1.28, 1.35, 1.45, 1.55, 1.65]
 const TAP = .01
 const AUTO = .05
+const RABBIT_SHARE = .5
 const BANK = .1
 const BOOST = .2
 const CRIT = .02

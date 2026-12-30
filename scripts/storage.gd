@@ -1,14 +1,13 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 5
-const KEY = "EVOTAP.save.v5"
+const V = 6
+const KEY = "EVOTAP.save.v6"
 
 
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	if JavaScriptBridge.eval("location.pathname.includes('/test-0.3.0-rc5/')", true):
-		key = "preview30rc5." + key
+	key = "preview30rc5." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -67,7 +66,17 @@ static func journal(g):
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
-	for k in ["taps", "xp", "level", "crits", "peak", "tutorial", "cat_notice", "playtime"]:
+	for k in [
+		"taps",
+		"xp",
+		"level",
+		"crits",
+		"peak",
+		"tutorial",
+		"cat_notice",
+		"hundred_count",
+		"playtime"
+	]:
 		delta[k] = g.state[k]
 	web(KEY + ".delta", pack(delta))
 
@@ -91,6 +100,7 @@ static func recover(d, raw):
 		"peak",
 		"tutorial",
 		"cat_notice",
+		"hundred_count",
 		"playtime"
 	]:
 		if changes.has(k):
@@ -101,6 +111,7 @@ static func recover(d, raw):
 static func save(g):
 	if g.demo or g.read_only:
 		return g.demo
+	g.state.last_limit = g.offline_limit()
 	g.state.last_income = g.passive().pack()
 	g.state.last_eff = 25. + g.pets.mods.get("offline", 0)
 	g.state.last = Time.get_unix_time_from_system()
@@ -135,7 +146,13 @@ static func restore(g):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
 	if g.PATH in ["user://evotap", "user://preview30rc5"]:
 		candidates.append_array(
-			[web(KEY), web("EVOTAP.save.v4"), web("EVOTAP.save.v3"), web("EVOTAP.save.v2")]
+			[
+				web(KEY),
+				web("EVOTAP.save.v5"),
+				web("EVOTAP.save.v4"),
+				web("EVOTAP.save.v3"),
+				web("EVOTAP.save.v2")
+			]
 		)
 	var d = null
 	var original
@@ -153,16 +170,16 @@ static func restore(g):
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v5"
+		var backup = g.PATH + ".pre-v6"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
 		if g.PATH in ["user://evotap", "user://preview30rc5"] and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v5"):
-				web("EVOTAP.pre-v5", original)
-			ok = ok or decode(web("EVOTAP.pre-v5")) != null
+			if not web("EVOTAP.pre-v6"):
+				web("EVOTAP.pre-v6", original)
+			ok = ok or decode(web("EVOTAP.pre-v6")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -198,6 +215,15 @@ static func restore(g):
 			P.event(s, "upgrade", n)
 		P.event(s, "new_pet", s.pets.size())
 		s.legacy_taps = s.taps
+	if migrating:
+		s.legacy_bank = g.R.BANK * s.levels[2]
+		s.extras = {}
+		s.hundred_count = 0
+		s.last_limit = g.U.BASE_LIMIT
+	for id in g.U.EXTRA:
+		s.extras[id] = clampi(int(s.extras.get(id, 0)), 0, g.U.EXTRA[id].cap)
+	s.hundred_count = clampi(int(s.hundred_count), 0, g.U.INTERVAL - 1)
+	s.last_limit = clampi(int(s.last_limit), g.U.BASE_LIMIT, g.offline_limit(g.U.EXTRA.shift.cap))
 	s.version = V
 	g.pets.normalize()
 	s.slots = clampi(maxi(s.slots, s.active.size()), 1, 5)

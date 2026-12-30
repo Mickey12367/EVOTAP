@@ -40,16 +40,16 @@ func _initialize():
 		var m = G.new()
 		m.PATH = p
 		m.restore()
-		assert(FileAccess.get_file_as_string(p + ".pre-v5") == old)
+		assert(FileAccess.get_file_as_string(p + ".pre-v6") == old)
 		assert(
-			m.state.version == 5 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
+			m.state.version == 6 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
 		)
 		assert(m.money.fmt() == ("11,75 ₽" if ver == "010" else "525,32K ₽"))
 		var prev = [m.state.level, m.state.xp, m.state.taps, m.state.levels.duplicate()]
 		m.restore()
 		assert(prev == [m.state.level, m.state.xp, m.state.taps, m.state.levels])
 		print("v", ver, " migration ", prev)
-	for id in 5:
+	for id in G.U.BASE:
 		for count in [1, 10, 100, 1000]:
 			var a = G.new(true, true)
 			var expected = N.new()

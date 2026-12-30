@@ -13,7 +13,7 @@ const LABELS = {
 	"discount": ["Скидка", "Upgrade discount"],
 	"team": ["Доход команды", "Team income"],
 	"tap": ["Доход за тап", "Tap income"],
-	"bank": ["Копилка", "Piggy bank"],
+	"bank": ["Пассивный доход", "Passive income"],
 	"grace": ["Длительность комбо", "Combo time"],
 	"offline": ["Офлайн", "Offline rate"],
 	"xp": ["Опыт", "Player XP"],
@@ -221,8 +221,13 @@ func color(i):
 	return g.R.RARITY[C.RARITY[i]][2]
 
 
+func effective(i, lv = -1, star = -1):
+	var base = p.power(i, lv, star)
+	return p.g.rabbit_percent(base) if C.SKILL[i] == "bank" else base
+
+
 func ability(i, lv = -1, star = -1):
-	return LABELS[C.SKILL[i]][lang] + " +" + pct(p.power(i, lv, star))
+	return LABELS[C.SKILL[i]][lang] + " +" + pct(effective(i, lv, star))
 
 
 func rate(i, lv = -1, star = -1):
@@ -307,9 +312,19 @@ func options():
 			pin.bind(id)
 		)
 	line(t("Итоговые бонусы", "Effective bonuses"), BLUE)
+	if s.legacy_bank > 0:
+		line(t("Прежний вклад  +", "Legacy income  +") + pct(s.legacy_bank * 100))
+		if p.mods.has("bank"):
+			line(t("Пушок · учтён больший бонус", "Snowball · higher bonus applies"))
 	for key in p.mods:
 		if key in LABELS and p.mods[key] > 0:
-			line(LABELS[key][lang] + "   +" + pct(p.mods[key]))
+			line(
+				(
+					LABELS[key][lang]
+					+ "   +"
+					+ pct(g.rabbit_percent(p.mods[key]) if key == "bank" else p.mods[key])
+				)
+			)
 	line(
 		(
 			t("База команды  ", "Team base  ")
@@ -651,7 +666,7 @@ func upgrade():
 	if star < 5:
 		line(t("Звезда  ", "Star  ") + str(star) + "  >  " + str(star + 1), VIOLET, 38)
 		line(rate(id) + "   >   " + rate(id, -1, star + 1))
-		line(ability(id) + "  >  " + pct(p.power(id, -1, star + 1)), VIOLET, 36)
+		line(ability(id) + "  >  " + pct(effective(id, -1, star + 1)), VIOLET, 36)
 		var star_button = wide(
 			(
 				t("Повысить звезду · копии", "Star up · copies")
@@ -699,7 +714,7 @@ func refresh_training():
 		38
 	)
 	u.fit(training_labels[1], rate(id) + "   >   " + rate(id, q.level), 36)
-	u.fit(training_labels[2], ability(id) + "   >   " + pct(p.power(id, q.level)), 36)
+	u.fit(training_labels[2], ability(id) + "   >   " + pct(effective(id, q.level)), 36)
 	var caption = (
 		t("Уровень ", "Level ")
 		+ str(q.level)

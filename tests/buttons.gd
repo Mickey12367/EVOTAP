@@ -64,9 +64,9 @@ func run():
 			assert(g.state.taps == 0)
 			await click(ui.selected[3].global_position + Vector2(94, 71))
 			assert(ui.page == 0)
-			for j in 5:
+			for j in main.Game.U.BASE:
 				var prior = g.state.levels[j]
-				var btn = ui.shop_lines[j][2]
+				var btn = ui.shop_lines[ui.sku.find(j)][2]
 				await click(btn.global_position + btn.size / 2)
 				assert(
 					(

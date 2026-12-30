@@ -812,6 +812,10 @@ func open(i, requested_tab = -1):
 				row(tr2("Да, удалить", "Yes, delete"), get_parent().get_parent().reset, "ed4a59")
 
 
+var store_scroll
+var sku = []
+
+
 func shop():
 	var wallet = box(popup, 50, 189, 850, 96, INK, 42)
 	icon(wallet, 16, 22, 7, 84)
@@ -828,53 +832,88 @@ func shop():
 			buy_mode.bind(amount),
 			BLUE if amount == mode else "83a2c2"
 		)
-	var names = tr2(
-		["Сила нажатия", "Автокликер", "Копилка", "Критический удар", "Усилитель дохода"],
-		["Tap power", "Auto tap", "Piggy bank", "Critical hit", "Income boost"]
-	)
-	for j in 5:
-		var card = box(popup, 43, 426 + j * 217, 864, 198, MobileStyle.PAPER, 24)
-		box(card, 10, 196, 844, 2, "e7dfd7", 1)
-		box(card, 19, 25, 142, 142, ["fff3cd", "dcf4ff", "ffe1ec", "ffe7c0", "f0e2ff"][j], 46)
-		icon(card, j + 9, 28, 34, 124)
-		var name_label = label(card, names[j], 173, 11, 414, 64, 43, INK)
-		fit(name_label, names[j], 43)
+	store_scroll = place(popup, ScrollContainer.new(), 38, 422, 875, 1070)
+	store_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	store_scroll.mouse_filter = MOUSE_FILTER_STOP
+	var list = Control.new()
+	list.mouse_filter = MOUSE_FILTER_PASS
+	store_scroll.add_child(list)
+	sku = game.U.BASE.duplicate()
+	for key in game.U.EXTRA:
+		if state.level >= game.U.EXTRA[key].at:
+			sku.append(key)
+	list.custom_minimum_size = Vector2(848, sku.size() * 211)
+	var names = {
+		0: tr2("Сила нажатия", "Tap power"),
+		1: tr2("Автокликер", "Auto tap"),
+		3: tr2("Критический удар", "Critical hit"),
+		4: tr2("Усилитель дохода", "Income boost")
+	}
+	for pos in sku.size():
+		var j = sku[pos]
+		var item = game.U.EXTRA.get(j)
+		var title = item.title[int(state.en)] if item else names[j]
+		var card = box(list, 0, pos * 211, 848, 206, MobileStyle.PAPER, 24)
+		box(card, 10, 204, 821, 2, "e7dfd7", 1)
+		box(card, 11, 26, 142, 142, ["fff3cd", "dcf4ff", "ffe1ec", "f0e2ff"][pos % 4], 46)
+		icon(card, item.icon if item else j + 9, 20, 35, 124)
+		var name_label = text_at(card, 164, 11, 437, 64, 43, title)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var lvl = label(card, "", 174, 72, 413, 49, 34, "536883")
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var stats = label(card, "", 174, 119, 425, 66, 34, "194581")
 		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var buy = button(card, 596, 29, 245, 133, MINT, purchase.bind(j), 36, 0, 8)
-		label(buy, tr2("Купить", "Buy"), 0, 5, 245, 54, 36, WHITE, 5)
+		buy.mouse_filter = MOUSE_FILTER_PASS
+		var verb = label(buy, tr2("Купить", "Buy"), 0, 5, 245, 54, 36, WHITE, 5)
 		var price = label(buy, "", 0, 53, 245, 70, 40, WHITE, 6)
-		shop_lines.append([lvl, stats, buy, price, null])
+		shop_lines.append([lvl, stats, buy, price, null, verb])
 	refresh_shop()
 
 
 func buy_mode(amount):
+	var y = store_scroll.scroll_vertical
 	mode = amount
 	open(0)
+	store_scroll.set_deferred("scroll_vertical", y)
 
 
 func refresh_shop():
-	var snapshot = [game.money.pack(), state.levels.duplicate(), mode]
+	var snapshot = [
+		game.money.pack(), state.levels.duplicate(), state.extras.duplicate(), mode, state.level
+	]
 	if quote_key == snapshot:
 		return
 	quote_key = snapshot
+	for key in game.U.EXTRA:
+		if state.level >= game.U.EXTRA[key].at and not key in sku:
+			buy_mode(mode)
+			return
 	fit(shop_balance, tr2("Баланс    ", "Balance    ") + game.money.fmt(), 52)
-	for i in shop_lines.size():
-		var line = shop_lines[i]
+	for pos in shop_lines.size():
+		var line = shop_lines[pos]
+		var i = sku[pos]
 		var q = game.quote(i, mode)
-		var cost = q.cost
-		var rich = q.ok
-		if line[4] == [state.levels, rich, q.n]:
+		var n = q.level - q.n
+		var capped = i is String and n >= game.U.EXTRA[i].cap
+		var effect = game.benefit(i)
+		var signature = [n, q.ok, q.n, effect]
+		if line[4] == signature:
 			continue
-		line[4] = [state.levels.duplicate(), rich, q.n]
-		fit(line[0], tr2("Ур. ", "Lv. ") + "%d » %d  (+%d)" % [state.levels[i], q.level, q.n], 34)
-		var unit = [tr2(" за тап", " /tap"), tr2("/с", "/s"), "", "", ""][i]
-		fit(line[1], game.benefit(i) + " » " + game.benefit(i, q.n) + unit, 35)
-		availability(line[2], rich, 36)
-		fit(line[3], cost.fmt() if q.n else "—", 43)
+		line[4] = signature
+		fit(line[0], tr2("Ур. ", "Lv. ") + str(n) + ("  +%d" % q.n if q.n else ""), 36)
+		var unit = (
+			tr2(" за тап", " /tap")
+			if i is int and i == 0
+			else tr2("/с", "/s") if i is int and i == 1 else ""
+		)
+		if str(i) == "jubilee":
+			unit = tr2(" / 100", " / 100")
+		fit(line[1], effect + (" » " + game.benefit(i, q.n) if q.n else "") + unit, 38)
+		availability(line[2], q.ok, 36)
+		line[5].visible = not capped
+		line[3].position.y = 30 if capped else 53
+		fit(line[3], tr2("Макс.", "Max.") if capped else q.cost.fmt() if q.n else "—", 43)
 
 
 func text_at(p, x, y, w, h, sz, s, col = INK):

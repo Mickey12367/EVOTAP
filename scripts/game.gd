@@ -14,7 +14,11 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var state = {
-	"version": 5,
+	"version": 6,
+	"legacy_bank": 0.,
+	"extras": {},
+	"hundred_count": 0,
+	"last_limit": 14400,
 	"level": 1,
 	"xp": 0,
 	"claimed": [],
@@ -70,7 +74,38 @@ func _init(show = false, fresh = false):
 	pets = preload("res://scripts/kennel.gd").new(self)
 
 
+func extra(key):
+	return int(state.extras.get(key, 0))
+
+
+func grace(n = extra("reserve")):
+	return (R.GRACE + n * U.EXTRA.reserve.step) * pets.factor("grace")
+
+
+func critical_power(n = extra("impact")):
+	return (R.POWER + n * U.EXTRA.impact.step) * pets.factor("power")
+
+
+func offline_limit(n = extra("shift")):
+	return U.BASE_LIMIT + n * U.EXTRA.shift.step
+
+
+func hundred(n = extra("jubilee")):
+	return 0 if n == 0 else U.EXTRA.jubilee.first + (n - 1) * U.EXTRA.jubilee.step
+
+
+func rabbit_percent(value):
+	# Old effect as a percentage of passive income with the permanent contribution.
+	return value * maxf(R.RABBIT_SHARE, state.legacy_bank / (1. + state.legacy_bank))
+
+
+func bank_factor(modifiers = pets.mods):
+	return (1. + state.legacy_bank) * (1. + rabbit_percent(modifiers.get("bank", 0)) * .01)
+
+
 func price(i):
+	if i is String:
+		return U.extra_cost(self, i, 1)
 	return U.price(i, int(state.levels[i])).mul(discount())
 
 
@@ -94,9 +129,7 @@ func tap(levels = state.levels):
 
 func passive(levels = state.levels):
 	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
-	return boost(levels).mul(
-		N.new(raw * (1 + R.BANK * levels[2] * pets.factor("bank")) * pets.factor("passive"))
-	)
+	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive")))
 
 
 func earn(v):
@@ -116,6 +149,9 @@ func combo():
 	)
 
 
+var milestone = false
+
+
 func hit(r = randf()):
 	streak += 1
 	idle = 0
@@ -127,9 +163,15 @@ func hit(r = randf()):
 	if state.taps >= 4:
 		state.tutorial = true
 	pets.xp("crit" if crit else "tap")
-	var v = tap().mul(N.new(combo() * (R.POWER * pets.factor("power") if crit else 1)))
+	var v = tap().mul(N.new(combo() * (critical_power() if crit else 1)))
 	if pets.mods.has("double") and randf() < pets.mods.double * .01:
 		v = v.mul(N.new(2))
+	milestone = false
+	if extra("jubilee"):
+		state.hundred_count = (state.hundred_count + 1) % U.INTERVAL
+		milestone = state.hundred_count == 0
+		if milestone:
+			v = v.add(tap().mul(N.new(hundred())))
 	earn(v)
 	return v
 
@@ -137,7 +179,7 @@ func hit(r = randf()):
 func tick(dt):
 	state.playtime += dt
 	idle += dt
-	if idle > R.GRACE * pets.factor("grace"):
+	if idle > grace():
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
 	fraction += dt
 	if fraction >= 1:
@@ -200,12 +242,15 @@ func spend(cost):
 
 
 func buy(i, mode = 1):
-	if i < 0 or i >= 5 or not mode in U.MODES:
+	if not U.valid(i) or not mode in U.MODES:
 		return false
 	var q = quote(i, mode)
 	if not q.ok or not spend(q.cost):
 		return false
-	state.levels[i] = q.level
+	if i is String:
+		state.extras[i] = q.level
+	else:
+		state.levels[i] = q.level
 	pets.xp("upgrade", q.n)
 	save()
 	return true
@@ -282,7 +327,7 @@ func gift():
 	return true
 
 
-var PATH = "user://evotap"
+var PATH = "user://preview30rc5"
 
 
 func save():
@@ -299,6 +344,9 @@ func rebirth(factor):
 	state.global = N.unpack(state.global).mul(factor).pack()
 	money = N.new()
 	state.levels = [0, 0, 0, 0, 0]
+	state.legacy_bank = 0.
+	state.extras = {}
+	state.hundred_count = 0
 	save()
 
 
@@ -306,7 +354,13 @@ func transition(index, bonus):
 	if index < 0 or index >= R.WORLDS.size() or index == state.world:
 		return
 	state.worlds[str(int(state.world))] = [
-		money.pack(), total.pack(), state.levels.duplicate(), state.stage
+		money.pack(),
+		total.pack(),
+		state.levels.duplicate(),
+		state.stage,
+		state.legacy_bank,
+		state.extras.duplicate(),
+		state.hundred_count
 	]
 	var key = str(index)
 	if not state.worlds.has(key):
@@ -318,11 +372,29 @@ func transition(index, bonus):
 	total = N.unpack(snapshot[1])
 	state.levels = snapshot[2].duplicate()
 	state.stage = snapshot[3]
+	state.legacy_bank = snapshot[4] if snapshot.size() > 4 else R.BANK * state.levels[2]
+	state.extras = snapshot[5].duplicate() if snapshot.size() > 5 else {}
+	state.hundred_count = int(snapshot[6]) if snapshot.size() > 6 else 0
 	save()
 
 
 # Project the next level without mutating inventory, currency or save data.
 func benefit(i, increment = 0):
+	if i is String:
+		var n = extra(i) + increment
+		var point = "." if state.en else ","
+		match i:
+			"reserve":
+				return String.num(grace(n), 4).replace(".", point) + (" s" if state.en else " с")
+			"impact":
+				return "×" + String.num(critical_power(n), 4).trim_suffix(".0").replace(".", point)
+			"jubilee":
+				return "+%d" % hundred(n) + (" taps" if state.en else " тап.")
+			"shift":
+				return (
+					String.num(offline_limit(n) / 3600., 1).trim_suffix(".0").replace(".", point)
+					+ (" h" if state.en else " ч")
+				)
 	var levels = state.levels.duplicate()
 	levels[i] += increment
 	match i:
@@ -330,8 +402,6 @@ func benefit(i, increment = 0):
 			return tap(levels).fmt()
 		1:
 			return passive(levels).fmt()
-		2:
-			return "+%d%%" % roundi(levels[2] * R.BANK * 100)
 		3:
 			return "%d%%" % roundi(100 * crit_chance(levels))
 		_:
@@ -352,15 +422,7 @@ func team_bonus():
 
 
 func team_factor():
-	return boost().mul(
-		N.new(
-			(
-				(1 + R.BANK * state.levels[2] * pets.factor("bank"))
-				* pets.factor("passive")
-				* pets.factor("team")
-			)
-		)
-	)
+	return boost().mul(N.new(bank_factor() * pets.factor("passive") * pets.factor("team")))
 
 
 func team_base():
