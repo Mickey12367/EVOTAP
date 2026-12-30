@@ -21,7 +21,14 @@ var page = -1
 var footer
 var portal
 var backdrop
+var next_row
+var next_fill
+var next_label
+var next_xp
 var shop_lines = []
+var unlock_note
+var pending_views = {}
+var preview_ms = 0.
 var shop_balance
 var rarity_badges = []
 var volume
@@ -448,6 +455,12 @@ func refresh():
 	if state.level > shown_level:
 		ring.pulse = 1.
 		ring.display = 0.
+		var opened = []
+		for key in game.U.EXTRA:
+			if shown_level < game.U.EXTRA[key].at and state.level >= game.U.EXTRA[key].at:
+				opened.append(key)
+		if opened:
+			announce_extra(opened)
 		shown_level = state.level
 		flash(tr2("Новый уровень! %d · Награда", "Level up! %d · Reward") % state.level)
 		var unlocked = C.available_at(state.level)
@@ -512,6 +525,8 @@ var meter_goal = 0.
 
 
 func animate(dt):
+	if page == 0:
+		check_stock_views()
 	var t = Time.get_ticks_msec() * .002
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
 	if tutorial.visible:
@@ -623,6 +638,7 @@ func open(i, requested_tab = -1):
 	if controller.perf.running and i != 2:
 		return
 	rarity_badges.clear()
+	pending_views.clear()
 	shop_lines.clear()
 	quote_key = []
 	if requested_tab >= 0:
@@ -816,6 +832,52 @@ var store_scroll
 var sku = []
 
 
+func announce_extra(keys):
+	if is_instance_valid(unlock_note):
+		unlock_note.queue_free()
+	var note = button(self, 78, 20, 924, 125, BLUE, jump_extra.bind(keys[0]), 32)
+	unlock_note = note
+	note.z_index = 80
+	var titles = keys.map(func(key): return game.U.EXTRA[key].title[int(state.en)])
+	text_at(note, 10, 4, 904, 54, 35, tr2("Открыто улучшение", "Upgrade unlocked"), WHITE)
+	text_at(note, 10, 53, 904, 64, 42, " · ".join(titles), WHITE)
+	note.create_tween().tween_callback(note.queue_free).set_delay(4.)
+
+
+func jump_extra(key):
+	if is_instance_valid(unlock_note):
+		unlock_note.queue_free()
+	if page != 0:
+		open(0)
+	if page == 0 and key in sku:
+		var target = store_scroll
+		await get_tree().process_frame
+		if is_instance_valid(target) and target == store_scroll:
+			target.scroll_vertical = maxi(0, sku.find(key) * 211 - 230)
+
+
+func next_upgrade():
+	var start = 1
+	for key in game.U.EXTRA:
+		var item = game.U.EXTRA[key]
+		if state.level >= item.at:
+			start = item.at
+			continue
+		var goal = 0
+		var done = state.xp
+		for lv in range(start, item.at):
+			goal += P.need(lv)
+			if lv < state.level:
+				done += P.need(lv)
+		fit(next_label, tr2("Ур. ", "Lv. ") + str(item.at) + " · " + item.title[int(state.en)], 39)
+		fit(next_xp, tr2("Ещё ", "Need ") + str(goal - done) + " XP", 34)
+		next_fill.size.x = 746. * done / goal
+		return
+	next_row.hide()
+	store_scroll.position.y = 422
+	store_scroll.size.y = 1070
+
+
 func shop():
 	var wallet = box(popup, 50, 189, 850, 96, INK, 42)
 	icon(wallet, 16, 22, 7, 84)
@@ -832,15 +894,29 @@ func shop():
 			buy_mode.bind(amount),
 			BLUE if amount == mode else "83a2c2"
 		)
-	store_scroll = place(popup, ScrollContainer.new(), 38, 422, 875, 1070)
+	next_row = box(popup, 50, 413, 850, 102, "e8eef5", 24)
+	box(next_row, 32, 22, 38, 44, INK, 19)
+	box(next_row, 40, 30, 22, 30, "e8eef5", 11)
+	box(next_row, 24, 44, 54, 38, INK, 8)
+	next_label = label(next_row, "", 88, 2, 482, 62, 39, INK)
+	next_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	next_xp = label(next_row, "", 570, 2, 269, 62, 34, "385779")
+	box(next_row, 90, 70, 746, 14, "c6d4e4", 7)
+	next_fill = clipped_fill(next_row, 90, 70, 746, 14, BLUE)
+	store_scroll = place(popup, ScrollContainer.new(), 38, 526, 875, 966)
 	store_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	store_scroll.mouse_filter = MOUSE_FILTER_STOP
 	var list = Control.new()
 	list.mouse_filter = MOUSE_FILTER_PASS
 	store_scroll.add_child(list)
 	sku = game.U.BASE.duplicate()
+	refresh_shop()
+
+
+func append_stock():
+	var list = store_scroll.get_child(0)
 	for key in game.U.EXTRA:
-		if state.level >= game.U.EXTRA[key].at:
+		if state.level >= game.U.EXTRA[key].at and key not in sku:
 			sku.append(key)
 	list.custom_minimum_size = Vector2(848, sku.size() * 211)
 	var names = {
@@ -849,7 +925,7 @@ func shop():
 		3: tr2("Критический удар", "Critical hit"),
 		4: tr2("Усилитель дохода", "Income boost")
 	}
-	for pos in sku.size():
+	for pos in range(shop_lines.size(), sku.size()):
 		var j = sku[pos]
 		var item = game.U.EXTRA.get(j)
 		var title = item.title[int(state.en)] if item else names[j]
@@ -868,7 +944,23 @@ func shop():
 		var verb = label(buy, tr2("Купить", "Buy"), 0, 5, 245, 54, 36, WHITE, 5)
 		var price = label(buy, "", 0, 53, 245, 70, 40, WHITE, 6)
 		shop_lines.append([lvl, stats, buy, price, null, verb])
-	refresh_shop()
+		if item and j not in state.seen_extras:
+			var tag = label(card, tr2("Новое", "New"), 426, 73, 145, 48, 33, "007650")
+			pending_views[j] = tag
+
+
+func check_stock_views():
+	if pending_views.is_empty() or not is_instance_valid(store_scroll):
+		return
+	for key in pending_views.keys():
+		var tag = pending_views[key]
+		if not is_instance_valid(tag):
+			pending_views.erase(key)
+		elif store_scroll.get_global_rect().encloses(tag.get_global_rect()):
+			state.seen_extras.append(key)
+			tag.create_tween().tween_callback(tag.hide).set_delay(1.6)
+			pending_views.erase(key)
+			game.save()
 
 
 func buy_mode(amount):
@@ -880,15 +972,22 @@ func buy_mode(amount):
 
 func refresh_shop():
 	var snapshot = [
-		game.money.pack(), state.levels.duplicate(), state.extras.duplicate(), mode, state.level
+		game.money.pack(),
+		state.levels.duplicate(),
+		state.extras.duplicate(),
+		mode,
+		state.level,
+		state.xp
 	]
 	if quote_key == snapshot:
 		return
+	var changed = quote_key.is_empty() or quote_key[4] != state.level
+	var xp_changed = changed or quote_key[5] != state.xp
 	quote_key = snapshot
-	for key in game.U.EXTRA:
-		if state.level >= game.U.EXTRA[key].at and not key in sku:
-			buy_mode(mode)
-			return
+	if xp_changed:
+		next_upgrade()
+	if changed:
+		append_stock()
 	fit(shop_balance, tr2("Баланс    ", "Balance    ") + game.money.fmt(), 52)
 	for pos in shop_lines.size():
 		var line = shop_lines[pos]
@@ -1112,7 +1211,24 @@ func select_pet(id):
 	open(11)
 
 
+func show_rendered(view, image, placeholder, started):
+	# A transparent TextureRect cannot drive UPDATE_WHEN_VISIBLE.
+	await RenderingServer.frame_pre_draw
+	await RenderingServer.frame_post_draw
+	if (
+		not is_instance_valid(view)
+		or not is_instance_valid(preview)
+		or preview.get_viewport() != view
+	):
+		return
+	preview_ms = (Time.get_ticks_usec() - started) / 1000.
+	image.modulate.a = 1
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	placeholder.queue_free()
+
+
 func inspect_pet():
+	var started = Time.get_ticks_usec()
 	var id = focus_id
 	var panel = box(popup, 57, 184, 836, 475, "b3d3e2", 40)
 	var placeholder = picture(panel, "portrait%d" % id, 202, 20, 434, 434)
@@ -1142,18 +1258,8 @@ func inspect_pet():
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture = view.get_texture()
 	image.modulate.a = 0
-	RenderingServer.frame_post_draw.connect(
-		func():
-			if (
-				is_instance_valid(placeholder)
-				and placeholder.is_inside_tree()
-				and is_instance_valid(image)
-				and focus_id == id
-			):
-				image.modulate.a = 1
-				placeholder.queue_free(),
-		CONNECT_ONE_SHOT
-	)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	show_rendered(view, image, placeholder, started)
 	preview.rotation.y = .56
 	var own = id in state.pets
 	var active = id in state.active
@@ -1890,7 +1996,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.3.0 RC5", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.3.0 RC6", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

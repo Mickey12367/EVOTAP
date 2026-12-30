@@ -17,6 +17,7 @@ var state = {
 	"version": 6,
 	"legacy_bank": 0.,
 	"extras": {},
+	"seen_extras": [],
 	"hundred_count": 0,
 	"last_limit": 14400,
 	"level": 1,
@@ -327,7 +328,7 @@ func gift():
 	return true
 
 
-var PATH = "user://preview30rc5"
+var PATH = "user://preview30rc6"
 
 
 func save():
