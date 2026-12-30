@@ -28,6 +28,8 @@ static func unlocked(s, k):
 static func table(k, luck, ginger):
 	var pools = [[], [], [], [], [], []]
 	for i in C.NAMES.size():
+		if i == C.BAO and k != 5:
+			continue
 		if i or ginger:
 			pools[C.RARITY[i]].append(i)
 	var weights = []

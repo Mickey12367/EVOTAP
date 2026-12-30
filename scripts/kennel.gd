@@ -5,7 +5,7 @@ const N = preload("res://scripts/big.gd")
 const SLOTS = [[1, 0], [5, 100], [10, 5000], [20, 100000], [35, 5000000]]
 const STAR = [1., 1.5, 2., 3., 5., 10.]
 const PRICE = [2, 6, 25, 120, 800, 4000]
-const CAPS = {"discount": 40, "crit": 25, "double": 35, "luck": 100, "offline": 65}
+const CAPS = {"discount": 40, "crit": 25, "double": 35, "luck": 100, "offline": 65, "journey": 10}
 const MILE = [5, 10, 15, 20, 25, 30]
 const GROW = .026
 const STAR_GROW = .18
@@ -56,9 +56,9 @@ func _init(game):
 func normalize():
 	for key in ["stars", "copies", "pet_levels"]:
 		var a = s[key]
-		while a.size() < 30:
+		while a.size() < C.NAMES.size():
 			a.append(1 if key == "pet_levels" else 0)
-		for i in 30:
+		for i in C.NAMES.size():
 			a[i] = clampi(
 				a[i],
 				1 if key == "pet_levels" else 0,
@@ -68,14 +68,17 @@ func normalize():
 		var clean = []
 		for i in s[key]:
 			if (
-				int(i) in range(31 if key == "badges" else 6 if key == "egg_seen" else 30)
+				(
+					int(i)
+					in range(31 if key == "badges" else 6 if key == "egg_seen" else C.NAMES.size())
+				)
 				and not clean.has(int(i))
 			):
 				clean.append(int(i))
 		s[key] = clean
 	for key in ["tokens", "opened", "duplicates", "frame", "scale3d", "revision", "away_secs"]:
 		s[key] = int(s[key])
-	s.active = s.active.filter(func(i): return i < 30 and i in s.pets).slice(0, 5)
+	s.active = s.active.filter(func(i): return i < C.NAMES.size() and i in s.pets).slice(0, 5)
 	s.pinned = s.pinned.filter(func(i): return i in s.active)
 	refresh()
 
@@ -336,6 +339,7 @@ func scores(ids):
 				+ m.get("combo", 0)
 				+ m.get("discount", 0)
 				+ m.get("series", 0)
+				+ m.get("journey", 0)
 			)
 		)
 	)
@@ -356,6 +360,10 @@ func best(goal):
 				top = value
 		ids.append(chosen)
 	return ids
+
+
+func offline_rate():
+	return (25. + mods.get("offline", 0)) * factor("journey")
 
 
 func away(now):

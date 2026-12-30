@@ -59,6 +59,8 @@ func _initialize():
 				"scale3d",
 				"opened"
 			]:
+				if key in ["stars","copies","pet_levels"] and expected[key].size()==30:
+					expected[key].append(1.0 if key=="pet_levels" else 0.0)
 				assert(
 					expected[key] == JSON.parse_string(JSON.stringify(g.state[key])),
 					key + str([expected[key], g.state[key]])

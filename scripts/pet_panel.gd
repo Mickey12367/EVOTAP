@@ -16,6 +16,7 @@ const LABELS = {
 	"bank": ["Пассивный доход", "Passive income"],
 	"grace": ["Длительность комбо", "Combo time"],
 	"offline": ["Офлайн", "Offline rate"],
+	"journey": ["Доход за отсутствие", "Offline earnings"],
 	"xp": ["Опыт", "Player XP"],
 	"crit": ["Крит. шанс", "Critical chance"],
 	"combo": ["Комбо от 200", "Combo from 200"],
@@ -412,9 +413,11 @@ func lock(node, x, top):
 
 
 func collection():
-	txt(root, 43, grid_y, 420, 72, t("Собрано ", "Collected ") + "%d / 30" % s.pets.size(), 44)
+	txt(root, 43, grid_y, 420, 72, t("Собрано ", "Collected ") + "%d / 31" % s.pets.size(), 44)
 	u.box(root, 65, grid_y + 81, 378, 16, "cedde6", 8)
-	u.clipped_fill(root, 65, grid_y + 81, 378, 16, MINT).size.x = 378 * s.pets.size() / 30.
+	u.clipped_fill(root, 65, grid_y + 81, 378, 16, MINT).size.x = (
+		378 * s.pets.size() / float(C.NAMES.size())
+	)
 	var prize = btn(root, 487, grid_y, 408, 116, "", go.bind(4), "eae4fa")
 	u.icon(prize, 5, 22, 12, 89)
 	txt(prize, 108, 0, 292, 116, t("Награды", "Rewards"), 42)
@@ -1279,7 +1282,7 @@ func editor():
 func demo():
 	if not g.demo:
 		return
-	wide(t("Открыть 30 питомцев и 6 яиц", "All 30 pets and six eggs"), unlock, MINT)
+	wide(t("Открыть 31 питомца и 6 яиц", "All 31 pets and six eggs"), unlock, MINT)
 	wide(t("Выбрать питомцев", "Select pets"), u.open.bind(1))
 	wide(t("5 крупных", "Five large pets"), set_team.bind([4, 25, 27, 28, 29]))
 	wide(t("5 мелких", "Five small pets"), set_team.bind([2, 6, 8, 9, 10]))
@@ -1318,7 +1321,7 @@ func simulate():
 	if not g.demo:
 		return
 	s.away_secs = 14400
-	s.away_rate = 25 + p.mods.get("offline", 0)
+	s.away_rate = p.offline_rate()
 	s.pending_pay = g.passive().mul(N.new(144 * s.away_rate)).pack()
 	u.open(16)
 
@@ -1333,7 +1336,7 @@ func force(j):
 func unlock():
 	if not g.demo:
 		return
-	s.pets = range(30)
+	s.pets = range(C.NAMES.size())
 	s.tutorial = true
 	s.cat_notice = true
 	s.slots = 5

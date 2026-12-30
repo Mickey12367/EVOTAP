@@ -1590,7 +1590,7 @@ func profile():
 			261,
 			64,
 			47,
-			[game.total.fmt(), str(state.peak), "%d / 30" % state.pets.size()][j]
+			[game.total.fmt(), str(state.peak), "%d / 31" % state.pets.size()][j]
 		)
 	var city = box(popup, 49, 1073, 849, 141, "e4edf5", 32)
 	city.clip_children = CLIP_CHILDREN_ONLY

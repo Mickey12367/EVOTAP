@@ -1,5 +1,6 @@
 extends RefCounted
 # Permanent save IDs. Append only. Values in percent.
+const BAO = 30
 const MESH = [
 	"ginger",
 	"corgi",
@@ -30,7 +31,8 @@ const MESH = [
 	"north",
 	"bagheera",
 	"shere",
-	"everest"
+	"everest",
+	"bao"
 ]
 const NAMES = [
 	["Рыжик", "Ginger"],
@@ -62,7 +64,8 @@ const NAMES = [
 	["Север", "North"],
 	["Багира", "Bagheera"],
 	["Шерхан", "Shere"],
-	["Эверест", "Everest"]
+	["Эверест", "Everest"],
+	["Бао", "Bao"]
 ]
 const BREEDS = [
 	["Дворовый кот", "Domestic tabby"],
@@ -94,13 +97,14 @@ const BREEDS = [
 	["Евразийская рысь", "Eurasian lynx"],
 	["Чёрный леопард", "Black leopard"],
 	["Белый тигр", "White Bengal tiger"],
-	["Снежный барс", "Snow leopard"]
+	["Снежный барс", "Snow leopard"],
+	["Панда-путешественник", "Travelling panda"]
 ]
 const RARITY = [
-	0, 1, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5
+	0, 1, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5
 ]
 const RIG = [
-	0, 1, 2, 3, 4, 4, 2, 0, 2, 2, 2, 0, 3, 1, 4, 1, 0, 4, 0, 3, 4, 4, 4, 4, 0, 4, 0, 0, 0, 0
+	0, 1, 2, 3, 4, 4, 2, 0, 2, 2, 2, 0, 3, 1, 4, 1, 0, 4, 0, 3, 4, 4, 4, 4, 0, 4, 0, 0, 0, 0, 0
 ]
 const BASE = [
 	0.05,
@@ -132,7 +136,8 @@ const BASE = [
 	0.33,
 	0.35,
 	0.55,
-	0.5
+	0.5,
+	.5
 ]
 const SKILL = [
 	"passive",
@@ -164,7 +169,8 @@ const SKILL = [
 	"peers",
 	"all",
 	"all",
-	"luck"
+	"luck",
+	"journey"
 ]
 const POWER = [
 	4,
@@ -196,7 +202,8 @@ const POWER = [
 	50,
 	23,
 	38,
-	40
+	40,
+	10
 ]
 const SIZE = [
 	1.0,
@@ -228,7 +235,8 @@ const SIZE = [
 	1.2,
 	1.2,
 	1.27,
-	1.19
+	1.19,
+	.92
 ]
 const SPEED = [
 	0.71,
@@ -260,7 +268,8 @@ const SPEED = [
 	0.78,
 	0.72,
 	0.64,
-	0.68
+	0.68,
+	.58
 ]
 const RADIUS = [
 	0.89,
@@ -292,7 +301,8 @@ const RADIUS = [
 	1.08,
 	1.13,
 	1.15,
-	1.13
+	1.13,
+	.86
 ]
 const COST = 5
 const MAX_PET_LEVEL = 50

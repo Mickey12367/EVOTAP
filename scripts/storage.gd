@@ -113,7 +113,7 @@ static func save(g):
 		return g.demo
 	g.state.last_limit = g.offline_limit()
 	g.state.last_income = g.passive().pack()
-	g.state.last_eff = 25. + g.pets.mods.get("offline", 0)
+	g.state.last_eff = g.pets.offline_rate()
 	g.state.last = Time.get_unix_time_from_system()
 	g.state.money = g.money.pack()
 	g.state.total = g.total.pack()

@@ -21,6 +21,6 @@ func _initialize():
 			assert(abs(bins[j] - p * 1e6) <= 5 * sqrt(1e6 * p * (1 - p)))
 			if p == 0:
 				assert(high.weights[j] == 0)
-	assert(seen.size() == 30)
+	assert(seen.size() == E.C.NAMES.size())
 	print("DRAW PASS")
 	quit()
