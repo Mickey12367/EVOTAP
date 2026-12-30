@@ -82,7 +82,8 @@ func title(i):
 			"Открытие",
 			"С возвращением!",
 			"Мой образ",
-			"Мир питомцев"
+			"Мир питомцев",
+			"Авторы"
 		],
 		[
 			"Shop",
@@ -103,7 +104,8 @@ func title(i):
 			"Hatch",
 			"Welcome back!",
 			"Appearance",
-			"Pet World"
+			"Pet World",
+			"Credits"
 		]
 	)[i]
 
@@ -689,6 +691,7 @@ func open(i, requested_tab = -1):
 		1490,
 		812,
 		1530,
+		1530,
 		1530
 	][i]
 	popup = box(self, 65, 0, 950, modal_height, MobileStyle.PAPER, 56, 4, 16)
@@ -696,7 +699,7 @@ func open(i, requested_tab = -1):
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, MobileStyle.PAPER, 39)
-	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
+	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1, 8][i], 22, 11, 113)
 	popup_title = label(header, "", 136, 0, 627, 128, 60, INK)
 	fit(popup_title, title(i), 60)
 	box(popup, 55, 164, 840, 3, "e8e4de", 1)
@@ -803,6 +806,9 @@ func open(i, requested_tab = -1):
 			)
 			if game.demo:
 				row(title(12), open.bind(12), MINT)
+			row(title(19), open.bind(19))
+		19:
+			credits()
 		5:
 			box(popup, 305, 195, 340, 340, "ffdc47", 170, 10, 7)
 			icon(popup, 5, 337, 228, 276)
@@ -1723,7 +1729,7 @@ const PetRig = preload("res://scripts/animal.gd")
 
 func compare_models(old):
 	if game.demo:
-		PetRig.compare_rc4 = old
+		PetRig.compare_rc7 = old
 		demo_team([0, 3, 4])
 
 
@@ -1754,9 +1760,9 @@ func demo_panel():
 			row_y,
 			212,
 			80,
-			"RC4" if i == 0 else "RC8",
+			"RC7" if i == 0 else "RC8",
 			compare_models.bind(i == 0),
-			MINT if PetRig.compare_rc4 == (i == 0) else BLUE
+			MINT if PetRig.compare_rc7 == (i == 0) else BLUE
 		)
 	row_y += 96
 	for n in 6:
@@ -2191,3 +2197,25 @@ func suite_panel():
 		tr2("Кадры JSON", "JSON frames"),
 		func(): field.text = JSON.stringify(suite.reports)
 	)
+
+func credits():
+	var view = place(popup, ScrollContainer.new(), 45, 202, 862, 1260)
+	view.mouse_filter = MOUSE_FILTER_STOP
+	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list = VBoxContainer.new()
+	list.custom_minimum_size.x = 822
+	list.add_theme_constant_override("separation", 38)
+	view.add_child(list)
+	var intro = tr2(
+		"Модели питомцев · EVOTAP\nАдаптация геометрии, окраса, скелетов и движений. OrangeTabby служил образцом окраса.",
+		"EVOTAP pet models\nAdapted geometry, coats, rigs and motion. OrangeTabby was a coat reference."
+	)
+	for item in [intro] + preload("res://scripts/credits8.gd").ITEMS:
+		var line = Label.new()
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = 818
+		line.add_theme_font_override("font", F)
+		line.add_theme_font_size_override("font_size", 39)
+		line.add_theme_color_override("font_color", Color(INK))
+		line.text = item
+		list.add_child(line)

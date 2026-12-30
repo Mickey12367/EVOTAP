@@ -111,6 +111,7 @@ def export(name,field):
     scene.frame_end = 33
     b.context.preferences.filepaths.save_version=0
     b.ops.wm.save_as_mainfile(filepath=str(out/"art/blender"/(name+".blend")), compress=True)
-for key in sys.argv[sys.argv.index('--')+1:]:
-    for field in [False,True]:
-        export(key,field)
+if __name__=="__main__":
+    for key in sys.argv[sys.argv.index('--')+1:]:
+        for field in [False,True]:
+            export(key,field)

@@ -46,6 +46,7 @@ func run():
 				a.clock = .3 + j / 24.
 				a.stride = 1 if j > 0 else 0
 				a.step_phase = .24
+				a.planted.clear()
 				a.rotation.y = [.6, 0., PI * .5, -.87][j]
 				a.pose()
 			cam.position = a.position + Vector3(0, setup[1], 0) + cam.basis.z * 6

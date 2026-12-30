@@ -4,7 +4,7 @@ enum { IDLE, WALK, SIT, LIE_DOWN, REST, SLEEP, LOOK_AROUND, GROOM, PLAY, INTERAC
 const DUR = [
 	[3, 10], [3, 12], [5, 20], [1, 1.35], [10, 30], [20, 60], [3, 6], [3, 7], [3, 6], [3, 6], [2, 9]
 ]
-static var compare_rc4 = false
+static var compare_rc7 = false
 const SCULPTS = [0, 3, 4, 7, 11, 12, 24]
 var rig_id
 var id
@@ -48,7 +48,7 @@ func setup(species, mat, index = 0, detail = false):
 	rng.seed = randi() + index * 123
 	clock = rng.randf_range(0, 6)
 	remain = rng.randf_range(3., 9.)
-	var directory = "res://assets/rc4/" if compare_rc4 and id in SCULPTS else "res://assets/"
+	var directory = "res://assets/rc7/" if compare_rc7 and id in [0,3,4] else "res://assets/"
 	var model = load(directory + C.MESH[id] + ("_detail" if detail else "") + ".glb").instantiate()
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -304,6 +304,21 @@ func pose():
 		sniff -= .38 * maxf(0., sin(clock * .57)) ** 4
 	if id == 22:
 		glance += .32 * sin(clock * 2.7)
+	# Species accents are driven by the local behaviour clock, never input.
+	if state == LOOK_AROUND or state == IDLE:
+		match id:
+			3, 12:
+				glance *= .57
+			16:
+				sniff += .22 * maxf(0., sin(clock * 2.8))
+				glance += .19 * sin(clock * 3.2)
+			17:
+				sniff -= .26 * maxf(0., sin(clock * .9))
+			21:
+				sniff += .44 * pow(maxf(0., sin(clock * 1.14)), 3.)
+			26, 27, 28, 29:
+				glance = .27 * sin(clock * .77)
+				sniff -= .083 * sin(clock * .86)
 	var tuck = (.31 if ham else .54) * rest
 	var reach = groom * (.688 + .19 * pulse)
 	var rear = play * .05 if not ham else groom * .61
@@ -334,11 +349,12 @@ func pose():
 	var blink = sleep or sin(clock * 1.73) > .996
 	for side in ["L", "R"]:
 		var sign_side = 1. if side == "R" else -1.
+		var listen = .12 * sin(clock * 3.3 + sign_side) if id in [6, 21, 26] and state == LOOK_AROUND else 0.
 		sk.set_bone_pose_scale(bone["Eye" + side], Vector3(1, .085 if blink else 1., 1.))
 		bend(
 			"Ear" + side,
 			.134 * maxf(0., sin(clock * 4.3 + sign_side)) ** 8,
-			.094 * breathe * sign_side
+			.094 * breathe * sign_side + listen
 		)
 		for prefix in ["Fore", "Hind"]:
 			var front = prefix == "Fore"
@@ -383,6 +399,10 @@ func pose():
 			else:
 				planted.erase(foot)
 	var wag = sin(clock * (5.6 if dog else 1.64)) * (.103 if sleep else .29 if dog else .157)
+	if id == 10:
+		wag = .105 * sin(clock * 3.4)
+	if id in [21, 26]:
+		wag *= .4
 	for i in 4:
 		bend("Tail" + str(i), .064 * sin(clock + i * .44), .17 + wag + .295 * rest)
 	if dog and bone.has("Tongue"):
