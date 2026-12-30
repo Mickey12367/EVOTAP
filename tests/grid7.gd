@@ -17,6 +17,9 @@ func run():
 	m.apply_settings()
 	await process_frame
 	for n in [0, 1, 15, 31]:
+		var arg = OS.get_cmdline_user_args()[-1]
+		if arg.is_valid_int() and int(arg) != n:
+			continue
 		s.pets = range(n)
 		m.set_team([])
 		for variant in ["full", "blank", "first"]:

@@ -170,6 +170,16 @@ func choose(team):
 		)
 
 
+func cycle_distance():
+	if id == C.BAO:
+		return .54
+	if id in [15, 16]:
+		return .60 if id == 15 else .64
+	if id in [5, 22]:
+		return 1.05
+	return [.82, .645, .325, .78, 1.16][rig_id]
+
+
 func advance(dt, team, tier):
 	remain -= dt
 	clock += dt
@@ -183,7 +193,9 @@ func advance(dt, team, tier):
 		rotation.y = rotate_toward(rotation.y, facing, dt * (3.25 if rig_id == 2 else 2.27))
 	turn = angle_difference(yaw, rotation.y)
 	if absf(turn) > .0001:
-		step_phase += absf(turn) * [.99, 1.31, 1.15, .99, .87][rig_id]
+		# Long torsos and short legs need a smaller turning arc per contact.
+		var cadence = [1.32, 2.03, 1.42, 1.23, 1.23][rig_id]
+		step_phase += absf(turn) * (2.12 if id == 16 else cadence)
 	var ds = 0.
 	if walking and absf(angle_difference(rotation.y, facing)) < .09:
 		var cap = C.SPEED[id] * (1.78 if state in [PLAY, ARRIVE] else 1.)
@@ -193,9 +205,7 @@ func advance(dt, team, tier):
 		if state == ARRIVE or clear_at(next, team):
 			position.x = next.x
 			position.z = next.y
-			step_phase += (
-				ds / (scale.x * (.54 if id == C.BAO else [.82, .645, .325, .78, 1.16][rig_id]))
-			)
+			step_phase += ds / (scale.x * cycle_distance())
 			if diff.length() < .046:
 				if state == ARRIVE and aim.y < 0:
 					aim = Vector2(0, 1.64)
@@ -253,8 +263,17 @@ func traveller():
 		var at = sk.get_bone_rest(leg).origin
 		var foot = sk.get_bone_rest(ankle).origin
 		var angle = -.26 * walk
-		var reach = .135 * stride * (1. - 2. * acos(clampf(cos(theta), -1., 1.)) / PI)
+		var step = 1. if speed > 0. and state in [WALK, PLAY, ARRIVE] else stride
+		var reach = .135 * step * (1. - 2. * acos(clampf(cos(theta), -1., 1.)) / PI)
 		var delta = Vector3(0, .075 * lift, reach)
+		if absf(turn) > .0001:
+			delta.z *= .18
+		if sin(theta) >= 0. and stride > .15:
+			if not planted.has(ankle):
+				planted[ankle] = transform * (body_origin + at + foot + delta)
+			delta = (transform.affine_inverse() * planted[ankle] - body_origin - at - foot).limit_length(.16)
+		else:
+			planted.erase(ankle)
 		bend("Leg" + side, angle)
 		sk.set_bone_pose_position(ankle, Basis(Vector3.RIGHT, -angle) * (foot + delta * .86))
 		bend("Foot" + side, -angle + .1 * lift)
@@ -341,7 +360,7 @@ func pose():
 				reach += groom * .22 * sin(clock * 11)
 			var reach_lift = reach if (ham and front or side == "L" and front != dog) else 0.
 			var fold = rest * .98 + (.93 if not front else -.18) * sit + lift * .43
-			var theta = swing * stride * [.82, .645, .325, .78, 1.16][rig_id] * .5 / body_origin.y
+			var theta = swing * stride * cycle_distance() * .5 / body_origin.y
 			var bend_upper = theta * (.23 if absf(turn) > .0001 else 1.) - fold - .96 * reach_lift
 			bend(limb, bend_upper, 0., sign_side * .12 * rest)
 			bend("Shin" + limb, fold * 1.78 - .907 * reach_lift)
@@ -349,7 +368,9 @@ func pose():
 			var foot = bone["Foot" + limb]
 			var origin = sk.get_bone_rest(foot).origin
 			sk.set_bone_pose_position(foot, origin)
-			if phase < .5 and stride > .15 and groom + rest + sit < .03:
+			# A hopping rabbit has no planted foot during the airborne arc.
+			var airborne = id == 6 and position.y > ground_y + .022
+			if not airborne and phase < .5 and stride > .15 and groom + rest + sit < .03:
 				var shin = sk.get_bone_global_pose(bone["Shin" + limb])
 				if not planted.has(foot):
 					var pos = shin * origin

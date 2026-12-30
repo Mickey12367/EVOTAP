@@ -37,7 +37,7 @@ func run():
 			a.stride = 1 if film or j > 0 else 0
 			a.step_phase = j / 21. if film else .24
 			a.rotation.y = PI * .5 * smoothstep(18, 44, j) if film else [.6, 0., PI * .5, -.87][j]
-			a.position += a.basis.z / 21. * [.82, .645, .325, .78, 1.16][a.rig_id]
+			a.position += a.basis.z / 21. * a.cycle_distance()
 			a.pose()
 			cam.position = a.position + Vector3(0, setup[1], 0) + cam.basis.z * 6
 			await process_frame
