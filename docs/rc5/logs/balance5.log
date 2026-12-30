@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+active=true extras=false seconds=20121 stage=15 level=29 first={  } upgrades={  }
+active=true extras=true seconds=16578 stage=15 level=27 first={ "reserve": 120, "impact": 360, "jubilee": 1320, "shift": 3780 } upgrades={ "reserve": 10, "impact": 15, "jubilee": 10, "shift": 8 }
+active=false extras=false seconds=535200 stage=15 level=7 first={  } upgrades={  }
+active=false extras=true seconds=535830 stage=15 level=7 first={ "reserve": 180, "impact": 7740 } upgrades={ "reserve": 10, "impact": 15 }
