@@ -15,6 +15,8 @@ func run():
 	cam.environment.background_color = Color("dfedf4")
 	cam.rotation.x = -.11
 	var film = "film" in OS.get_cmdline_user_args()
+	var baseline = "baseline" in OS.get_cmdline_user_args()
+	load("res://scripts/animal.gd").compare_rc7 = baseline
 	var pilot = "pilot" in OS.get_cmdline_user_args()
 	for id in [0, 3, 4, 30] if film or pilot else range(31):
 		var a = load("res://scripts/animal.gd").new()
@@ -53,7 +55,7 @@ func run():
 			await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(
-				(("res://build/gait%02d-%03d.jpg" if film else "res://build/pet%02d-%02d.jpg") % [id, j]), .95
+				((("res://build/oldgait%02d-%03d.jpg" if baseline else "res://build/gait%02d-%03d.jpg") if film else "res://build/pet%02d-%02d.jpg") % [id, j]), .95
 			)
 		a.free()
 	quit()
