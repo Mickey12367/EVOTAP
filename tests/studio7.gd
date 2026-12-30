@@ -32,18 +32,27 @@ func run():
 			file.close()
 		var setup = JSON.parse_string(FileAccess.get_file_as_string(lens))
 		cam.size = setup[0]
-		for j in 64 if film else 4:
-			a.clock = .3 + j / 24.
-			a.stride = 1 if film or j > 0 else 0
-			a.step_phase = j / 21. if film else .24
-			a.rotation.y = PI * .5 * smoothstep(18, 44, j) if film else [.6, 0., PI * .5, -.87][j]
-			a.position += a.basis.z / 21. * a.cycle_distance()
-			a.pose()
+		a.clock = .3
+		if film:
+			a.state = a.ARRIVE
+			a.remain = 60.
+			a.aim = Vector2(0, 30)
+		for j in 120 if film else 4:
+			if film:
+				if j == 47:
+					a.aim = a.point() + Vector2(30, 0)
+				a.advance(1. / 30., [a], 2)
+			else:
+				a.clock = .3 + j / 24.
+				a.stride = 1 if j > 0 else 0
+				a.step_phase = .24
+				a.rotation.y = [.6, 0., PI * .5, -.87][j]
+				a.pose()
 			cam.position = a.position + Vector3(0, setup[1], 0) + cam.basis.z * 6
 			await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(
-				"res://build/%s%02d-%02d.jpg" % ["film" if film else "pet", id, j], .95
+				(("res://build/gait%02d-%03d.jpg" if film else "res://build/pet%02d-%02d.jpg") % [id, j]), .95
 			)
 		a.free()
 	quit()

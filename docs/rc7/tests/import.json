@@ -1,0 +1,31 @@
+[
+  {
+    "file": "01a2c45d-6706-755f-aeab-738702d3508d.glb",
+    "status": "review",
+    "id": 30,
+    "mesh": "bao",
+    "sha256": "e6c116291ff655117fd646151545f7af1a7ea3d837de7a23b2cadce09853c826",
+    "triangles": 14978,
+    "uv": true,
+    "rigs": 0,
+    "blend": "bao-e6c116291ff6.blend"
+  },
+  {
+    "file": "bao.glb",
+    "status": "duplicate",
+    "id": 30,
+    "mesh": "bao",
+    "sha256": "e6c116291ff655117fd646151545f7af1a7ea3d837de7a23b2cadce09853c826"
+  },
+  {
+    "file": "ginger.fbx",
+    "status": "review",
+    "id": 0,
+    "mesh": "ginger",
+    "sha256": "5a83089a8673eb04cb24e0e6fc7cc4b49730cc112a968b278a3b1c2b3b56d77f",
+    "triangles": 19528,
+    "uv": true,
+    "rigs": 1,
+    "blend": "ginger-5a83089a8673.blend"
+  }
+]

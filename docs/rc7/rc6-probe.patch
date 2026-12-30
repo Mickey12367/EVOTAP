@@ -1,0 +1,23 @@
+diff --git a/scripts/pet_panel.gd b/scripts/pet_panel.gd
+index b46de09..9c4577b 100644
+--- a/scripts/pet_panel.gd
++++ b/scripts/pet_panel.gd
+@@ -414,0 +415 @@ func lock(node, x, top):
++var grid_times=[]
+@@ -453,0 +455 @@ func collection():
++	var started = Time.get_ticks_usec()
+@@ -470,0 +473,3 @@ func collection():
++	var sorted_at = Time.get_ticks_usec()
++	var images = 0
++	var probe = u.get_meta("probe","full")
+@@ -471,0 +477 @@ func collection():
++		if probe=="first" and cards.size()>=9: break
+@@ -478 +484,3 @@ func collection():
+-			u.picture(b, "portrait%d" % i, 43, 4, 179, 179)
++			var tick=Time.get_ticks_usec()
++			if probe!="blank": u.picture(b, "portrait%d" % i, 43, 4, 179, 179)
++			images+=Time.get_ticks_usec()-tick
+@@ -505,0 +514 @@ func collection():
++	var made = Time.get_ticks_usec()
+@@ -506,0 +516 @@ func collection():
++	grid_times=[sorted_at-started,made-sorted_at-images,images,Time.get_ticks_usec()-made]
