@@ -451,12 +451,14 @@ func collection():
 			cycle.bind("filter", 7),
 			"536d89"
 		)
+	var started = Time.get_ticks_usec()
 	var ids = C.visible(s.pets)
 	if not s.pets:
 		ids = ids.duplicate()
 		ids.erase(0)
 		cfg.query = ""
 		cfg.filter = 0
+		cfg.offset = 0
 	if cfg.sorting:
 		ids.sort_custom(
 			func(a, b):
@@ -468,67 +470,137 @@ func collection():
 					s.pet_levels[a] > s.pet_levels[b] if cfg.sorting == 1 else p.base(a) > p.base(b)
 				)
 		)
-	for i in ids:
-		var known = i == 0 or i in s.pets
-		var b
-		if known:
-			b = btn(body, 0, 0, 267, 322, "", inspect.bind(i), "e8f0f7")
-			u.box(b, 7, 7, 253, 182, "94b9d1", 24)
-			u.box(b, 11, 179, 245, 10, color(i), 5)
-			u.picture(b, "portrait%d" % i, 43, 4, 179, 179)
-			txt(b, 5, 188, 257, 55, nm(i), 40)
-			txt(b, 3, 245, 159, 68, t("Ур. ", "Lv. ") + str(s.pet_levels[i]), 36)
-			var star = u.place(b, TextureRect.new(), 165, 258, 41, 41)
-			star.texture = preload("res://assets/petstar.svg")
-			star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			txt(b, 209, 245, 42, 68, str(s.stars[i]), 37)
-			if i in s.active:
-				txt(
-					u.box(b, 34, 132, 199, 50, MINT, 17),
-					0,
-					0,
-					199,
-					50,
-					t("В команде", "Active"),
-					32,
-					WHITE
-				)
-			if i in s.new_pets:
-				txt(
-					u.box(b, 4, 0, 149, 51, MINT, 19), 0, 0, 149, 51, t("Новый!", "New!"), 32, WHITE
-				)
-		else:
-			b = u.box(body, 0, 0, 267, 322, "243961", 32, 5)
-			txt(b, 0, 7, 267, 164, "?", 132, "99b5dc")
-			lock(b, 108, 159)
-			txt(b, 9, 218, 249, 92, t("Закрыто", "Hidden"), 38, WHITE)
-		cards.append([b, i, known])
+	grid_times = [Time.get_ticks_usec() - started, 0, 0, 0]
+	source_ids = ids
 	filter_name(cfg.query)
+	sc.get_v_scroll_bar().value_changed.connect(scroll_grid)
 	sc.set_deferred("scroll_vertical", cfg.offset)
 
 
+var grid_times = []
+var source_ids = []
+var matches = []
+var first_row = -1
+var header = 8
+static var thumbs = {}
+
+
 func filter_name(q):
+	var stamp = Time.get_ticks_usec()
 	if q != cfg.query:
 		cfg.offset = 0
+		sc.scroll_vertical = 0
 	cfg.query = q
-	var n = 0
-	for c in cards:
-		var i = c[1]
-		c[0].visible = (
-			(q == "" or (i in s.pets and q.to_lower() in nm(i).to_lower()))
-			and (cfg.filter == 0 or (c[2] and C.RARITY[i] == cfg.filter - 1))
-		)
-		if c[0].visible:
-			c[0].position = Vector2(
-				6 + 280 * (n % 3), (136 if s.pets and u.tab == 1 else 8) + 341 * (n / 3)
-			)
-			n += 1
-	y = ceilf(n / 3.) * 341 + 136
+	header = 136 if s.pets and u.tab == 1 else 8
+	matches.clear()
+	for i in source_ids:
+		if q != "" and (not i in s.pets or not q.to_lower() in nm(i).to_lower()):
+			continue
+		if cfg.filter and ((i != 0 and not i in s.pets) or C.RARITY[i] != cfg.filter - 1):
+			continue
+		matches.append(i)
+	y = ceili(matches.size() / 3.) * 341 + 136
 	body.custom_minimum_size = Vector2(847, y + 36)
-	sc.scroll_vertical = 0
+	cfg.offset = clampi(cfg.offset, 0, maxi(0, y + 36 - int(sc.size.y)))
+	first_row = -1
+	grid_times[3] += Time.get_ticks_usec() - stamp
+	scroll_grid(cfg.offset)
+
+
+func scroll_grid(offset):
+	if root != u.popup:
+		return
+	var start = maxi(0, floori((offset - header) / 341.))
+	if start == first_row:
+		return
+	first_row = start
+	var stamp = Time.get_ticks_usec()
+	var prev = grid_times[2]
+	var count = mini(matches.size() - start * 3, 9 if u.get_meta("probe", "") == "first" else 12)
+	for slot in maxi(count, cards.size()):
+		if slot >= cards.size():
+			var button = btn(body, 0, 0, 267, 322, "", activate_cell.bind(slot), "e8f0f7")
+			button.draw.connect(draw_cell.bind(slot))
+			button.button_down.connect(arm_cell.bind(slot))
+			cards.append({"b": button, "id": -1, "armed": -1, "tex": null})
+		var cell = cards[slot]
+		var b = cell.b
+		cell.armed = -1
+		cell.tex = null
+		cell.id = -1
+		b.disabled = true
+		b.visible = slot < count
+		if not b.visible:
+			continue
+		var idx = start * 3 + slot
+		b.position = Vector2(6 + 280 * (idx % 3), header + 341 * (idx / 3))
+		var i = matches[idx]
+		if i == 0 or i in s.pets:
+			cell.id = i
+			b.disabled = false
+			if u.get_meta("probe", "") != "blank":
+				var t0 = Time.get_ticks_usec()
+				if not thumbs.has(i):
+					thumbs[i] = load("res://assets/thumbs/%d.png" % i)
+				cell.tex = thumbs[i]
+				grid_times[2] += Time.get_ticks_usec() - t0
+		b.queue_redraw()
+	grid_times[1] += Time.get_ticks_usec() - stamp - (grid_times[2] - prev)
+
+
+func arm_cell(slot):
+	cards[slot].armed = cards[slot].id
+
+
+func activate_cell(slot):
+	var cell = cards[slot]
+	if cell.id >= 0 and cell.armed == cell.id:
+		inspect(cell.id)
+
+
+func caption(b, rect, text, sz, col):
+	b.draw_string(
+		u.F,
+		rect.position + Vector2(0, rect.size.y * .5 + sz * .34),
+		text,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		rect.size.x,
+		sz,
+		Color(col)
+	)
+
+
+func draw_cell(slot):
+	var c = cards[slot]
+	var b = c.b
+	var i = c.id
+	if i < 0:
+		b.draw_style_box(u.style("243961", 32), Rect2(0, 0, 267, 322))
+		caption(b, Rect2(0, 7, 267, 164), "?", 132, "99b5dc")
+		b.draw_arc(Vector2(133, 181), 15, PI, TAU, 16, Color("9fb9dc"), 6, true)
+		b.draw_style_box(u.style("ffc957", 9), Rect2(109, 181, 48, 35))
+		caption(b, Rect2(0, 220, 267, 81), t("Закрыто", "Hidden"), 38, WHITE)
+		return
+	b.draw_style_box(u.style("94b9d1", 24), Rect2(7, 7, 253, 182))
+	if c.tex:
+		b.draw_texture_rect(c.tex, Rect2(43, 4, 179, 179), false)
+	b.draw_style_box(u.style(color(i), 5), Rect2(11, 179, 245, 10))
+	caption(b, Rect2(5, 188, 257, 55), nm(i), 40, NAVY)
+	caption(b, Rect2(3, 245, 159, 68), t("Ур. ", "Lv. ") + str(s.pet_levels[i]), 36, NAVY)
+	b.draw_texture_rect(preload("res://assets/petstar.svg"), Rect2(165, 258, 41, 41), false)
+	caption(b, Rect2(209, 245, 42, 68), str(s.stars[i]), 37, NAVY)
+	if i in s.active:
+		var r = Rect2(34, 132, 199, 50)
+		b.draw_style_box(u.style(MINT, 17), r)
+		caption(b, r, t("В команде", "Active"), 32, WHITE)
+	if i in s.new_pets:
+		var r = Rect2(4, 0, 149, 51)
+		b.draw_style_box(u.style(MINT, 19), r)
+		caption(b, r, t("Новый!", "New!"), 32, WHITE)
 
 
 func cycle(key, count):
+	cfg.offset = 0
 	cfg[key] = (cfg[key] + 1) % count
 	go(u.tab)
 
@@ -1284,6 +1356,10 @@ func demo():
 		return
 	wide(t("Открыть 31 питомца и 6 яиц", "All 31 pets and six eggs"), unlock, MINT)
 	wide(t("Выбрать питомцев", "Select pets"), u.open.bind(1))
+	wide(
+		t("G · Тест коллекции", "G · Collection test"),
+		func(): preload("res://scripts/grid_probe.gd").new().start(u)
+	)
 	wide(t("5 крупных", "Five large pets"), set_team.bind([4, 25, 27, 28, 29]))
 	wide(t("5 мелких", "Five small pets"), set_team.bind([2, 6, 8, 9, 10]))
 	wide(t("Тест FPS", "FPS test"), u.open.bind(13))

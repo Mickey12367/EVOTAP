@@ -7,7 +7,7 @@ const KEY = "EVOTAP.save.v6"
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview30rc6." + key
+	key = "preview30rc7." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -62,7 +62,7 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview30rc6"]
+		or g.PATH not in ["user://evotap", "user://preview30rc7"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
@@ -119,7 +119,7 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if g.PATH in ["user://evotap", "user://preview30rc6"] and web(KEY, payload):
+	if g.PATH in ["user://evotap", "user://preview30rc7"] and web(KEY, payload):
 		ok = true
 		web(KEY + ".delta", "")
 	if (
@@ -144,7 +144,7 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview30rc6"]:
+	if g.PATH in ["user://evotap", "user://preview30rc7"]:
 		candidates.append_array(
 			[
 				web(KEY),
@@ -162,11 +162,11 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc6"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc7"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc6"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc7"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
@@ -176,7 +176,7 @@ static func restore(g):
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview30rc6"] and OS.has_feature("web"):
+		if g.PATH in ["user://evotap", "user://preview30rc7"] and OS.has_feature("web"):
 			if not web("EVOTAP.pre-v6"):
 				web("EVOTAP.pre-v6", original)
 			ok = ok or decode(web("EVOTAP.pre-v6")) != null

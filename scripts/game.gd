@@ -328,7 +328,7 @@ func gift():
 	return true
 
 
-var PATH = "user://preview30rc6"
+var PATH = "user://preview30rc7"
 
 
 func save():
