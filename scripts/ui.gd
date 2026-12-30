@@ -1754,7 +1754,7 @@ func demo_panel():
 			row_y,
 			212,
 			80,
-			"RC4" if i == 0 else "RC7",
+			"RC4" if i == 0 else "RC8",
 			compare_models.bind(i == 0),
 			MINT if PetRig.compare_rc4 == (i == 0) else BLUE
 		)
@@ -1996,7 +1996,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.3.0 RC7", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.3.0 RC8", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
