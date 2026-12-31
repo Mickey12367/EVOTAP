@@ -337,7 +337,7 @@ func show_sum():
 
 func size_y(i):
 	var y = world.cam.unproject_position(world.coin.position).y - ui.position.y
-	return maxf(526, y - 325) if i == 2 else maxf(546, y - 208)
+	return maxf(ui.combo.get_rect().end.y + 30, y - 325) if i == 2 else maxf(546, y - 208)
 
 
 func _unhandled_input(ev):

@@ -437,7 +437,7 @@ func property_site(s, animate = false):
 		var tier = preload("res://scripts/enterprise.gd").tier(s.businesses[s.last_site])
 		site = preload("res://scripts/storefront.gd").new().make(i, tier)
 		add_child(site)
-		site.position = Vector3(-3.06, .025, -8.04) if rich else Vector3(-3.22, .04, -5.24)
+		site.position = Vector3(-3.34, .025, -8.04) if rich else Vector3(-3.22, .04, -5.24)
 		var bounds = site.mesh.get_aabb().size
 		var factor = minf(
 			(3.75 if rich else 2.92) / bounds.x,

@@ -9,6 +9,7 @@ var kick = 0.
 var tilt = 0.
 var joy = 0.
 var coin_shadow
+const PAPER_SCALE = .8
 var metals = []
 
 
@@ -144,5 +145,8 @@ func _process(dt):
 		coin.rotation.y *= .31
 	coin.scale = Vector3.ONE * (1.006 - (.083 + joy * .03) * pulse)
 	coin_shadow.scale = Vector3.ONE * (1. - .058 * hover + pulse * .084)
+	if stage >= 9:
+		coin.scale *= PAPER_SCALE
+		coin_shadow.scale *= PAPER_SCALE
 	for pet in pets:
 		pet.advance(minf(.1, dt), pets, quality)
