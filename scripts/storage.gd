@@ -1,13 +1,13 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 6
-const KEY = "EVOTAP.save.v6"
+const V = 7
+const KEY = "EVOTAP.save.v7"
 
 
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview30rc8." + key
+	key = "preview40rc1." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -62,7 +62,7 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview30rc8"]
+		or g.PATH not in ["user://evotap", "user://preview40rc1"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
@@ -119,7 +119,7 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if g.PATH in ["user://evotap", "user://preview30rc8"] and web(KEY, payload):
+	if g.PATH in ["user://evotap", "user://preview40rc1"] and web(KEY, payload):
 		ok = true
 		web(KEY + ".delta", "")
 	if (
@@ -144,10 +144,11 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview30rc8"]:
+	if g.PATH in ["user://evotap", "user://preview40rc1"]:
 		candidates.append_array(
 			[
 				web(KEY),
+				web("EVOTAP.save.v6"),
 				web("EVOTAP.save.v5"),
 				web("EVOTAP.save.v4"),
 				web("EVOTAP.save.v3"),
@@ -162,24 +163,24 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc8"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview40rc1"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview30rc8"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview40rc1"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v6"
+		var backup = g.PATH + ".pre-v7"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview30rc8"] and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v6"):
-				web("EVOTAP.pre-v6", original)
-			ok = ok or decode(web("EVOTAP.pre-v6")) != null
+		if g.PATH in ["user://evotap", "user://preview40rc1"] and OS.has_feature("web"):
+			if not web("EVOTAP.pre-v7"):
+				web("EVOTAP.pre-v7", original)
+			ok = ok or decode(web("EVOTAP.pre-v7")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -187,6 +188,7 @@ static func restore(g):
 			d.active = d.pets.slice(0, 5)
 	var s = g.state
 	s.merge(d, true)
+	g.B.normalize(s)
 	for key in [
 		"level",
 		"xp",
@@ -215,7 +217,7 @@ static func restore(g):
 			P.event(s, "upgrade", n)
 		P.event(s, "new_pet", s.pets.size())
 		s.legacy_taps = s.taps
-	if migrating:
+	if d.version < 6:
 		s.legacy_bank = g.R.BANK * s.levels[2]
 		s.extras = {}
 		s.hundred_count = 0

@@ -339,45 +339,25 @@ const FUTURE_UPGRADES = [
 	"training",
 	"entrepreneurship"
 ]
+# id, unlock, RU, EN, opening cost, independent rubles per second
 const BUSINESS = [
-	["lemonade", 2, "Ларёк с лимонадом", "Lemonade stand", 50, 0.2],
-	["news", 5, "Газетный киоск", "Newsstand", 350, 1.1],
-	["coffee", 10, "Кофейня", "Coffee shop", 2500, 7],
-	["grocery", 15, "Продуктовый магазин", "Grocery store", 18000, 45],
-	["wash", 20, "Автомойка", "Car wash", 90000, 170],
-	["bakery", 25, "Пекарня", "Bakery", 350000, 570],
-	["food", 30, "Ресторан", "Restaurant", 1500000, 2000],
-	["market", 40, "Супермаркет", "Supermarket", 12000000, 14000],
-	["mall", 50, "Торговый центр", "Shopping mall", 85000000, 90000],
-	["builder", 60, "Строительная компания", "Construction firm", 600000000, 550000],
-	["factory", 70, "Завод", "Factory", 4000000000, 3000000],
-	["bank", 80, "Банк", "Bank", 30000000000, 18000000],
-	["oil", 90, "Нефтяная компания", "Oil company", 210000000000, 120000000],
-	["corp", 100, "Международная корпорация", "Global corporation", 1500000000000, 750000000]
+	["coffee",5,"Кофейня","Coffee shop",3000,12],
+	["bakery",10,"Пекарня","Bakery",10000,34],
+	["carwash",15,"Автомойка","Car wash",40000,105],
+	["shop",20,"Магазин","Shop",150000,470],
+	["restaurant",30,"Ресторан","Restaurant",1200000,3000],
+	["supermarket",40,"Супермаркет","Supermarket",8000000,17000],
+	["hotel",50,"Отель","Hotel",48000000,88000],
+	["mall",65,"Торговый центр","Mall",140000000,225000],
+	["bank",80,"Банк","Bank",360000000,530000],
+	["corporation",100,"Корпорация","Corporation",1200000000,1500000]
 ]
-
-
-static func business(row, level):
-	return {
-		"id": row[0],
-		"name": [row[2], row[3]],
-		"required": row[1],
-		"eligible": level >= row[1],
-		"cost": row[4],
-		"base_income": row[5],
-		"level": 0,
-		"rate": 1.45,
-		"max_level": 100,
-		"plot": "plot_" + row[0],
-		"upgrades": ["staff", "equipment", "capacity"],
-		"owned": false
-	}
 
 
 static func available_at(level):
 	for row in BUSINESS:
 		if row[1] == level:
-			return business(row, level)
+			return {"name": [row[2], row[3]]}
 	return null
 
 

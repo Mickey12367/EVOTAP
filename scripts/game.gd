@@ -14,7 +14,9 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var state = {
-	"version": 6,
+	"version": 7,
+	"last_site": "",
+	"coffee_seen": false,
 	"legacy_bank": 0.,
 	"extras": {},
 	"seen_extras": [],
@@ -128,9 +130,12 @@ func tap(levels = state.levels):
 	return boost(levels).mul(N.new(R.TAP * (1 + levels[0]) * pets.factor("tap")))
 
 
+const B = preload("res://scripts/enterprise.gd")
+
+
 func passive(levels = state.levels):
 	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
-	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive")))
+	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive"))).add(B.total(state))
 
 
 func earn(v):
@@ -328,7 +333,7 @@ func gift():
 	return true
 
 
-var PATH = "user://preview30rc8"
+var PATH = "user://preview40rc1"
 
 
 func save():

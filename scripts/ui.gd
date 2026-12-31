@@ -1996,7 +1996,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.3.0 RC8", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.4.0 RC1", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
