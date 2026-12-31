@@ -14,7 +14,8 @@ var reward_dot
 var reward_view
 var week = 0
 var expanded = ""
-var reward_offset = 0
+var last_lane = -1
+var reward_offset = -1
 var checked_at = -1
 
 var settings_button
@@ -968,20 +969,12 @@ func open(i, requested_tab = -1):
 		5:
 			game.rewards.ensure()
 			if requested_tab < 0:
-				week = 0
-				reward_offset = 0
-				tab = 0
-				var list = game.rewards.ready()
-				if list:
-					var item = list[0]
-					if item.key == "gift":
-						tab = 2
-					elif item in state.book.weekly:
-						week = 1
-					elif item.id in state.book.past:
-						week = 0
-					elif "." in item.id and item.id.get_slice(".", 0) in game.rewards.CHAINS:
-						tab = 1
+				var lane = game.rewards.preferred(last_lane)
+				reward_offset = -1
+				expanded = ""
+				tab = maxi(0, lane - 1)
+				week = int(lane == 1)
+			last_lane = week if tab == 0 else tab + 1
 			reward_view = preload("res://scripts/reward_panel.gd").new()
 			popup.add_child(reward_view)
 			reward_view.start(self)
@@ -1960,9 +1953,33 @@ func test_rewards(i):
 		s.clear()
 		s.merge(saved)
 		controller.game.gift()
+	if i == 8:
+		s.taps = 25
+		s.peak = 0
+		s.stage = 2
+		s.level = 5
+		s.businesses = {"coffee": 5}
+		s.coffee_seen = true
+		controller.ui.shown_level = s.level
+		controller.game.rewards.take(q.ready().filter(func(item): return item.id != "build.0"))
+		controller.rebuild()
+	elif i == 9:
+		s.taps = 25
+		s.peak = 10
+		for task in [s.book.daily[0], s.book.daily[1], s.book.weekly[0]]:
+			task.value = task.goal
+	elif i == 10:
+		s.taps = 2499
+		controller.game.gift()
+	elif i == 11:
+		s.taps = 25
+		q.take(q.ready())
 	controller.ui.shown_level = s.level
 	controller.ui.refresh()
-	controller.ui.reward_tab(1 if i in [1, 2, 3] else 2 if i >= 5 else 0)
+	if i >= 8:
+		controller.ui.open(5)
+	else:
+		controller.ui.reward_tab(1 if i in [1, 2, 3] else 2 if i >= 5 else 0, 0)
 
 
 func demo_panel():
@@ -1971,7 +1988,16 @@ func demo_panel():
 	if tab == 2:
 		var cases = t_cases()
 		for j in cases.size():
-			row(cases[j], test_rewards.bind(j))
+			action(
+				popup,
+				44 + (j % 2) * 438,
+				200 + int(j / 2) * 201,
+				424,
+				166,
+				cases[j],
+				test_rewards.bind(j)
+			)
+		row_y = 1440
 		row(tr2("Назад", "Back"), open.bind(12, 0))
 		return
 	if tab == 1:
@@ -2101,7 +2127,8 @@ func refresh_growth():
 	availability(evolve_button, game.eligible(), 42)
 	evolve_button.mouse_filter = MOUSE_FILTER_STOP if game.eligible() else MOUSE_FILTER_IGNORE
 	skip_button.visible = (
-		state.stage < 14 and game.progress_total().cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
+		state.stage < 14
+		and game.progress_total().cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
 	)
 
 
@@ -2278,10 +2305,19 @@ func set_quality(q):
 	apply_changes()
 
 
-func reward_tab(index, span = 0):
-	week = span
+func reward_tab(index, span = -1):
+	week = (
+		int(
+			(
+				game.rewards.pending().lanes[0].is_empty()
+				and not game.rewards.pending().lanes[1].is_empty()
+			)
+		)
+		if span < 0 and index == 0
+		else maxi(0, span)
+	)
 	expanded = ""
-	reward_offset = 0
+	reward_offset = -1
 	open(5, index)
 
 
@@ -2481,7 +2517,11 @@ func t_cases():
 			"Новая неделя через 10 секунд",
 			"Календарь · день 7",
 			"Календарь · день 30",
-			"Повтор после восстановления"
+			"После восстановления",
+			"Одна награда ниже экрана",
+			"Готово в разных вкладках",
+			"Несколько ступеней",
+			"Все забрано"
 		],
 		[
 			"New game",
@@ -2491,6 +2531,10 @@ func t_cases():
 			"New week in 10 seconds",
 			"Day 7",
 			"Day 30",
-			"Retry after restore"
+			"Retry after restore",
+			"One below the fold",
+			"Mixed rewards",
+			"Multiple tiers",
+			"All claimed"
 		]
 	)

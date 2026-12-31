@@ -350,19 +350,54 @@ func complete(t):
 	return t.value >= t.goal
 
 
-func ready():
-	var items = b.past.values() + b.daily + b.weekly + timers()
+# Every receipt belongs to one destination, including carried-over tasks.
+enum Lane { TODAY, WEEK, BADGES, CALENDAR }
+
+
+func address(item):
+	if item.key == "gift":
+		return Lane.CALENDAR
+	if item.id.get_slice(".", 0) in CHAINS:
+		return Lane.BADGES
+	return Lane.WEEK if item.id.begins_with("w") else Lane.TODAY
+
+
+func pending():
+	var data = {"ids": {}, "lanes": [[], [], [], []]}
+	var v = stats()
+	var items = timers() + b.daily + b.weekly + b.past.values()
 	if s.gift < b.day:
 		items.append(calendar())
-	var v = stats()
 	for key in CHAINS:
 		for i in 6:
 			if v[key] < CHAINS[key][i]:
 				break
-			var id = key + "." + str(i)
-			if not b.taken.has(id):
+			if not b.taken.has(key + "." + str(i)):
 				items.append(badge(key, i, v))
-	return items.filter(func(t): return not t.done and complete(t))
+	for item in items:
+		if item.done or not complete(item) or data.ids.has(item.id):
+			continue
+		data.ids[item.id] = item
+		data.lanes[address(item)].append(item.id)
+	return data
+
+
+func ready():
+	return pending().ids.values()
+
+
+func preferred(previous = -1):
+	var lanes = pending().lanes
+	for dest in [previous, Lane.BADGES, Lane.TODAY, Lane.WEEK, Lane.CALENDAR]:
+		if dest >= 0 and lanes[dest]:
+			return dest
+	var best = -1.
+	var choice = Lane.TODAY
+	for item in b.daily + b.weekly + timers():
+		if not item.done and float(item.value) / item.goal > best:
+			best = float(item.value) / item.goal
+			choice = address(item)
+	return choice
 
 
 func prize(t):
