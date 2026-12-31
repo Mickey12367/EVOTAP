@@ -1,0 +1,7 @@
+EVOTAP 0.4 RC1 / 60 / 5 taps/s (active)
+E-iPhone  55.0s  stage 7-1  (351, 759)
+FPS 19.76 / 18.78 (-5.0%) p95 68.0ms
+max 182.5ms 3.002–3.184 s last high page 7 visible <null> · min n12/0.959s gaps 0
+min 12.5 p50/95/99 47.3/76.1/91.9 >33/50 72.4%/42.9%
+pre 4–6s / post 9–15s · rec90 1.0s (-1 n/a) end 33.0 FPS
+hits 160/160  save 0.88ms  nodes 220  VP 1  cam 1

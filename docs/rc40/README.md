@@ -1,6 +1,6 @@
 # Бизнес-империя · 0.4.0 RC1
 
-[Играть](https://mickey12367.github.io/EVOTAP/test-0.4.0-rc1/) · [Код сборки](https://github.com/Mickey12367/EVOTAP/commit/32b6af25e776f2de84ee61be3f4e62e33a8c5f55) · [Проверка HTTPS и покупки](https://github.com/Mickey12367/EVOTAP/actions/runs/52896150769) · [Баланс](balance.md) · [Видео](empire.mp4)
+[Играть](https://mickey12367.github.io/EVOTAP/test-0.4.0-rc1/) · [Код сборки](https://github.com/Mickey12367/EVOTAP/commit/32b6af25e776f2de84ee61be3f4e62e33a8c5f55) · [Проверка HTTPS и покупки](https://github.com/Mickey12367/EVOTAP/actions/runs/52896150769) · [Баланс](balance.md) · [Производительность](performance.md) · [Видео](empire.mp4)
 
 ## Проверка за минуту
 
