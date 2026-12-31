@@ -24,11 +24,12 @@ func store_report():
 	if OS.has_feature("web"):
 		# Bound the diagnostic slot to leave room for the player's profile.
 		# Keep long suites available in memory for manual JSON export.
-		report_stored = false
 		if payload.length() <= 262144:
-			report_stored = WebStore.web(WEB_REPORT, payload) == true
-		if not report_stored:
+			WebStore.web(WEB_REPORT, payload)
+			report_stored = str(WebStore.web(WEB_REPORT)) == payload
+		else:
 			WebStore.web(WEB_REPORT, "")
+			report_stored = false
 		return
 	var file = FileAccess.open(SLOT, FileAccess.WRITE)
 	report_stored = file != null
