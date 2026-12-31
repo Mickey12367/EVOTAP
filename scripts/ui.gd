@@ -10,6 +10,11 @@ var state
 var audio
 var world
 var balance
+var settings_button
+var balance_sizes = {}
+var avatar_edge
+var settings_edge
+var pixel_scale
 var tap
 var rate
 var meter
@@ -288,7 +293,8 @@ func build():
 	tutorial.clip_text = false
 	tutorial.add_child(pointer)
 	pointer.position = Vector2(337, 80)
-	icon(button(self, 926, 21, 128, 128, INK, open.bind(7), 65, 8), 7, 22, 22, 84)
+	settings_button = button(self, 926, 21, 128, 128, INK, open.bind(7), 65, 8)
+	icon(settings_button, 7, 22, 22, 84)
 	label(self, "EVO", 294, 0, 259, 120, 105, WHITE, 23)
 	for side in [-1, 1]:
 		for j in 2:
@@ -296,7 +302,7 @@ func build():
 			ray.pivot_offset = ray.size * .5
 			ray.rotation = -side * (.04 + j * .58)
 	label(self, "TAP", 527, 0, 253, 120, 105, "ffda14", 23)
-	balance = label(self, "", 85, 101, 910, 184, 158, WHITE, 24)
+	balance = label(self, "", 0, 101, 0, 184, 158, WHITE, 24)
 	tap = label(box(self, 204, 302, 360, 73, INK, 42), "", 0, 0, 360, 73, 42)
 	rate = label(box(self, 584, 302, 298, 73, INK, 42), "", 0, 0, 298, 73, 42)
 	for i in 2:
@@ -351,6 +357,8 @@ func build():
 func layout():
 	var v = get_viewport_rect().size
 	var inset = Vector2.ZERO
+	var sides = Vector2.ZERO
+	pixel_scale = v.x / maxf(1, get_window().size.x)
 	if OS.has_feature("web"):
 		# Safari normally excludes the notch. Fullscreen/PWA additionally exposes safe-area insets.
 		var css = (
@@ -358,26 +366,31 @@ func layout():
 			. eval(
 				"""(function(){
    const el=document.createElement('div');
-   el.style.cssText='padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+   el.style.cssText='padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
    document.body.appendChild(el);
    const style=getComputedStyle(el);
-   const result=[parseFloat(style.paddingTop)||0,parseFloat(style.paddingBottom)||0,window.innerHeight];
+   const result=[parseFloat(style.paddingTop)||0,parseFloat(style.paddingBottom)||0,window.innerHeight,window.innerWidth,parseFloat(style.paddingLeft)||0,parseFloat(style.paddingRight)||0];
    el.remove();return JSON.stringify(result);
   })()"""
 			)
 		)
 		if css:
 			var bounds = JSON.parse_string(css)
+			pixel_scale = v.x / maxf(1, bounds[3])
+			sides = Vector2(bounds[4], bounds[5]) * pixel_scale
 			inset = Vector2(bounds[0], bounds[1]) * v.y / maxf(1, bounds[2])
 	elif OS.has_feature("mobile"):
 		var safe = DisplayServer.get_display_safe_area()
 		var window = DisplayServer.window_get_size()
 		if safe.size.y > 0:
+			sides = Vector2(safe.position.x, maxi(0, window.x - safe.end.x)) * pixel_scale
+			pixel_scale *= maxf(1, DisplayServer.screen_get_dpi() / 160.)
 			inset = Vector2(safe.position.y, maxi(0, window.y - safe.end.y)) * v.y / window.y
 	position.y = inset.x
 	v.y -= inset.x + inset.y
 	position.x = (v.x - 1080) / 2
 	size = Vector2(1080, v.y)
+	layout_amount(maxf(0, sides.x - position.x), maxf(0, sides.y - position.x))
 	footer.position.y = v.y - 505
 	combo.position.y = 451
 	combo.position.x = 250
@@ -387,6 +400,61 @@ func layout():
 		backdrop.size = get_viewport_rect().size
 	if is_instance_valid(popup):
 		popup.position.y = (v.y - popup.size.y) * .5
+
+
+func layout_amount(left, right):
+	var avatar = ring.get_parent()
+	avatar.position.x = 22 + left
+	settings_button.position.x = 926 - right
+	var extent = maxf(
+		ring.position.x + ring.OUTER,
+		maxf(dot.get_rect().end.x, badge_level.get_parent().get_rect().end.x)
+	)
+	avatar_edge = (
+		avatar.position.x
+		+ avatar.pivot_offset.x
+		+ (extent - avatar.pivot_offset.x) * ring.MAX_SCALE
+	)
+	settings_edge = settings_button.position.x
+	var half = floorf(minf(540 - avatar_edge, settings_edge - 540) - 9 * pixel_scale)
+	if balance.size.x != 2 * half:
+		balance.position.x = 540 - half
+		balance.size.x = 2 * half
+		balance_sizes.clear()
+		balance.text = ""
+		display_amount(game.money.fmt())
+
+
+func display_amount(value):
+	if balance.text == value:
+		return
+	# Tabular Rubik digits. Reserve both fractional places through integer ticks.
+	var number = value.trim_suffix(" ₽")
+	var stop = 0
+	while stop < number.length() and number[stop] in "0123456789,":
+		stop += 1
+	var shape = (
+		"8".repeat(number.left(stop).get_slice(",", 0).length())
+		+ ",88"
+		+ number.substr(stop)
+		+ " ₽"
+	)
+	if not balance_sizes.has(shape):
+		var font = balance.get_theme_font("font")
+		var limit = balance.size.x - 2 * (balance.get_theme_constant("outline_size") + 5)
+		var lo = 1
+		var hi = 158
+		while lo < hi:
+			var mid = ceili((lo + hi) * .5)
+			if font.get_string_size(shape, 0, -1, mid).x <= limit:
+				lo = mid
+			else:
+				hi = mid - 1
+		balance_sizes[shape] = lo
+	var px = balance_sizes[shape]
+	if balance.get_theme_font_size("font_size") != px:
+		balance.add_theme_font_size_override("font_size", px)
+	balance.text = value
 
 
 func fit(l, s, sz):
@@ -509,7 +577,7 @@ func refresh():
 	if is_instance_valid(pet_cost):
 		update_cost()
 
-	fit(balance, game.money.fmt(), 158)
+	display_amount(game.money.fmt())
 	fit(tap, "+" + game.tap().fmt() + tr2(" за тап", " / tap"), 43)
 	fit(rate, "+" + game.passive().fmt() + tr2("/с", "/s"), 43)
 	var cost = game.price(0)
@@ -728,7 +796,9 @@ func open(i, requested_tab = -1):
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, MobileStyle.PAPER, 39)
 	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
-	popup_title = label(header, "", 136, 0, 627, 128, 60, INK)
+	var has_f = game.demo and (i == 1 and tab == 2 or is_instance_valid(trace))
+	var start_x = 276 if has_f else 136
+	popup_title = label(header, "", start_x, 0, 763 - start_x, 128, 60, INK)
 	fit(popup_title, title(i), 60)
 	box(popup, 55, 164, 840, 3, "e8e4de", 1)
 	label(
@@ -752,7 +822,7 @@ func open(i, requested_tab = -1):
 		)
 		backdrop.modulate.a = .43
 		backdrop.create_tween().tween_property(backdrop, "modulate:a", 1., .139)
-	if game.demo and (i == 1 and tab == 2 or is_instance_valid(trace)):
+	if has_f:
 		action(popup, 164, 37, 122, 103, "F", manual_f)
 	row_y = 196
 	match i:
@@ -829,7 +899,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.4.0 RC1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.4.0 RC2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -1800,14 +1870,15 @@ func demo_panel():
 			[
 				"До кофейни",
 				"Первая покупка",
-				"Перестройка 9 → 10",
+				"Перестройка 9–10",
 				"Все 10 предприятий",
 				"Максимальный район"
 			],
-			["Before coffee", "First purchase", "Rebuild 9 → 10", "All ten sites", "Max district"]
+			["Before coffee", "First purchase", "Rebuild 9–10", "All ten sites", "Max district"]
 		)
 		for i in names.size():
 			row(names[i], controller.business_demo.bind(i))
+		row(tr2("Проверка интерфейса", "Interface check"), controller.interface_demo)
 		row(tr2("Назад", "Back"), open.bind(12, 0))
 		return
 	action(popup, 50, row_y, 412, 112, tr2("Новая игра", "Fresh start"), controller.simulate)
@@ -2078,7 +2149,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.4.0 RC1", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.4.0 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

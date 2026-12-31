@@ -1,13 +1,13 @@
 """Verify the Pages path and WebGL buffer with a separate stable save sentinel."""
 import web30 as w
 
-preview = w.site / "test-0.4.0-rc1"
+preview = w.site / "test-0.4.0-rc2"
 preview.mkdir(exist_ok=True)
 for f in w.site.glob("index.*"):
     link = preview / f.name
     if not link.exists():
         link.symlink_to("../" + f.name)
-w.url += "test-0.4.0-rc1/"
+w.url += "test-0.4.0-rc2/"
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     b = w.launch(pw, path, scale=2)
     b.add_init_script("""(() => {
@@ -17,6 +17,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
         if (!localStorage.getItem("preview30rc6.EVOTAP.save.v6")) localStorage.setItem("preview30rc6.EVOTAP.save.v6","rc6-sentinel");
         if (!localStorage.getItem("preview30rc7.EVOTAP.save.v6")) localStorage.setItem("preview30rc7.EVOTAP.save.v6","rc7-sentinel");
         if (!localStorage.getItem("preview30rc8.EVOTAP.save.v6")) localStorage.setItem("preview30rc8.EVOTAP.save.v6","rc8-sentinel");
+        if (!localStorage.getItem("preview40rc1.EVOTAP.save.v7")) localStorage.setItem("preview40rc1.EVOTAP.save.v7","rc1-sentinel");
         window.buffers={};
         const proto=WebGL2RenderingContext.prototype,original=proto.viewport;
         proto.viewport=function(x,y,w,h){
@@ -32,13 +33,14 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("WebGL", p.evaluate("buffers"))
     assert p.evaluate("localStorage.getItem('EVOTAP.save.v4')") == "sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v5')")
-    assert p.evaluate("JSON.parse(localStorage.getItem('preview40rc1.EVOTAP.save.v7').slice(65)).taps") == 1
+    assert p.evaluate("JSON.parse(localStorage.getItem('preview40rc2.EVOTAP.save.v7').slice(65)).taps") == 1
     assert p.evaluate("localStorage.getItem('preview30rc4.EVOTAP.save.v5')") == "rc4-sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v6')")
     assert p.evaluate("localStorage.getItem('preview30rc5.EVOTAP.save.v6')") == "rc5-sentinel"
     assert p.evaluate("localStorage.getItem('preview30rc6.EVOTAP.save.v6')") == "rc6-sentinel"
     assert p.evaluate("localStorage.getItem('preview30rc7.EVOTAP.save.v6')") == "rc7-sentinel"
     assert p.evaluate("localStorage.getItem('preview30rc8.EVOTAP.save.v6')") == "rc8-sentinel"
+    assert p.evaluate("localStorage.getItem('preview40rc1.EVOTAP.save.v7')") == "rc1-sentinel"
     print("ISOLATION PASS")
     b.close()
 w.server.shutdown()

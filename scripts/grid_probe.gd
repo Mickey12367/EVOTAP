@@ -38,7 +38,7 @@ func start(u):
 	var warm = runs.map(func(v): return v[1])
 	warm.sort()
 	result = (
-		"EVOTAP 0.4 RC1 · G · %d/31\n%s · %.0f%%\nfirst UI %.1f ms\nfirst draw %.1f ms\nnext 5 p50 %.1f ms\np95/max %.1f ms\nGodot → frame_post_draw"
+		"EVOTAP 0.4 RC2 · G · %d/31\n%s · %.0f%%\nfirst UI %.1f ms\nfirst draw %.1f ms\nnext 5 p50 %.1f ms\np95/max %.1f ms\nGodot – frame_post_draw"
 		% [
 			u.state.pets.size(),
 			str(get_viewport().size),

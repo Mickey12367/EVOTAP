@@ -411,3 +411,35 @@ func business_demo(i):
 		ui.empire.show(0)
 	elif i >= 3:
 		ui.empire.overview()
+
+
+func interface_demo():
+	if not game.demo:
+		return
+	business_demo(4)
+	ui.hide_panel()
+	set_team([0, 3, 4, 1, 30])
+	ui.balance.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.balance.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ui.balance.gui_input.connect(
+		func(event):
+			if (
+				event is InputEventMouseButton
+				and event.button_index == MOUSE_BUTTON_LEFT
+				and not event.pressed
+				and ui.page < 0
+			):
+				interface_step((game.state.stage - 8) % 7)
+	)
+	interface_step(3)
+	ui.flash(ui.tr2("Нажмите на баланс для смены купюры", "Tap balance to cycle notes"))
+
+
+func interface_step(i):
+	if not game.demo:
+		return
+	game.money = Game.N.new(
+		[99.99, 100.01, 888.88, 962.98, 18.46, 111.11, 999.99][i], [1, 2, 4, 3, 3, 5, 11][i]
+	)
+	game.state.last_site = Game.C.BUSINESS[i][0]
+	stage_demo(9 + i)

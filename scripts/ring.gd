@@ -1,4 +1,6 @@
 extends Node2D
+const MAX_SCALE = 1.15
+const OUTER = 106
 var frame = 0
 var display = 0.
 var pulse = 0.
@@ -10,7 +12,7 @@ func update(dt, percent):
 		return
 	display = value
 	pulse = maxf(0, pulse - dt * 1.27)
-	get_parent().scale = Vector2.ONE * (1. + .15 * sin(pulse * PI))
+	get_parent().scale = Vector2.ONE * (1. + (MAX_SCALE - 1.) * sin(pulse * PI))
 	queue_redraw()
 
 
@@ -30,5 +32,7 @@ func _draw():
 		draw_arc(Vector2.ZERO, 88, 0, TAU, 72, Color(1, .8, .2, pulse), 13, true)
 		for i in 12:
 			draw_circle(
-				Vector2.from_angle(i * TAU / 12) * (149 - 55 * pulse), 8, Color(1, 1, .6, pulse)
+				Vector2.from_angle(i * TAU / 12) * (OUTER - 8 - 12 * pulse),
+				8,
+				Color(1, 1, .6, pulse)
 			)
