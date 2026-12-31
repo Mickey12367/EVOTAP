@@ -5,14 +5,18 @@ const P = preload("res://scripts/progression.gd")
 const MAX_LEVEL = 25
 const GROWTH = 1.09
 
+
 static func tier(n):
 	return 2 if n >= MAX_LEVEL else 1 if n >= 10 else 0
+
 
 static func cost(row, n):
 	return N.new(roundf(row[4] * pow(GROWTH, n)))
 
+
 static func income(row, n):
 	return N.new(roundf(row[5] * n * [1., 1.4, 2.][tier(n)] * 100.) / 100.)
+
 
 static func total(s):
 	var sum = N.new()
@@ -21,6 +25,7 @@ static func total(s):
 			if s.businesses.has(row[0]):
 				sum = sum.add(income(row, s.businesses[row[0]]))
 	return sum
+
 
 static func normalize(s):
 	var clean = {}
@@ -34,18 +39,21 @@ static func normalize(s):
 	if s.level >= 5:
 		s.coffee_seen = true
 
+
 static func xp_to(level, target):
 	var xp = 0
 	for i in range(level, target):
 		xp += P.need(i)
 	return xp
 
+
 static func bonus(row, n):
 	var i = C.BUSINESS.find(row)
-	if i >= C.BUSINESS.size()-1 or n not in [10, MAX_LEVEL]:
+	if i >= C.BUSINESS.size() - 1 or n not in [10, MAX_LEVEL]:
 		return 0
-	var gap = xp_to(row[1], C.BUSINESS[i+1][1])
+	var gap = xp_to(row[1], C.BUSINESS[i + 1][1])
 	return roundi(gap * .7) if n == 10 else gap - roundi(gap * .7)
+
 
 static func buy(g, id, expected):
 	var s = g.state
@@ -66,6 +74,8 @@ static func buy(g, id, expected):
 		s.last_site = id
 		P.gain(s, bonus(row, expected + 1))
 		if g.Store.save(g):
+			var added = income(row, expected + 1).sub(income(row, expected))
+			g.partial_site = g.partial_site.add(added.mul(N.new(g.fraction)))
 			return true
 		g.money = cash
 		s.clear()

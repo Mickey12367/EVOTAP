@@ -418,10 +418,12 @@ func _process(dt):
 			)
 			a[0].rotation.z = a[2] * flap
 
+
 var decor
 var site
 
-func property_site(s, animate=false):
+
+func property_site(s, animate = false):
 	if is_instance_valid(site):
 		site.hide()
 		site.queue_free()
@@ -430,20 +432,25 @@ func property_site(s, animate=false):
 		return
 	var sites = preload("res://scripts/catalog.gd").BUSINESS
 	for i in sites.size():
-		if sites[i][0]!=s.last_site:
+		if sites[i][0] != s.last_site:
 			continue
 		var tier = preload("res://scripts/enterprise.gd").tier(s.businesses[s.last_site])
-		site = preload("res://scripts/storefront.gd").new().make(i,tier)
+		site = preload("res://scripts/storefront.gd").new().make(i, tier)
 		add_child(site)
-		site.position=Vector3(-3.06,.025,-8.04) if rich else Vector3(-3.22,.04,-5.24)
+		site.position = Vector3(-3.06, .025, -8.04) if rich else Vector3(-3.22, .04, -5.24)
 		var bounds = site.mesh.get_aabb().size
-		var factor = minf((3.75 if rich else 2.92)/bounds.x, minf(.78 if rich else .68, (4.1 if rich else 3.8)/bounds.y))
-		site.scale = Vector3.ONE*factor
+		var factor = minf(
+			(3.75 if rich else 2.92) / bounds.x,
+			minf(.78 if rich else .68, (4.1 if rich else 3.8) / bounds.y)
+		)
+		site.scale = Vector3.ONE * factor
 		if animate and not s.few:
-			site.scale.y=.035
-			var sign=site.get_child(0)
-			sign.modulate=Color("403849")
-			var tween=site.create_tween()
-			tween.tween_property(site,"scale:y",factor,.49).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tween.tween_property(sign,"modulate",Color("ffe7a4"),.18)
+			site.scale.y = .035
+			var sign = site.get_child(0)
+			sign.modulate = Color("403849")
+			var tween = site.create_tween()
+			tween.tween_property(site, "scale:y", factor, .49).set_trans(Tween.TRANS_BACK).set_ease(
+				Tween.EASE_OUT
+			)
+			tween.tween_property(sign, "modulate", Color("ffe7a4"), .18)
 		return

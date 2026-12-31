@@ -20,11 +20,11 @@ func _initialize():
 		assert(G.Store.write(g.PATH, data))
 		for j in 2:
 			g.restore()
-			assert(FileAccess.get_file_as_string(g.PATH + ".pre-v6").strip_edges() == data)
+			assert(FileAccess.get_file_as_string(g.PATH + ".pre-v7").strip_edges() == data)
 			assert(
 				(
 					g.state.levels == old.levels
-					and g.state.version == 6
+					and g.state.version == 7
 					and is_equal_approx(g.state.legacy_bank, .1 * n)
 				)
 			)

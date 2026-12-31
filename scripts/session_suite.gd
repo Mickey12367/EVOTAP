@@ -12,7 +12,7 @@ var restart = false
 var last_second = -1
 
 const Phone = preload("res://scripts/phone_check.gd")
-const SLOT = "user://rc8-latest.json"
+const SLOT = "user://rc40-latest.json"
 
 
 func begin(m, short = false, mode = 0):

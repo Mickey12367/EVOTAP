@@ -387,3 +387,27 @@ func strike(x):
 		world.quality,
 		game.state.few or batch_count > 2 or not world.rich
 	)
+
+
+func business_demo(i):
+	if not game.demo or i < 0 or i > 4:
+		return
+	simulate()
+	var s = game.state
+	s.level = [4, 5, 5, 100, 100][i]
+	s.xp = Game.P.need(4) - 1 if i == 0 else 0
+	s.coffee_seen = i != 0
+	s.cat_notice = true
+	s.tutorial = true
+	game.money = Game.N.new([3000, 3000, 10000, 1e11, 1e12][i])
+	if i >= 2:
+		for j in 1 if i == 2 else 10:
+			s.last_site = Game.C.BUSINESS[j][0]
+			s.businesses[s.last_site] = [0, 0, 9, 1, 25][i]
+	s.stage = 7 if i >= 3 else 1
+	ui.shown_level = s.level
+	rebuild()
+	if i in [1, 2]:
+		ui.empire.show(0)
+	elif i >= 3:
+		ui.empire.overview()

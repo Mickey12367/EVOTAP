@@ -13,6 +13,7 @@ var streak = 0
 var idle = 0.
 var crit = false
 var fraction = 0.
+var partial_site = N.new()
 var state = {
 	"version": 7,
 	"last_site": "",
@@ -189,7 +190,8 @@ func tick(dt):
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
 	fraction += dt
 	if fraction >= 1:
-		earn(passive().mul(N.new(floorf(fraction))))
+		earn(passive().mul(N.new(floorf(fraction))).sub(partial_site))
+		partial_site = N.new()
 		fraction = fmod(fraction, 1.)
 
 

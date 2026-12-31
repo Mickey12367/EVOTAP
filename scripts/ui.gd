@@ -40,6 +40,7 @@ var ring
 var badge_level
 var dot
 var tutorial
+var empire
 var shown_level
 var notices = []
 var quote_key = []
@@ -222,10 +223,21 @@ func button(p, x, y, w, h, c, cb, r = 48, b = 0, d = 9):
 				o.set_meta("keyboard", false)
 				o.queue_redraw()
 			if ev is InputEventMouseMotion and o.get_meta("armed", false):
-				if not Rect2(Vector2.ZERO, o.size).has_point(ev.position):
+				if (
+					not Rect2(Vector2.ZERO, o.size).has_point(ev.position)
+					or (
+						o.mouse_filter == MOUSE_FILTER_PASS
+						and (
+							ev.global_position.distance_to(o.get_meta("origin", ev.global_position))
+							> 22
+						)
+					)
+				):
 					o.modulate = Color.WHITE
 					o.set_meta("armed", false)
 			if ev is InputEventMouseButton and ev.button_index == 1:
+				if ev.pressed:
+					o.set_meta("origin", ev.global_position)
 				var armed = o.get_meta("armed", false)
 				o.set_meta("armed", ev.pressed)
 				o.modulate = Color(.85, .85, .85) if ev.pressed else Color.WHITE
@@ -268,6 +280,7 @@ func build():
 	badge_level = label(box(avatar, 40, 134, 91, 51, INK, 25, 4), "", 0, -1, 91, 51, 35)
 	dot = box(avatar, 128, 0, 42, 42, "ff384a", 21, 5)
 	shown_level = state.level
+	empire = preload("res://scripts/enterprise_panel.gd").new(self)
 	notice = label(self, "", 202, 385, 676, 69, 42, "ffef99", 10)
 	tutorial = label(self, tr2("Нажми на монету", "Tap the coin"), 203, 0, 674, 85, 56, WHITE, 13)
 
@@ -463,9 +476,25 @@ func refresh():
 			announce_extra(opened)
 		shown_level = state.level
 		flash(tr2("Новый уровень! %d · Награда", "Level up! %d · Reward") % state.level)
-		var unlocked = C.available_at(state.level)
-		if unlocked:
-			flash(unlocked.name[int(state.en)] + tr2(" · в v0.4.0", " · in v0.4.0"))
+		if state.level >= 5 and not state.coffee_seen:
+			state.coffee_seen = true
+			game.save()
+			if is_instance_valid(unlock_note):
+				unlock_note.queue_free()
+			unlock_note = (
+				action(
+					self,
+					207,
+					36,
+					666,
+					117,
+					tr2("Можно открыть кофейню", "Coffee shop available"),
+					coffee_link
+				)
+				. get_parent()
+			)
+			unlock_note.z_index = 80
+			unlock_note.create_tween().tween_interval(4.).finished.connect(unlock_note.queue_free)
 		audio.play(4, state)
 	if not state.cat_notice and game.money.cmp(game.N.new(C.COST)) >= 0:
 		state.cat_notice = true
@@ -500,7 +529,9 @@ func refresh():
 	if game.final_stage():
 		caption = tr2("Мир завершён", "World complete")
 	fit(meter, caption, 55)
-	if page == 3 and is_instance_valid(growth_readout):
+	if page == 3 and tab == 1:
+		empire.refresh()
+	if page == 3 and tab == 0 and is_instance_valid(growth_readout):
 		refresh_growth()
 	combo.text = (
 		(
@@ -674,7 +705,7 @@ func open(i, requested_tab = -1):
 		1550,
 		1540,
 		0,
-		1430,
+		1540,
 		1305,
 		850,
 		1224,
@@ -730,11 +761,34 @@ func open(i, requested_tab = -1):
 		1, 15, 16, 17, 18:
 			collection()
 		3:
-			var city = box(popup, 55, 198, 840, 341, "84dcff", 42)
+			action(
+				popup,
+				49,
+				185,
+				417,
+				107,
+				tr2("Эволюция", "Evolution"),
+				open.bind(3, 0),
+				BLUE if not tab else "617287"
+			)
+			action(
+				popup,
+				482,
+				185,
+				417,
+				107,
+				tr2("Бизнес", "Business"),
+				empire.show,
+				BLUE if tab else "617287"
+			)
+			if tab:
+				empire.render()
+				return
+			var city = box(popup, 55, 319, 840, 216, "84dcff", 42)
 			city.clip_children = CLIP_CHILDREN_ONLY
 			picture(city, "square" if world.rich else "yard", 0, -24, 840, 384)
 			fit(
-				label(city, "", 0, 196, 840, 90, 59, WHITE, 14),
+				label(city, "", 0, 99, 840, 90, 59, WHITE, 14),
 				game.current()[6 + int(state.en)],
 				57
 			)
@@ -760,6 +814,7 @@ func open(i, requested_tab = -1):
 				)
 			else:
 				row(tr2("Продолжить игру", "Keep playing"), open.bind(2), MINT)
+			row(empire.goal(), empire.show)
 			row(title(0), open.bind(0), BLUE)
 			refresh_growth()
 		8:
@@ -774,7 +829,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.3.0", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.4.0 RC1", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -1623,7 +1678,16 @@ func profile():
 		set_tab.bind(2),
 		MINT if pending else BLUE
 	)
-	action(popup, 55, 1388, 840, 112, tr2("Статистика", "Statistics"), set_tab.bind(1), "5a718a")
+	action(
+		popup,
+		477,
+		1388,
+		419,
+		112,
+		tr2("Бизнес · ", "Business · ") + str(state.businesses.size()) + "/10",
+		empire.show
+	)
+	action(popup, 55, 1388, 404, 112, tr2("Статистика", "Statistics"), set_tab.bind(1), "5a718a")
 	if 30 in state.badges:
 		text_at(popup, 0, 177, 294, 116, 38, tr2("Повелитель", "Pet Master"), "9247e6")
 
@@ -1692,7 +1756,7 @@ func rewards():
 			WHITE
 		)
 		var about = C.available_at(i)
-		var note = about.name[int(state.en)] + " · v0.4.0" if about else ""
+		var note = about.name[int(state.en)] if about else ""
 		if i in P.FUTURE:
 			note += (" / " if note else "") + P.FUTURE[i][int(state.en)] + tr2(" позже", " later")
 		var caption = (
@@ -1730,7 +1794,25 @@ func compare_models(old):
 func demo_panel():
 	if not game.demo:
 		return
-	row(tr2("Новая игра без сохранения", "Sandbox · fresh start"), controller.simulate)
+	if tab == 1:
+		row(tr2("Бизнес-империя", "Business empire"))
+		var names = tr2(
+			[
+				"До кофейни",
+				"Первая покупка",
+				"Перестройка 9 → 10",
+				"Все 10 предприятий",
+				"Максимальный район"
+			],
+			["Before coffee", "First purchase", "Rebuild 9 → 10", "All ten sites", "Max district"]
+		)
+		for i in names.size():
+			row(names[i], controller.business_demo.bind(i))
+		row(tr2("Назад", "Back"), open.bind(12, 0))
+		return
+	action(popup, 50, row_y, 412, 112, tr2("Новая игра", "Fresh start"), controller.simulate)
+	action(popup, 473, row_y, 428, 112, tr2("Бизнес-империя", "Business empire"), open.bind(12, 1))
+	row_y += 136
 	row(tr2("Покупка Рыжика · 5 ₽", "Try adoption · 5 ₽"), controller.simulate.bind(true), MINT)
 	for j in 3:
 		for i in 5:
@@ -2191,3 +2273,9 @@ func suite_panel():
 		tr2("Кадры JSON", "JSON frames"),
 		func(): field.text = JSON.stringify(suite.reports)
 	)
+
+
+func coffee_link():
+	if is_instance_valid(unlock_note):
+		unlock_note.queue_free()
+	empire.show(0)
