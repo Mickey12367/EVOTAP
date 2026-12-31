@@ -337,8 +337,24 @@ func claim(level = 0):
 	return received
 
 
+# Cumulative earnings survive spending. Bound the floor at the final world goal.
+func progress_prize(share):
+	var basis = total
+	var stage_floor = N.new(current()[4])
+	if basis.cmp(stage_floor) < 0:
+		basis = stage_floor
+	var limit = N.new(C.DENOMINATIONS.back()[4])
+	if basis.cmp(limit) > 0:
+		basis = limit
+	return basis.mul(N.new(share))
+
+
 func daily_reward():
-	var scaled = passive().mul(N.new(R.DAILY_SECONDS * pets.factor("daily")))
+	var scaled = passive().mul(N.new(R.DAILY_SECONDS))
+	for option in [tap().mul(N.new(R.DAILY_TAPS)), progress_prize(R.DAILY_SHARE)]:
+		if option.cmp(scaled) > 0:
+			scaled = option
+	scaled = scaled.mul(N.new(pets.factor("daily")))
 	if scaled.e < 4:
 		scaled = N.new(roundf(scaled.m * pow(1000, scaled.e) * 100) / 100)
 	return N.new(R.DAILY) if scaled.cmp(N.new(R.DAILY)) < 0 else scaled

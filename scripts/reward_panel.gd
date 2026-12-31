@@ -36,6 +36,7 @@ var sc
 var body
 var y = 0
 var timer
+var offer_label
 var last = -1
 var lock_callback
 var busy = false
@@ -382,7 +383,7 @@ func calendar_view():
 	if item.done:
 		tx(cap, 155, 95, 680, 165, t("Сегодня получено", "Claimed today"), 51, u.MINT)
 	else:
-		tx(cap, 148, 86, 680, 67, prize(item), 41)
+		offer_label = tx(cap, 148, 86, 680, 67, prize(item), 41)
 		btn(cap, 179, 161, 630, 150, t("Забрать", "Claim"), collect.bind([item]), true)
 	y = 346
 	for j in 30:
@@ -436,6 +437,26 @@ func calendar_view():
 		37
 	)
 	y += 150
+	tx(body, 0, y, 850, 66, t("Берём наибольшую сумму", "We use the highest amount"), 42, u.BLUE)
+	tx(
+		body,
+		0,
+		y + 66,
+		850,
+		60,
+		t("60 с дохода · 25 тапов · 0,1% прогресса", "60s income · 25 taps · 0.1% progress"),
+		38
+	)
+	tx(
+		body,
+		0,
+		y + 126,
+		850,
+		64,
+		t("Минимум 2 ₽. Покупки не снижают прогресс", "Minimum 2 ₽. Spending keeps progress"),
+		36
+	)
+	y += 198
 
 
 func tick():
@@ -445,6 +466,8 @@ func tick():
 	if busy or last == n:
 		return
 	var week = u.tab == 0 and u.week == 1
+	if is_instance_valid(offer_label) and target == b.day:
+		u.fit(offer_label, prize(q.calendar()), 41)
 	if is_instance_valid(timer):
 		var ends = (int(b.week) + 7 if week else int(b.day) + 1) * 86400
 		u.fit(timer, t("До обновления  ", "Resets in  ") + timestr(ends - n) + "  UTC", 39)

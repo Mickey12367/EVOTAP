@@ -17,7 +17,7 @@ func run():
 	m.ui.open(14)
 	s.begin(m)
 	var g = m.game
-	assert(g.daily_reward().detailed() == "8 266,75 ₽")
+	assert(g.daily_reward().detailed() == "7 188,48 ₽")
 	var prior = g.money
 	assert(g.gift() and not g.gift())
 	var h = m.Game.new()
@@ -26,7 +26,7 @@ func run():
 	assert(not h.gift() and h.money.cmp(prior.add(g.daily_reward())) == 0)
 	for i in range(1, 16):
 		g.state.stage = i
-		assert(g.daily_reward().detailed()==g.passive().mul(m.Game.N.new(60)).detailed())
+		assert(g.daily_reward().cmp(g.passive().mul(m.Game.N.new(60)))>=0 or g.daily_reward().detailed()==g.passive().mul(m.Game.N.new(60)).detailed())
 		print("gift ", i, " ", g.daily_reward().detailed())
 	assert(original.daily_reward().detailed() == "2 ₽")
 	s.restart = true

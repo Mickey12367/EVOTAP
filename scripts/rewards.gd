@@ -199,6 +199,9 @@ func assign(week, period):
 			elif budget.cmp(unit.mul(N.new(goal * 2))) < 0:
 				goal = 1
 		var prize = income.mul(N.new(10 if week else 3))
+		var floor_reward = g.progress_prize(g.R.DAILY_SHARE if week else g.R.TASK_SHARE)
+		if prize.cmp(floor_reward) < 0:
+			prize = floor_reward
 		if not g.final_stage():
 			var limit = N.new((g.C.DENOMINATIONS[s.stage][4] - g.current()[4]) * .015)
 			if prize.cmp(limit) > 0:
@@ -211,6 +214,8 @@ func assign(week, period):
 			150 if week else 50,
 			1 if week else 0
 		)
+		if prize.e < 4:
+			prize = N.new(roundf(prize.m * pow(1000, prize.e) * 100) / 100)
 		item.cash = prize.pack()
 		result.append(item)
 	return result
