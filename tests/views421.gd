@@ -12,6 +12,18 @@ func shot(id):
 	root.get_texture().get_image().save_jpg("res://build/v421-" + id + ".jpg", .95)
 
 
+func tap(point):
+	for press in [true, false]:
+		var ev = InputEventMouseButton.new()
+		ev.button_index = 1
+		ev.pressed = press
+		ev.position = m.ui.popup.get_global_transform_with_canvas() * point
+		root.push_input(ev, true)
+		await process_frame
+	for i in 9:
+		await process_frame
+
+
 func run():
 	assert("--demo" in OS.get_cmdline_user_args())
 	root.size = Vector2i(390, 844)
@@ -30,8 +42,9 @@ func run():
 	await shot("street")
 	u.empire.show()
 	await shot("list")
-	u.empire.staff_for(0)
-	u.empire.select_person(0, 0)
+	await tap(Vector2(148, 702))
+	assert(u.empire.hiring and u.empire.focus == 0)
+	await tap(Vector2(741, 818))
 	assert(g.state.directors.coffee == 0)
 	await shot("manager")
 	g.state.en = true

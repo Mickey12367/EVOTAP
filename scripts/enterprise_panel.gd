@@ -280,14 +280,14 @@ func card(parent, i, y, x = 0):
 	u.picture(b, "sites/%d-%d" % [i, B.tier(n)], 0, 0, 205, 205)
 	if n and x == 0:
 		var j = s.directors.get(r[0], -1)
-		var bar = u.button(b, 0, 124, 205, 81, "325d99", staff_for.bind(i), 23)
+		var bar = u.button(wrap, 4, 115, 205, 102, "325d99", staff_for.bind(i), 23)
 		bar.mouse_filter = Control.MOUSE_FILTER_PASS
 		u.text_at(
 			bar,
 			5,
 			0,
 			195,
-			81,
+			102,
 			32,
 			g.life.STAFF[i][j][int(s.en)] if j >= 0 else tr2("Назначить", "Assign"),
 			u.WHITE
