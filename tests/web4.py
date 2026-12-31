@@ -24,7 +24,7 @@ with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
  snap('start')
  ready('evoF.egg===0')
  c=b.new_cdp_session(p)
- for i in range(40):
+ for i in range(50):
   sign=1 if i%10<5 else -1
   y=[285,321,369,420,310][i%5]
   for j in range(5):

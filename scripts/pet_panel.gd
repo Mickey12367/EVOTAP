@@ -151,7 +151,7 @@ func build(ui):
 				119,
 				t(["Мои питомцы", "Яйца"], ["My pets", "Eggs"])[j],
 				go.bind(j * 2),
-				BLUE if int(u.tab in [2, 6, 10]) == j else "426ea9",
+				BLUE if int(u.tab in [2, 6]) == j else "426ea9",
 				44
 			)
 		match u.tab:
@@ -161,16 +161,8 @@ func build(ui):
 				eggs()
 			3:
 				upgrade()
-			4, 5, 6, 7, 8, 9, 10:
-				btn(
-					root,
-					52,
-					325,
-					830,
-					110,
-					t("Назад", "Back"),
-					go.bind(2 if u.tab in [6, 10] else 0)
-				)
+			4, 5, 6, 7, 8, 9:
+				btn(root, 52, 325, 830, 110, t("Назад", "Back"), go.bind(2 if u.tab == 6 else 0))
 				scroll(455, 1030)
 				match u.tab:
 					4:
@@ -183,8 +175,6 @@ func build(ui):
 						replace_team()
 					8:
 						options()
-					10:
-						history()
 					9:
 						slots()
 	if body:
@@ -761,8 +751,6 @@ func upgrade():
 		NAVY,
 		31
 	)
-	if g.demo:
-		wide(t("Демо · уровень / звёзды", "Demo · level / stars"), u.open.bind(18))
 
 
 var training_button
@@ -933,8 +921,7 @@ func eggs():
 		quantities.append(
 			btn(root, 48 + 287 * j, 1033, 274, 108, ["×1", "×3", "×10"][j], batch.bind(j), BLUE, 45)
 		)
-	btn(root, 48, 1162, 520, 110, t("Шансы выпадения", "Drop chances"), go.bind(6), BLUE, 41)
-	btn(root, 583, 1162, 320, 110, t("История", "History"), go.bind(10), BLUE, 40)
+	btn(root, 48, 1159, 852, 119, t("Шансы выпадения", "Drop chances"), go.bind(6), BLUE, 41)
 	deficit = txt(root, 46, 1278, 858, 60, "", 38)
 	buy_button = btn(root, 49, 1342, 852, 135, "", confirm, MINT)
 	buy_button.button_down.connect(func(): blocked_press = rail.busy())
@@ -1024,7 +1011,7 @@ func batch(j):
 			),
 			43
 		)
-		u.fit(deficit, cost.detailed(), 38)
+		u.fit(deficit, "", 38)
 	refresh_wallet()
 
 
@@ -1064,16 +1051,6 @@ func odds():
 			for id in pool:
 				if id in s.pets:
 					line(nm(id) + "   " + each)
-
-
-func history():
-	line(t("Последние открытия", "Recent hatches"), BLUE)
-	for hit in s.history:
-		line(E.NAMES[int(hit[2])][lang] + "   ·   " + nm(int(hit[0])))
-	if not s.history:
-		line(t("Здесь появятся ваши питомцы", "Your hatches will appear here"))
-	if g.demo:
-		wide(t("Тест редкости", "Test rarity"), u.open.bind(18))
 
 
 func buy(k, n, rev):
@@ -1246,13 +1223,6 @@ func done():
 
 
 func profile():
-	var rare = -1
-	for hit in s.history:
-		var id = int(hit[0])
-		if rare < 0 or C.RARITY[id] > C.RARITY[rare]:
-			rare = id
-	if rare >= 0:
-		line(t("Редчайший в истории · ", "Rarest in history · ") + nm(rare), BLUE)
 	for n in p.MILE:
 		if not n in s.badges:
 			line(t("До награды · ", "Reward · ") + "%d / %d" % [mini(s.pets.size(), n), n], MINT)

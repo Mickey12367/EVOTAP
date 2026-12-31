@@ -766,6 +766,10 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
+	if i == 18 and not game.demo:
+		return
+	if i == 1 and (requested_tab == 10 or (requested_tab < 0 and page == 1 and tab == 10)):
+		requested_tab = 2
 	if (
 		i == 1
 		and state.receipt
