@@ -49,7 +49,7 @@ func build(w, s):
 			if y >= h - .17:
 				continue
 			for k in range(-1, 2):
-				w.batch(
+				w.pane(
 					x + k * (width - .31) / 3,
 					y,
 					-12.603,

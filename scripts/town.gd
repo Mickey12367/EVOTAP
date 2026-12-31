@@ -1,4 +1,6 @@
 extends Node3D
+var street = preload("res://scripts/street.gd").new()
+var city_state
 var stage = 1
 var rich = true
 var mats = {}
@@ -17,6 +19,7 @@ var spheres = SphereMesh.new()
 var block = BoxMesh.new()
 var ground
 var bowl
+var clouds
 var birds = []
 var spray = []
 const W = "fff8ed"
@@ -62,9 +65,13 @@ func chunk(x):
 	return signf(x) if absf(x) > 5.75 else 0
 
 
-func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0.):
+func pane(x, y, z, w, h, d, c):
+	batch(x, y, z, w, h, d, c, false, 0, 0., 1)
+
+
+func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0., style = 0):
 	var custom = mats.get(c) is ShaderMaterial
-	var key = [c if custom else "", round_shape, tier, chunk(x)]
+	var key = [c if custom else "", round_shape, tier, chunk(x), style]
 	if not custom:
 		if not colors.has(key):
 			colors[key] = []
@@ -107,6 +114,8 @@ func flush():
 		obj.multimesh = mm
 		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		obj.material_override = palette if mm.use_colors else paint(key[0])
+		if key[4]:
+			obj.material_override = street.panes if key[4] == 1 else street.wind
 		if key[2]:
 			extras.append([obj, key[2]])
 		add_child(obj)
@@ -171,12 +180,14 @@ func _ready():
 	ground = part([0, -.17, 10], [80, .32, 46], "78d841")
 	ground.material_override = ShaderMaterial.new()
 	ground.material_override.shader = preload("res://assets/shaders/turf.gdshader")
+	street.setup(self, sky.material_override)
 	if rich:
 		skyline()
 		plaza()
 		garden()
 	else:
 		preload("res://scripts/yard.gd").new().build(self)
+	atmosphere()
 	flush()
 
 
@@ -194,7 +205,7 @@ func skyline():
 				batch(
 					x + s * .392, h - .352 - j * .486, -12.139, .264, .307, .041, "bce8ff", false, 1
 				)
-				batch(
+				pane(
 					x + s * .392,
 					h - .352 - j * .486,
 					-12.108,
@@ -208,27 +219,29 @@ func skyline():
 				batch(x, h - .461 - j * .486, -12.0, 1.15, .122, .054, "77c5e8", false, 1)
 	if stage >= 8:
 		preload("res://scripts/district.gd").new().build(self, stage)
-	for i in 14:
-		var x = i * 3.35 - 21.2
-		var cloud = Node3D.new()
-		add_child(cloud)
-		cloud.position = Vector3(x, 4.16 + 1.35 * sin(i * 1.72), -18.)
-		for j in 4:
-			var tuft = part([0, 0, 0], [1.32, .56 + .503 * sin(j * .99), .856], CLOUD, 1)
-			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tuft.reparent(cloud, false)
-			tuft.position = Vector3((j - 1.5) * .49, .067 * (j % 3), 0)
-		moving.append([cloud, 0])
 	for x in [-17, -12, -8.7, -5.7, -1.47, .47, 1.9, 4.84, 8.35, 11.43, 16.3]:
 		grow(x, -11.48, .83 + .14 * cos(x))
-	for i in 3:
-		var car = model("car", 0, .025, -10.27, .79)
-		if stage >= 12:
-			car.scale = Vector3(.961, .689, .84)
-			for panel in car.find_children("*", "MeshInstance3D", true, false):
-				if panel.mesh.get_surface_count() > 0:
-					panel.set_surface_override_material(0, paint(["15243b", "d42438", "ffffff"][i]))
-		moving.append([car, 4, i])
+
+
+func atmosphere():
+	# One cloud belt instead of 56 individually processed meshes.
+	clouds = MultiMeshInstance3D.new()
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = spheres
+	mm.instance_count = 22 * 4
+	for i in 22:
+		var x = i * 3.35 - 34.
+		for j in 4:
+			var p = Vector3(x + (j - 1.5) * .49, 4.16 + 1.35 * sin(i * 1.72) + .067 * (j % 3), -18.)
+			mm.set_instance_transform(
+				i * 4 + j,
+				Transform3D(Basis.from_scale(Vector3(1.32, .56 + .503 * sin(j * .99), .856)), p)
+			)
+	clouds.multimesh = mm
+	clouds.material_override = paint(CLOUD)
+	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(clouds)
 	for i in 3:
 		for s in [-1, 1]:
 			var wing = part([0, 0, -12], [.187, .039, .127], "39629b", 1)
@@ -368,6 +381,7 @@ func garden():
 
 
 func set_quality(q):
+	street.weather = -1.
 	# The compatibility renderer uses a different additive pass without shadows.
 	cam.environment.ambient_light_energy = .572 if q == 0 else .314
 	sun.light_energy = .513 if q == 0 else .214
@@ -389,17 +403,17 @@ func set_quality(q):
 
 func _process(dt):
 	time += dt
+	if city_state:
+		street.update(self, city_state.playtime, city_state.fest, dt)
+	clouds.position.x = 5.9 * sin(time * .016)
 	for a in moving:
 		var o = a[0]
 		match a[1]:
-			0:
-				o.position.x = wrapf(o.position.x + .093 * dt, -23., 23.)
 			1:
 				o.rotation.z = .058 * sin(time + a[2])
 			2:
 				o.rotation.x = .174 * sin(time * 3. + 1.)
-			4:
-				o.position.x = wrapf(time * 1.41 + a[2] * 16., -24., 24.)
+
 	for i in spray.size():
 		if not spray[i].visible:
 			continue
@@ -424,6 +438,8 @@ var site
 
 
 func property_site(s, animate = false):
+	city_state = s
+	street.entry(null)
 	if is_instance_valid(site):
 		site.hide()
 		site.queue_free()
@@ -444,6 +460,10 @@ func property_site(s, animate = false):
 			minf(.78 if rich else .68, (4.1 if rich else 3.8) / bounds.y)
 		)
 		site.scale = Vector3.ONE * factor
+		site.material_override = street.glass
+		var panes = 3 + tier if i != 2 else mini(tier + 1, 2)
+		var offset = -.5 * (panes - 1) * ([2.4, 3.15, 3.9][tier] - .18) / panes
+		street.entry(site.position + Vector3(offset, .2, .96) * factor)
 		if animate and not s.few:
 			site.scale.y = .035
 			var sign = site.get_child(0)

@@ -147,7 +147,7 @@ func house(x, brick):
 			if not brick:
 				w.batch(u - .473, y, z, .019, .815, .027, "ada293", false, 1)
 			w.batch(u, y, z + .03, .61, .596, .08, trim)
-			w.batch(
+			w.pane(
 				u,
 				y,
 				z + .08,
@@ -234,7 +234,19 @@ func tree(x, z, s):
 		var dx = .545 * cos(j * 2.12) * s
 		w.batch(x + dx * .44, 1.325 * s, z, .092 * s, .832 * s, .111 * s, FRAME, false, 0, -dx)
 		var y = (1.61 + .825 * absf(sin(j * .635))) * s
-		w.batch(x + dx, y, z + .298 * sin(j), 1.21 * s, 1.398 * s, 1.157 * s, LEAVES[j % 3], true)
+		w.batch(
+			x + dx,
+			y,
+			z + .298 * sin(j),
+			1.21 * s,
+			1.398 * s,
+			1.157 * s,
+			LEAVES[j % 3],
+			true,
+			0,
+			0.,
+			2
+		)
 		w.batch(
 			x + dx * 1.58,
 			y - .15,
@@ -244,7 +256,9 @@ func tree(x, z, s):
 			.542 * s,
 			LEAVES[(j + 1) % 3],
 			true,
-			1
+			1,
+			0.,
+			2
 		)
 
 
@@ -267,7 +281,7 @@ func plants(s):
 		var z = -1.928 + fmod(j * .732, 10.69)
 		var x = s * (4.72 + fmod(j * 1.457, 6.2))
 		if j % 4 == 0:
-			w.batch(x, .19, z, .635, .673, .615, LEAVES[j % 3], true)
+			w.batch(x, .19, z, .635, .673, .615, LEAVES[j % 3], true, 0, 0., 2)
 		else:
 			if j % 2 == 1:
 				w.batch(x, .123, z, .023, .24, .036, "5b823c")
