@@ -2070,6 +2070,30 @@ func test_rewards(i):
 func demo_panel():
 	if not game.demo:
 		return
+	if tab == 3:
+		row(
+			tr2("I · Живой город · 65 с", "I · Living city · 65 s"),
+			controller.suite.begin.bind(controller, false, 3),
+			MINT
+		)
+		row(tr2("Освещение · цикл 30 минут", "Light · 30-minute cycle"))
+		for i in 3:
+			action(
+				popup,
+				55 + i * 285,
+				row_y,
+				270,
+				115,
+				tr2(["День", "Закат", "Ночь"], ["Day", "Dusk", "Night"])[i],
+				show_city.bind(i, -1)
+			)
+		row_y += 145
+		row(tr2("Показать событие", "Try a city event"))
+		for j in 5:
+			var r = game.life.FEST[j]
+			row(r[int(state.en)] + " · " + str(r[2]) + tr2(" с", " s"), show_city.bind(-1, j))
+		row(tr2("Назад", "Back"), open.bind(12, 0))
+		return
 	if tab == 2:
 		var cases = t_cases()
 		for j in cases.size():
@@ -2164,7 +2188,37 @@ func demo_panel():
 	action(popup, 50, row_y, 412, 112, tr2("Мир питомцев", "Pet World"), open.bind(18))
 	action(popup, 474, row_y, 427, 112, tr2("Награды · тест", "Rewards test"), open.bind(12, 2))
 	row_y += 136
-	row(tr2("В обычную игру", "Exit demo"), controller.switch_mode, "7952cc")
+	action(popup, 50, row_y, 412, 112, tr2("Живой город", "Living city"), open.bind(12, 3), MINT)
+	action(
+		popup,
+		474,
+		row_y,
+		427,
+		112,
+		tr2("В обычную игру", "Exit demo"),
+		controller.switch_mode,
+		"7952cc"
+	)
+
+
+func show_city(i, j):
+	if not game.demo:
+		return
+	if i >= 0:
+		state.playtime = i * 450.
+	if j >= 0:
+		if j == 2 and not state.active:
+			controller.set_team([0])
+		if j == 3 and not state.businesses:
+			state.businesses = {"coffee": 5}
+			state.last_site = "coffee"
+			world.property_site(state)
+		if j == 1 and not game.passive().m:
+			state.levels[1] = 1
+		state.fest = j
+		state.fest_left = game.life.FEST[j][2]
+	open(2)
+	refresh()
 
 
 func demo_rewards():
@@ -2527,16 +2581,17 @@ func suite_panel():
 		tr2("Только запись D · 2 мин 20 с", "Replay D only · 2 min 20 s"),
 		suite.begin.bind(controller, true)
 	)
-	text_at(
+	action(
 		popup,
 		55,
 		row_y,
 		840,
-		74,
-		37,
-		tr2("D · 1 ₽    E · 5 ₽    Лимит 60", "D · 1 ₽    E · 5 ₽    Cap 60")
+		104,
+		tr2("I · Живой город · 65 с", "I · Living city · 65 s"),
+		suite.begin.bind(controller, false, 3),
+		MINT
 	)
-	row_y += 78
+	row_y += 114
 	text_at(
 		popup,
 		55,

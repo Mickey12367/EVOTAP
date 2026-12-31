@@ -12,17 +12,20 @@ var restart = false
 var last_second = -1
 
 const Phone = preload("res://scripts/phone_check.gd")
-const SLOT = "user://rc41-latest.json"
+const City = preload("res://scripts/city_check.gd")
+const SLOT = "user://rc421-latest.json"
 
 
 func begin(m, short = false, mode = 0):
 	if running or not m.game.demo or m.perf.running:
 		return
-	trial = Phone.new() if mode else Check.new()
+	trial = City.new() if mode == 3 else Phone.new() if mode else Check.new()
 	original = m.normal_game
 	demo = m.game
 	reports.clear()
 	jobs = ["D"] if short else ["base"] + Check.CASES
+	if mode == 3:
+		jobs = [City.RUN]
 	if mode == 1:
 		jobs = [Phone.RUN]
 	if mode == 2:
@@ -112,11 +115,19 @@ func summary():
 		var rows = r.rows
 		if rows.is_empty():
 			continue
+		if r.case == City.RUN:
+			out += City.report(rows)
 		var phone = r.case == Phone.RUN or r.case.length() == 2 or r.case == "H-lite"
 		var first = rows.slice(4, 6) if phone else rows.slice(0, 20)
 		if first.is_empty():
 			first = rows
 		var last = rows.slice(9, 15) if phone and rows.size() >= 15 else rows.slice(-20)
+		if r.case == City.RUN:
+			first = City.window(rows, 0)
+			last = City.window(rows, 2)
+			if not first or not last:
+				out += "STOP · %d/%d taps\n" % [r.credited, r.sent]
+				continue
 		var start = rate(first, "ms")
 		var end = rate(last, "ms")
 		var max_save = 0
@@ -183,6 +194,7 @@ func summary():
 				"pre 4–6s / post 9–15s · rec90 %.1fs (-1 n/a) end %.1f FPS\n"
 				% [recovery, rate(rows.slice(-7), "ms")]
 			)
+		if phone or r.case == City.RUN:
 			if first[0].has("web") and first[0].web:
 				var meta = first[0].web
 				out += (
