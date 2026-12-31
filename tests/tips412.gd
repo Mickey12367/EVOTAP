@@ -72,4 +72,7 @@ func run():
 	copy.restore()
 	assert(copy.state.tips == s.tips)
 	print("PASS 7 contextual hints, links, persisted flags")
+	m.queue_free()
+	await process_frame
+	await process_frame
 	quit()

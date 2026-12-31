@@ -1,0 +1,30 @@
+PASS 14 fractional v8 imports twice, wallet + total + claims + history, pending batch
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages
+PASS 1000 sets, 60 badges, 61 visits, 4 timers, UTC Monday and year, rollback, migration, idle, 1000 taps, MAX, x10
+100M total / 1 ruble left: daily 100 000 ₽, task 25 000 ₽
+Bandit: 27 214 574 400 ₽
+PASS gift floor, spending, tap, all stages, daily pet
+Migration 1 PASS
+Migration 2 PASS
+Migration 3 PASS
+Migration 4 PASS
+CAPS MAX BONUS OFFLINE PASS
+START, PET, XP, REWARDS PASS
+MAX, MIGRATION PASS
+BAO PASS
+V3 BACKUP RELOAD DOUBLE-TAP MULTIPLIERS PASS
+ALL 14 TRANSITIONS, END GAME, 1000 TOUCH + MOUSE PASS
+SUITE CONTROL, RESTORE AND DAILY PASS
+PASS 7 contextual hints, links, persisted flags
+PASS 1000 viewport touches + emulated mouse, 4 Hz, combo 1000 crit 204 jubilee 10 XP and rewards match
+PASS eggs 1,10, stale request, receipt, chances, return, legacy link
+PASS RC2 lanes, focus, 6/60, individual, all, timer and carryover
+ISOLATION PASS
+Write failure rejected
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+Badge tap.0 persisted
+PASS http://127.0.0.1:45203/ calendar, duplicate and reload
+PASS three views of six pending rewards

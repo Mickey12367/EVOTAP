@@ -1,0 +1,11 @@
+{
+  "bought": 3,
+  "egg": 0,
+  "gestures": 11,
+  "opened": 14,
+  "page": 1,
+  "qty": 2,
+  "ready": false,
+  "report": "0.4.1 RC1 F \u00b7 swipes 11 \u00b7 purchases 3 \u00b7 on drag 0\nmax frame 426.2 ms @ drag\nGodot \u2013 frame_post_draw ms p50/95/max\npress n18 131.4/257.0/257.0\nroll n3 0.2/0.5/0.5\nview n3 2.1/3.9/3.9\nopening n3 135.9/250.7/250.7\npet + material n3 4.5/6.1/6.1\nuntil result n3 1902.8/2126.8/2126.8\n",
+  "revision": 3
+}

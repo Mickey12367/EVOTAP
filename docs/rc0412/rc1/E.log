@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+EVOTAP 0.4.1 RC1 / 60 / 5 taps/s (active)
+E-iPhone  55.0s  stage 7-1  (351, 759)
+FPS 17.97 / 18.29 (+1.8%) p95 68.0ms
+max 250.2ms 18.161–18.411 s last eggs page 1 visible <null> · min n10/0.966s gaps 0
+min 10.3 p50/95/99 50.2/81.8/124.6 >33/50 83.7%/50.5%
+pre 4–6s / post 9–15s · rec90 1.0s (-1 n/a) end 29.7 FPS
+hits 160/160  save 0.30ms  nodes 221  VP 1  cam 1
