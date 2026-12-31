@@ -15,7 +15,8 @@ var crit = false
 var fraction = 0.
 var partial_site = N.new()
 var state = {
-	"version": 7,
+	"book": {},
+	"version": 8,
 	"last_site": "",
 	"coffee_seen": false,
 	"legacy_bank": 0.,
@@ -60,6 +61,8 @@ var state = {
 }
 
 var pets
+var rewards
+var stamp = ""
 
 
 func _init(show = false, fresh = false):
@@ -76,6 +79,7 @@ func _init(show = false, fresh = false):
 		state.pets = [0, 1, 2, 3, 4]
 		state.active = [0, 1, 2]
 	pets = preload("res://scripts/kennel.gd").new(self)
+	rewards = preload("res://scripts/rewards.gd").new(self)
 
 
 func extra(key):
@@ -136,7 +140,9 @@ const B = preload("res://scripts/enterprise.gd")
 
 func passive(levels = state.levels):
 	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
-	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive"))).add(B.total(state))
+	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive"))).add(
+		B.total(state)
+	)
 
 
 func earn(v):
@@ -151,6 +157,7 @@ func combo():
 			mult = R.COMBO[k]
 	return (
 		mult
+		* (1.65 if streak >= 200 and state.stage >= 7 else 1.)
 		* (pets.factor("combo") if streak >= 200 else 1.)
 		* (pets.factor("series") if streak >= 50 else 1.)
 	)
@@ -160,6 +167,7 @@ var milestone = false
 
 
 func hit(r = randf()):
+	rewards.ensure()
 	streak += 1
 	idle = 0
 	state.taps += 1
@@ -180,6 +188,11 @@ func hit(r = randf()):
 		if milestone:
 			v = v.add(tap().mul(N.new(hundred())))
 	earn(v)
+	rewards.event("tap")
+	rewards.event("combo", streak)
+	if crit:
+		rewards.event("crit")
+	rewards.event("earn", v)
 	return v
 
 
@@ -190,7 +203,10 @@ func tick(dt):
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
 	fraction += dt
 	if fraction >= 1:
-		earn(passive().mul(N.new(floorf(fraction))).sub(partial_site))
+		var income = passive().mul(N.new(floorf(fraction))).sub(partial_site)
+		rewards.ensure()
+		earn(income)
+		rewards.event("earn", income)
 		partial_site = N.new()
 		fraction = fmod(fraction, 1.)
 
@@ -232,11 +248,14 @@ func progress():
 func evolve(expected, skip = false):
 	if expected != state.stage or not eligible():
 		return false
+	rewards.ensure()
 	while eligible():
 		state.stage += 1
 		pets.xp("evolution")
+		rewards.event("evolve")
 		if not skip:
 			break
+	rewards.repair()
 	save()
 	return true
 
@@ -252,6 +271,7 @@ func spend(cost):
 func buy(i, mode = 1):
 	if not U.valid(i) or not mode in U.MODES:
 		return false
+	rewards.ensure()
 	var q = quote(i, mode)
 	if not q.ok or not spend(q.cost):
 		return false
@@ -260,13 +280,16 @@ func buy(i, mode = 1):
 	else:
 		state.levels[i] = q.level
 	pets.xp("upgrade", q.n)
+	rewards.paid("shop", q.n)
 	save()
 	return true
 
 
 func adopt():
+	rewards.ensure()
 	if state.pets.has(0) or not spend(N.new(C.COST)):
 		return false
+	rewards.event("spend")
 	state.pets.append(0)
 	state.new_pets.append(0)
 	state.cat_notice = true
@@ -325,17 +348,11 @@ var last_gift
 
 
 func gift():
-	var day = floori(Time.get_unix_time_from_system() / 86400)
-	if state.gift >= day:
-		return false
-	state.gift = day
-	last_gift = daily_reward()
-	earn(last_gift)
-	save()
-	return true
+	rewards.ensure()
+	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview40rc2"
+var PATH = "user://preview41rc1"
 
 
 func save():

@@ -65,6 +65,7 @@ static func buy(g, id, expected):
 		var price = cost(row, expected)
 		if s.level < row[1] or g.money.cmp(price) < 0:
 			return false
+		g.rewards.ensure()
 		var old = s.duplicate(true)
 		var cash = g.money
 		g.money = N.new() if cash.cmp(price) == 0 else cash.sub(price)
@@ -73,6 +74,7 @@ static func buy(g, id, expected):
 		s.businesses[id] = expected + 1
 		s.last_site = id
 		P.gain(s, bonus(row, expected + 1))
+		g.rewards.paid("build", 1)
 		if g.Store.save(g):
 			var added = income(row, expected + 1).sub(income(row, expected))
 			g.partial_site = g.partial_site.add(added.mul(N.new(g.fraction)))

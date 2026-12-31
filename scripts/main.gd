@@ -24,6 +24,8 @@ func _ready():
 				if suite.running:
 					suite.restart = true
 				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
+				if perf.hidden:
+					game.rewards.inactive = 90.
 				perf.reset()
 				if not perf.hidden:
 					resume_income()
@@ -74,6 +76,8 @@ func start(demo, clear = false, fresh = false):
 		game = normal_game
 		normal_game = null
 	elif clear:
+		if OS.has_feature("web"):
+			game.stamp = str(Game.Store.web(Game.Store.KEY)).left(64)
 		game.save()
 	else:
 		game.restore()
@@ -241,6 +245,22 @@ func render_quality(tier):
 	)
 
 
+var focused = true
+
+
+func _input(event):
+	if (
+		game
+		and (
+			event is InputEventMouseButton
+			or event is InputEventScreenTouch
+			or event is InputEventScreenDrag
+			or event is InputEventKey
+		)
+	):
+		game.rewards.inactive = 0.
+
+
 func _notification(what):
 	if (
 		game
@@ -253,8 +273,10 @@ func _notification(what):
 			]
 		)
 	):
+		focused = false
 		game.save()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		focused = true
 		perf.reset()
 		resume_income()
 
@@ -276,6 +298,9 @@ func _process(dt):
 		return
 	if suite.running:
 		suite.tick(self)
+	if focused:
+		game.rewards.ensure()
+		game.rewards.activity(dt)
 	game.tick(dt)
 	if (
 		OS.has_feature("web")

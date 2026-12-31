@@ -162,11 +162,13 @@ func quote(i, mode):
 func level_up(i, mode):
 	if not i in s.pets or not mode in [1, 5, 10, -1]:
 		return false
+	g.rewards.ensure()
 	var q = quote(i, mode)
 	if not q.count or not g.spend(q.cost):
 		return false
 	s.tokens -= q.tokens
 	s.pet_levels[i] = q.level
+	g.rewards.paid("train", q.count)
 	refresh()
 	xp("pet_level", q.count)
 	g.save()
@@ -221,6 +223,7 @@ func hatch(k, count, expected, reward = 0):
 	var stamp = Time.get_ticks_usec()
 	busy = true
 	var t = table(k)
+	g.rewards.ensure()
 	var prior = s.duplicate(true)
 	var cash = g.money
 	if reward:
@@ -245,6 +248,9 @@ func hatch(k, count, expected, reward = 0):
 		s.history.push_front([id, fresh, k])
 		if s.history.size() > 30:
 			s.history.pop_back()
+	g.rewards.event("egg", count)
+	if not reward:
+		g.rewards.event("spend")
 	s.revision += 1
 	roll_us = Time.get_ticks_usec() - stamp
 	stamp = Time.get_ticks_usec()

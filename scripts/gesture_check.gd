@@ -51,7 +51,7 @@ func _process(_dt):
 
 func summary():
 	var out = (
-		"0.4 RC2 F · swipes %d · purchases %d · on drag %d\nmax frame %.1f ms @ %s\nGodot – frame_post_draw ms p50/95/max\n"
+		"0.4.1 RC1 F · swipes %d · purchases %d · on drag %d\nmax frame %.1f ms @ %s\nGodot – frame_post_draw ms p50/95/max\n"
 		% [gestures, attempts, mistakes, worst, context]
 	)
 	for k in samples:
