@@ -2559,10 +2559,7 @@ func suite_panel():
 	if not game.demo:
 		return
 	var suite = controller.suite
-	if suite.reports.is_empty() and FileAccess.file_exists(suite.SLOT):
-		var saved = JSON.parse_string(FileAccess.get_file_as_string(suite.SLOT))
-		if saved is Array:
-			suite.reports = saved
+	suite.restore_report()
 	row(
 		tr2("E · Сессия iPhone · 60 с", "E · iPhone session · 60 s"),
 		suite.begin.bind(controller, false, 1),
@@ -2618,6 +2615,15 @@ func suite_panel():
 			"5 s warmup before each test.\n\n20 s baseline\nA   No windows\nB   Cat preview\nC   Gift with and without claim\nD   Demo, shop, cat, gift, growth\nE-old   20 previews\n\nResults appear here."
 		)
 	)
+	if not suite.report_stored:
+		field.text = (
+			tr2(
+				"Скопируйте до выхода. Отчёт только в памяти.",
+				"Copy before leaving. Report in memory only."
+			)
+			+ "\n"
+			+ field.text
+		)
 	row_y += 521
 	action(
 		popup,

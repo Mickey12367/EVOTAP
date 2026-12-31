@@ -14,6 +14,39 @@ var last_second = -1
 const Phone = preload("res://scripts/phone_check.gd")
 const City = preload("res://scripts/city_check.gd")
 const SLOT = "user://rc421-latest.json"
+const WebStore = preload("res://scripts/storage.gd")
+const WEB_REPORT = "session.latest"
+var report_stored = true
+
+
+func store_report():
+	var payload = JSON.stringify(reports)
+	if OS.has_feature("web"):
+		# Bound the diagnostic slot to leave room for the player's profile.
+		# Keep long suites available in memory for manual JSON export.
+		report_stored = false
+		if payload.length() <= 262144:
+			report_stored = WebStore.web(WEB_REPORT, payload) == true
+		if not report_stored:
+			WebStore.web(WEB_REPORT, "")
+		return
+	var file = FileAccess.open(SLOT, FileAccess.WRITE)
+	report_stored = file != null
+	if file:
+		file.store_string(payload)
+		file.close()
+
+
+func restore_report():
+	if reports:
+		return
+	var raw = WebStore.web(WEB_REPORT)
+	if raw == null and FileAccess.file_exists(SLOT):
+		raw = FileAccess.get_file_as_string(SLOT)
+	if raw is String and not raw.is_empty():
+		var saved = JSON.parse_string(raw)
+		if saved is Array:
+			reports = saved
 
 
 func begin(m, short = false, mode = 0):
@@ -67,9 +100,7 @@ func finish(m):
 	trial.active = false
 	trial.cleanup()
 	if reports:
-		var file = FileAccess.open(SLOT, FileAccess.WRITE)
-		if file:
-			file.store_string(JSON.stringify(reports))
+		store_report()
 	overlay.queue_free()
 	m.normal_game = demo
 	m.start(false)
