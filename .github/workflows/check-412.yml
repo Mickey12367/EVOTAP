@@ -1,0 +1,31 @@
+name: Verify isolated 0.4.1 RC2 preview
+on:
+  push:
+    branches: [develop/v0.4.1-rc2]
+    paths: ['.github/workflows/check-412.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4e9fe1253249b67df80245c46545b91116e4a402
+          path: published
+          persist-credentials: false
+      - name: Compare HTTPS assets to the test commit and render on Chrome
+        run: |
+          zip -0j EVOTAP-Web.zip published/test-0.4.1-rc2/index.*
+          python -m pip install pillow selenium playwright
+          PYTHONPATH=.github/pages python - <<'PY'
+          import check_site
+          check_site.URL += 'test-0.4.1-rc2/'
+          check_site.verify_release()
+          check_site.check_render('chrome')
+          PY
+          python tests/live41.py
