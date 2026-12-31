@@ -33,10 +33,10 @@ with sync_playwright() as pw:
         open_gift(p)
         if local:
             p.screenshot(path="build/webgift.jpg")
-            p.evaluate("""window.oldSet=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw new Error('test')}""")
+            p.evaluate("""window.oldSet=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw new Error('test')};void 0""")
             tap(p,210,352)
             assert not saved(p)["book"]["visits"]
-            p.evaluate("Storage.prototype.setItem=window.oldSet")
+            p.evaluate("Storage.prototype.setItem=window.oldSet;void 0")
             print("Write failure rejected")
             second=ctx.new_page()
             second.goto(url,timeout=120000)
