@@ -1,9 +1,16 @@
 extends SceneTree
 const G = preload("res://scripts/game.gd")
-const B = preload("res://scripts/enterprise.gd")
+var B
+var gates = []
 
 
 func _initialize():
+	if "rc8" in OS.get_cmdline_user_args():
+		gates = [5, 10, 15, 20, 30, 40, 50, 65, 80, 100]
+	else:
+		B = load("res://scripts/enterprise.gd")
+		for row in B.C.BUSINESS:
+			gates.append(row[1])
 	for mode in 3:
 		for strategy in (
 			["none", "priority", "balanced", "no_xp"]
@@ -31,7 +38,8 @@ func run(mode, strategy, k):
 		if age >= [900, 600, 900][mode]:
 			var credit = g.offline_limit() * g.pets.offline_rate() * .01
 			g.earn(g.passive().mul(G.N.new(credit)))
-			share = share.add(B.total(s).mul(G.N.new(credit)))
+			if B:
+				share = share.add(B.total(s).mul(G.N.new(credit)))
 			time += period - age
 			g.streak = 0
 		var hz = 1 if time < 400 else [4, 2, 0][mode]
@@ -43,7 +51,8 @@ func run(mode, strategy, k):
 		if hz:
 			g.earn(g.passive().mul(G.N.new(9)))
 		time += 10
-		share = share.add(B.total(s).mul(G.N.new(10)))
+		if B:
+			share = share.add(B.total(s).mul(G.N.new(10)))
 		g.claim()
 		if not s.pets and g.adopt():
 			result.cat = time
@@ -92,9 +101,9 @@ func run(mode, strategy, k):
 		while g.eligible():
 			g.evolve(s.stage)
 			result.stages.append(time)
-		for row in B.C.BUSINESS:
-			if s.level >= row[1] and not result.gates.has(str(row[1])):
-				result.gates[str(row[1])] = time
+		for gate in gates:
+			if s.level >= gate and not result.gates.has(str(gate)):
+				result.gates[str(gate)] = time
 		if g.final_stage() and not result.has("final_share"):
 			result.final_share = share.div(g.total).pack()
 		if g.final_stage() and (strategy in ["none", "no_xp"] or s.businesses.has("corporation")):

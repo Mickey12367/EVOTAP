@@ -1,0 +1,3 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages

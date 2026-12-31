@@ -1,0 +1,1 @@
+PASS localhost v6 fixture, swipe cancelled, coffee purchased once, restored

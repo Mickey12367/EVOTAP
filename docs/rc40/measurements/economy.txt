@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+START, PET, XP, REWARDS PASS
+v010 migration [1, 60, 0, [1, 0, 0, 0, 0]]
+v011 migration [3, 469, 132, [17, 21, 3, 16, 9]]
+MAX, MIGRATION PASS
+SIM 0 { &"upgrade": 20, &"level2": 98, 100: [2, 2, "2,44 ₽"], &"cat": 148, 300: [2, 266, "17,35 ₽"], 1000: [4, 233, "105,86 ₽"], 3000: [6, 555, "360,55 ₽"] }
+SIM 1 { &"upgrade": 20, &"level2": 88, 100: [2, 12, "4,39 ₽"], &"cat": 107, 300: [3, 3, "37,26 ₽"], 1000: [4, 243, "202,18 ₽"], 3000: [6, 565, "676,87 ₽"] }

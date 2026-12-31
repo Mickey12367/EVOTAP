@@ -1,0 +1,2 @@
+PASS skip, partial tick, flat income under boosts, rollback
+PASS all demo scenarios restore the real slot
