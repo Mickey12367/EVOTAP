@@ -1330,7 +1330,9 @@ func editor():
 		)
 	scroll(769, 546)
 	var ids = (
-		[-1] + s.pets if not u.frame_mode else [0] + [25, 30].filter(func(j): return j in s.badges)
+		[-1] + s.pets
+		if not u.frame_mode
+		else [0] + [25, 30].filter(func(j): return j in s.badges) + s.book.frames
 	)
 	for j in ids.size():
 		var id = ids[j]

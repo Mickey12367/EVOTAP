@@ -10,6 +10,13 @@ var state
 var audio
 var world
 var balance
+var reward_dot
+var reward_view
+var week = 0
+var expanded = ""
+var reward_offset = 0
+var checked_at = -1
+
 var settings_button
 var balance_sizes = {}
 var avatar_edge
@@ -75,7 +82,7 @@ func title(i):
 			"Главная",
 			"Рост",
 			"Меню",
-			"Подарок",
+			"Награды",
 			"Карта миров",
 			"Настройки",
 			"Профиль",
@@ -96,7 +103,7 @@ func title(i):
 			"Home",
 			"Growth",
 			"Menu",
-			"Gift",
+			"Rewards",
 			"World map",
 			"Settings",
 			"Profile",
@@ -315,6 +322,8 @@ func build():
 			14,
 			125
 		)
+		if i == 0:
+			reward_dot = box(pict.get_parent(), 115, -5, 40, 40, "e43a4e", 20, 4)
 		if i == 1:
 			portal = pict
 			portal.pivot_offset = portal.size * .5
@@ -487,7 +496,21 @@ func face(p, x, y, w, id = -2, trim = -1):
 	if trim == -1:
 		trim = state.frame
 	var outline = box(
-		p, x, y, w, w, "ffcb42" if trim == 25 else "6d42ac" if trim == 30 else WHITE, int(w / 2)
+		p,
+		x,
+		y,
+		w,
+		w,
+		(
+			"ffcb42"
+			if trim == 25
+			else (
+				"6d42ac"
+				if trim == 30
+				else {41: "b76033", 42: "246997", 43: "138668", 44: "ef9326"}.get(trim, WHITE)
+			)
+		),
+		int(w / 2)
 	)
 	var rim = roundi(w * (.06 if trim else .028))
 	var d = w - 2 * rim
@@ -498,19 +521,22 @@ func face(p, x, y, w, id = -2, trim = -1):
 	else:
 		picture(frame, "portrait%d" % id, 0, 0, d, d)
 	if trim:
-		for j in 8 if trim == 30 else 4:
-			var v = Vector2.from_angle(PI / 4 + TAU * j / (8 if trim == 30 else 4)) * w * .459
+		var points = {30: 8, 41: 6, 42: 8, 43: 5, 44: 12}.get(trim, 4)
+		for j in points:
+			var v = Vector2.from_angle(PI / 4 + TAU * j / points) * w * .459
 			var jewel = box(
 				outline,
 				w * .463 + v.x,
 				w * .463 + v.y,
 				w * .074,
 				w * .074,
-				"82fbe7" if trim == 30 else "ffffe2",
+				{30: "82fbe7", 41: "ffd3a0", 42: "b5efff", 43: "fff49e", 44: "fffed2"}.get(
+					trim, "ffffe2"
+				),
 				3
 			)
 			jewel.pivot_offset = jewel.size * .5
-			jewel.rotation = PI * .25
+			jewel.rotation = TAU * j / points if trim >= 41 else PI * .25
 	return outline
 
 
@@ -522,7 +548,7 @@ func edit_face():
 
 
 func commit_face():
-	if draft_frame and draft_frame not in state.badges:
+	if draft_frame and draft_frame not in state.badges and draft_frame not in state.book.frames:
 		return
 	if draft_id != -1 and draft_id not in state.pets:
 		return
@@ -567,6 +593,13 @@ func refresh():
 	if not state.cat_notice and game.money.cmp(game.N.new(C.COST)) >= 0:
 		state.cat_notice = true
 		flash(tr2("Рыжик ждёт в питомцах!", "Meet Ginger in Pets!"))
+	var q = game.rewards
+	if checked_at != q.now():
+		checked_at = q.now()
+		q.ensure()
+		reward_dot.visible = not q.ready().is_empty()
+		if page == 5 and is_instance_valid(reward_view):
+			reward_view.tick()
 	badge_level.text = str(state.level)
 	dot.visible = P.pending(state) > 0
 	pet_dot.visible = game.pets.notice()
@@ -656,6 +689,10 @@ func animate(dt):
 
 func purchase(i):
 	if game.buy(i, mode if page == 0 else 1):
+		if not state.book.hint:
+			state.book.hint = true
+			flash(tr2("В подарке появились задания", "Find tasks in the gift"))
+			game.save()
 		audio.play(2, state)
 		world.react(0., true)
 		refresh()
@@ -775,7 +812,7 @@ func open(i, requested_tab = -1):
 		0,
 		1540,
 		1305,
-		850,
+		1720,
 		1224,
 		1716,
 		1540,
@@ -929,14 +966,25 @@ func open(i, requested_tab = -1):
 			if game.demo:
 				row(title(12), open.bind(12), MINT)
 		5:
-			box(popup, 305, 195, 340, 340, "ffdc47", 170, 10, 7)
-			icon(popup, 5, 337, 228, 276)
-			label(popup, tr2("Ежедневный подарок", "Daily reward"), 55, 568, 840, 80, 54, INK)
-			row_y = 674
-			if state.gift >= floori(Time.get_unix_time_from_system() / 86400):
-				row(tr2("Получено • до завтра!", "Claimed • see you tomorrow!"))
-			else:
-				row(tr2("Забрать  +", "Claim  +") + game.daily_reward().detailed(), claim, MINT)
+			game.rewards.ensure()
+			if requested_tab < 0:
+				week = 0
+				reward_offset = 0
+				tab = 0
+				var list = game.rewards.ready()
+				if list:
+					var item = list[0]
+					if item.key == "gift":
+						tab = 2
+					elif item in state.book.weekly:
+						week = 1
+					elif item.id in state.book.past:
+						week = 0
+					elif "." in item.id and item.id.get_slice(".", 0) in game.rewards.CHAINS:
+						tab = 1
+			reward_view = preload("res://scripts/reward_panel.gd").new()
+			popup.add_child(reward_view)
+			reward_view.start(self)
 		6:
 			world_map()
 		7:
@@ -1740,13 +1788,22 @@ func profile():
 	)
 	action(
 		popup,
-		55,
-		1250,
-		840,
-		120,
-		tr2("Награды · ", "Rewards · ") + str(pending),
+		49,
+		1230,
+		418,
+		135,
+		tr2("Уровни · ", "Levels · ") + str(pending),
 		set_tab.bind(2),
 		MINT if pending else BLUE
+	)
+	action(
+		popup,
+		479,
+		1230,
+		419,
+		135,
+		tr2("Достижения ", "Badges ") + "%d/60" % game.rewards.count(),
+		reward_tab.bind(1)
 	)
 	action(
 		popup,
@@ -1861,8 +1918,61 @@ func compare_models(old):
 		demo_team([0, 3, 4])
 
 
+func test_rewards(i):
+	if not game.demo:
+		return
+	controller.simulate()
+	var q = controller.game.rewards
+	var s = controller.game.state
+	q.clock = (
+		Time.get_unix_time_from_datetime_string("2030-01-06T23:59:50") if i == 4 else 1900022400
+	)
+	if i in [1, 2, 3]:
+		s.tutorial = true
+		s.level = 20 if i == 1 else 100
+		s.stage = 7 if i == 1 else 15
+		controller.game.money = game.N.new(1e8)
+		s.pets = range(5 if i != 3 else 31)
+		s.taps = 700 if i != 3 else 50000
+		s.crits = 5000
+		s.peak = 200
+		s.opened = 300
+		s.pet_levels[0] = 50
+		for row in C.BUSINESS:
+			if s.level >= row[1]:
+				s.businesses[row[0]] = 25
+		s.last_site = "coffee"
+		s.coffee_seen = true
+		controller.ui.shown_level = s.level
+		controller.rebuild()
+	s.book = {}
+	q.ensure()
+	if i == 4:
+		s.book.daily[0].value = s.book.daily[0].goal
+		s.book.weekly[0].value = s.book.weekly[0].goal
+		s.book.active = 900
+		controller.countdown_utc = 10
+	if i in [5, 6]:
+		s.book.visits = 6 if i == 5 else 29
+	if i == 7:
+		controller.game.gift()
+		var saved = s.duplicate(true)
+		s.clear()
+		s.merge(saved)
+		controller.game.gift()
+	controller.ui.shown_level = s.level
+	controller.ui.refresh()
+	controller.ui.reward_tab(1 if i in [1, 2, 3] else 2 if i >= 5 else 0)
+
+
 func demo_panel():
 	if not game.demo:
+		return
+	if tab == 2:
+		var cases = t_cases()
+		for j in cases.size():
+			row(cases[j], test_rewards.bind(j))
+		row(tr2("Назад", "Back"), open.bind(12, 0))
 		return
 	if tab == 1:
 		row(tr2("Бизнес-империя", "Business empire"))
@@ -1940,7 +2050,9 @@ func demo_panel():
 		"7151bd"
 	)
 	row_y += 136
-	row(tr2("Мир питомцев · тест", "Pet World · test"), open.bind(18))
+	action(popup, 50, row_y, 412, 112, tr2("Мир питомцев", "Pet World"), open.bind(18))
+	action(popup, 474, row_y, 427, 112, tr2("Награды · тест", "Rewards test"), open.bind(12, 2))
+	row_y += 136
 	row(tr2("В обычную игру", "Exit demo"), controller.switch_mode, "7952cc")
 
 
@@ -2166,6 +2278,13 @@ func set_quality(q):
 	apply_changes()
 
 
+func reward_tab(index, span = 0):
+	week = span
+	expanded = ""
+	reward_offset = 0
+	open(5, index)
+
+
 func claim():
 	if game.gift():
 		open(2)
@@ -2350,3 +2469,28 @@ func coffee_link():
 	if is_instance_valid(unlock_note):
 		unlock_note.queue_free()
 	empire.show(0)
+
+
+func t_cases():
+	return tr2(
+		[
+			"Новая игра",
+			"Середина игры",
+			"Уровень 100",
+			"Все 60 достижений",
+			"Новая неделя через 10 секунд",
+			"Календарь · день 7",
+			"Календарь · день 30",
+			"Повтор после восстановления"
+		],
+		[
+			"New game",
+			"Mid game",
+			"Level 100",
+			"All 60 achievements",
+			"New week in 10 seconds",
+			"Day 7",
+			"Day 30",
+			"Retry after restore"
+		]
+	)

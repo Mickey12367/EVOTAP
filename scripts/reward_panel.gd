@@ -1,0 +1,469 @@
+extends Control
+const LABEL = {
+	"tap": ["Нажмите на деньги", "Tap the currency", 2],
+	"combo": ["Соберите серию", "Build a combo", 17],
+	"crit": ["Критические удары", "Critical hits", 18],
+	"stage": ["Этап эволюции", "Evolution stage", 3],
+	"level": ["Уровень игрока", "Player level", 8],
+	"pets": ["Соберите питомцев", "Collect pets", 1],
+	"egg": ["Откройте яйца", "Hatch eggs", 1],
+	"train": ["Улучшите питомца", "Train a pet", 1],
+	"sites": ["Откройте предприятия", "Own businesses", 3],
+	"build": ["Покупки в районе", "Business purchases", 3],
+	"earn": ["Заработайте рубли", "Earn rubles", 2],
+	"shop": ["Купите улучшения", "Buy upgrades", 0],
+	"evolve": ["Смените номинал", "Evolve currency", 3],
+	"spend": ["Сделайте покупку", "Make a purchase", 0],
+	"minutes": ["Минуты в игре", "Active minutes", 20],
+	"time": ["Время в игре", "Play time", 20]
+}
+const NAME = {
+	"tap": ["Ловкие пальцы", "Quick fingers"],
+	"combo": ["В ритме", "In rhythm"],
+	"crit": ["Точно в цель", "Bullseye"],
+	"stage": ["Путь монеты", "Money trail"],
+	"level": ["На высоте", "Rising star"],
+	"pets": ["Дружная стая", "Best friends"],
+	"egg": ["Инкубатор", "Hatchery"],
+	"train": ["Наставник", "Mentor"],
+	"sites": ["Предприниматель", "Entrepreneur"],
+	"build": ["Архитектор", "Architect"]
+}
+var u
+var q
+var b
+var sc
+var body
+var y = 0
+var timer
+var last = -1
+var lock_callback
+var busy = false
+var rows = []
+var known = []
+var active_label
+var target = 0
+
+
+func t(ru, en):
+	return u.tr2(ru, en)
+
+
+func tx(parent, x, top, w, h, text, sz = 39, ink = "192e50"):
+	return u.text_at(parent, x, top, w, h, sz, text, ink)
+
+
+func btn(p, x, top, w, h, text, cb, green = false):
+	var l = u.action(p, x, top, w, h, text, cb, u.MINT if green else u.BLUE)
+	l.get_parent().mouse_filter = MOUSE_FILTER_PASS
+	return l
+
+
+func timestr(n):
+	n = maxi(0, n)
+	return "%02d:%02d:%02d" % [int(n / 3600), int(n / 60) % 60, n % 60]
+
+
+func prize(tk):
+	return summary(q.prize(tk))
+
+
+func summary(p):
+	var parts = []
+	if p[0].m:
+		parts.append(p[0].fmt())
+	if p[1]:
+		parts.append("%d XP" % p[1])
+	if p[2]:
+		parts.append(str(int(p[2])) + t(" жет.", " tokens" if p[2] != 1 else " token"))
+	if p[3]:
+		parts.append(t("Рамка ", "Frame ") + q.TITLES[int(p[3])][int(u.state.en)])
+	return "  ·  ".join(parts)
+
+
+func collect(items):
+	if u.page != 5 or not is_inside_tree() or not get_parent().visible:
+		return
+	if busy:
+		return
+	if OS.has_feature("web") and not u.game.demo and JavaScriptBridge.eval("!!navigator.locks"):
+		busy = true
+		lock_callback = JavaScriptBridge.create_callback(
+			func(_args):
+				if is_inside_tree() and get_parent().visible and u.page == 5:
+					commit(items)
+				busy = false
+		)
+		JavaScriptBridge.get_interface("navigator").locks.request(
+			"preview41rc1.reward", lock_callback
+		)
+	else:
+		commit(items)
+
+
+func commit(items):
+	var received = q.take(items)
+	if received.is_empty():
+		u.flash(t("Обновите страницу и проверьте сохранение", "Reload and check the save"))
+		reload()
+		return
+	u.audio.play(4, u.state)
+	var msg = summary(
+		[
+			received.cash,
+			received.xp,
+			received.tokens,
+			received.frames.front() if received.frames else 0
+		]
+	)
+	if received.n > 1:
+		msg = t("Получено ", "Claimed ") + str(received.n) + " · " + msg
+	u.checked_at = -1
+	u.flash(
+		msg if received.n == 1 else t("Получено наград · ", "Rewards claimed · ") + str(received.n)
+	)
+	reload()
+	u.refresh()
+
+
+func reload():
+	u.reward_offset = sc.scroll_vertical if is_instance_valid(sc) else 0
+	u.open(5, u.tab)
+
+
+func jump(key):
+	match key:
+		"egg":
+			u.open(1, 2)
+		"train", "pets":
+			if key == "train" and u.state.pets.size():
+				for id in u.state.pets:
+					if u.state.pet_levels[id] < 50:
+						u.select_pet(id)
+						return
+			u.open(1, 0)
+		"build", "sites":
+			u.empire.show()
+		"shop", "spend":
+			u.open(0)
+		"stage", "evolve":
+			u.open(3, 0)
+		_:
+			u.open(2)
+
+
+func start(ui):
+	u = ui
+	q = u.game.rewards
+	q.ensure()
+	b = q.b
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var p = u.popup
+	var names = t(["Задания", "Достижения", "Календарь"], ["Tasks", "Achievements", "Calendar"])
+	for i in 3:
+		var l = btn(p, 37 + i * 295, 180, 285, 150, names[i], u.reward_tab.bind(i))
+		if u.tab != i:
+			l.get_parent().add_theme_stylebox_override("panel", u.style("e2ecfa", 32))
+			l.add_theme_color_override("font_color", Color(u.BLUE))
+		else:
+			u.box(p, 101 + i * 295, 310, 157, 8, "ffce56", 4)
+	var top = 340
+	if u.tab == 0:
+		for i in 2:
+			var label = btn(
+				p,
+				40 + i * 439,
+				top,
+				430,
+				150,
+				t(["Сегодня", "Неделя"], ["Today", "Week"])[i],
+				u.reward_tab.bind(0, i)
+			)
+			if i != u.week:
+				label.get_parent().add_theme_stylebox_override("panel", u.style("e2ecfa", 32))
+				label.add_theme_color_override("font_color", Color(u.BLUE))
+		top += 154
+	if u.tab == 1:
+		tx(
+			p,
+			40,
+			top,
+			870,
+			83,
+			(
+				t("Достигнуто  ", "Unlocked  ")
+				+ "%d / 60   ·   " % q.count()
+				+ t("Получено ", "Claimed ")
+				+ str(b.taken.size())
+			),
+			43
+		)
+	else:
+		timer = tx(p, 37, top, 875, 80, "", 40, u.BLUE)
+	top += 86
+	sc = u.place(p, ScrollContainer.new(), 38, top, 878, 1510 - top)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.mouse_filter = MOUSE_FILTER_STOP
+	sc.scroll_deadzone = 16
+	body = Control.new()
+	body.mouse_filter = MOUSE_FILTER_PASS
+	sc.add_child(body)
+	if u.tab == 0:
+		if not u.week:
+			activity()
+		for task in b.weekly if u.week else b.daily:
+			card(task)
+		if b.past.size():
+			tx(body, 0, y, 850, 82, t("Ожидают получения", "Saved rewards"), 46)
+			y += 85
+			for tk in b.past.values():
+				card(tk)
+	elif u.tab == 1:
+		var values = q.stats()
+		for key in q.CHAINS:
+			var index = 0
+			while index < 5 and b.taken.has(key + "." + str(index)):
+				index += 1
+			if u.expanded == key:
+				for j in 6:
+					card(q.badge(key, j, values), j)
+			else:
+				card(q.badge(key, index, values), index)
+	else:
+		calendar_view()
+	body.custom_minimum_size = Vector2(853, y)
+	sc.set_deferred("scroll_vertical", u.reward_offset)
+	var items = q.ready()
+	known = items.map(func(v): return v.id)
+	if items.size() > 1:
+		btn(
+			p,
+			49,
+			1536,
+			852,
+			153,
+			t("Забрать всё", "Claim all") + "  ·  " + str(items.size()),
+			collect.bind(items),
+			true
+		)
+	elif q.clock >= 0 and u.game.demo:
+		btn(p, 49, 1536, 852, 153, t("Награды · тест", "Rewards test"), u.open.bind(12, 2))
+	elif items.size() == 1 and u.tab != 2 and items[0].key == "gift":
+		btn(p, 49, 1536, 852, 153, t("Подарок в календаре", "Calendar gift"), u.reward_tab.bind(2))
+	else:
+		tx(
+			p,
+			46,
+			1532,
+			860,
+			139,
+			t("Награды не обязательны для эволюции", "Rewards are optional for evolution"),
+			39,
+			"546482"
+		)
+	tick()
+
+
+func expand(key):
+	u.expanded = "" if u.expanded == key else key
+	reload()
+
+
+func line(parent, x, top, w, h):
+	var rail = u.box(parent, x, top, w, h, "d9e3eb", h / 2)
+	return u.clipped_fill(rail, 0, 0, w, h, "11a775")
+
+
+func activity():
+	var strip = u.box(body, 0, y, 852, 262, "edf2fc", 27)
+	active_label = tx(strip, 0, 0, 850, 72, "", 37)
+	var fill = line(strip, 28, 69, 795, 12)
+	for j in 4:
+		var item = q.timers()[j]
+		var x = 13 + j * 208
+		var ok = q.complete(item) and not item.done
+		if ok:
+			btn(strip, x, 94, 202, 152, t("Забрать", "Claim"), collect.bind([item]), true)
+		else:
+			var c = u.box(strip, x, 94, 202, 152, "d7eae3" if item.done else "dfe5ec", 27)
+			tx(c, 0, 6, 202, 66, str(q.TIME[j] / 60) + t(" мин", " min"), 36)
+			tx(
+				c,
+				0,
+				74,
+				202,
+				66,
+				t("Взято", "Done") if item.done else prize(item),
+				34,
+				u.MINT if item.done else u.INK
+			)
+	rows.append([null, fill, 795, null])
+	y += 280
+
+
+func card(tk, j = -1):
+	var key = tk.key
+	var ach = j >= 0
+	var h = 170 if tk.done else 290 if ach else 242
+	var box = u.box(body, 0, y, 852, h, "edf5ed" if tk.done else "eff4fa" if ach else "fff1d9", 28)
+	var title = LABEL[key][int(u.state.en)]
+	if ach:
+		var head = u.button(box, 0, 0, 575, 156, "ffffff00", expand.bind(key), 24)
+		head.mouse_filter = MOUSE_FILTER_PASS
+		tx(head, 119, 3, 452, 69, NAME[key][int(u.state.en)] + " " + str(j + 1), 42)
+		tx(
+			head,
+			112,
+			72,
+			468,
+			68,
+			(
+				t("Уровень питомца", "Highest pet level")
+				if key == "train"
+				else t("Уровни зданий", "Business levels") if key == "build" else title
+			),
+			35
+		)
+		tx(
+			head,
+			6,
+			97,
+			125,
+			52,
+			t("Скрыть", "Less") if u.expanded == key else t("Все 6", "All 6"),
+			29,
+			u.BLUE
+		)
+	else:
+		tx(box, 110, 4, 474, 80, title, 44)
+	u.icon(box, LABEL[key][2], 19, 9, 92)
+	var ok = q.complete(tk)
+	if tk.done:
+		tx(box, 573, 0, 276, 115 if ach else h, t("Получено", "Claimed"), 40, u.MINT)
+		if not ach:
+			tx(box, 112, 80, 463, 67, prize(tk), 36)
+		else:
+			tx(box, 565, 108, 278, 54, prize(tk), 29)
+	else:
+		var label = tx(box, 65, 136 if ach else 83, 484, 54, "", 36)
+		var fill = line(box, 38, 195 if ach else 143, 510, 18)
+		rows.append([tk, fill, 510, label])
+		tx(box, 12, 214 if ach else 168, 832, 70, prize(tk), 40, u.MINT)
+		if ok:
+			btn(box, 582, 34, 252, 151, t("Забрать", "Claim"), collect.bind([tk]), true)
+		else:
+			btn(box, 582, 34, 252, 151, t("Перейти", "Go"), jump.bind(key))
+	y += h + 18
+
+
+func calendar_view():
+	var item = q.calendar()
+	var day = int(b.visits) % 30 + 1
+	if item.done:
+		day = posmod(int(b.visits) - 1, 30) + 1
+	var next = 30
+	for n in [7, 14, 21, 30]:
+		if n >= day + int(item.done):
+			next = n
+			break
+	if day == 30 and item.done:
+		next = 7
+	var cap = u.box(body, 0, 0, 852, 322, "fff0d6", 36)
+	u.icon(cap, 5, 20, 45, 144)
+	tx(
+		cap,
+		148,
+		10,
+		682,
+		72,
+		t("День ", "Day ") + str(day) + t("   ·   Рубеж ", "   ·   Milestone ") + str(next),
+		46
+	)
+	if item.done:
+		tx(cap, 155, 95, 680, 165, t("Сегодня получено", "Claimed today"), 51, u.MINT)
+	else:
+		tx(cap, 148, 86, 680, 67, prize(item), 41)
+		btn(cap, 179, 161, 630, 150, t("Забрать", "Claim"), collect.bind([item]), true)
+	y = 346
+	for j in 30:
+		var major = j + 1 in [7, 14, 21, 30]
+		var taken = j + 1 < day or j + 1 == day and item.done
+		var c = u.box(
+			body,
+			(j % 5) * 171,
+			y + int(j / 5) * 141,
+			160,
+			130,
+			"cdeede" if taken else "ffda84" if major else "dfeafd" if j + 1 == day else "eef2f6",
+			22
+		)
+		tx(c, 0, 2, 160, 59, str(j + 1), 41)
+		var extra = q.DAYS[j]
+		tx(
+			c,
+			0,
+			60,
+			160,
+			60,
+			(
+				t("Взято", "Done")
+				if taken
+				else (
+					t("Рамка", "Frame")
+					if j == 29 and not 44 in b.frames
+					else "+%d" % extra if extra else t("Дар", "Gift")
+				)
+			),
+			34
+		)
+	y += 846
+	tx(
+		body,
+		0,
+		y,
+		850,
+		71,
+		t("Каждый день подарок. +N — жетоны", "Daily gift. +N means tokens"),
+		38
+	)
+	tx(
+		body,
+		0,
+		y + 72,
+		850,
+		71,
+		t("День 30 · рамка, затем по 10 жетонов", "Day 30 · frame, then 10 tokens per cycle"),
+		37
+	)
+	y += 150
+
+
+func tick():
+	if not is_inside_tree() or not get_parent().visible:
+		return
+	var n = q.now()
+	if busy or last == n:
+		return
+	var week = u.tab == 0 and u.week == 1
+	if is_instance_valid(timer):
+		var ends = (int(b.week) + 7 if week else int(b.day) + 1) * 86400
+		u.fit(timer, t("До обновления  ", "Resets in  ") + timestr(ends - n) + "  UTC", 39)
+	if is_instance_valid(active_label):
+		u.fit(active_label, t("В игре сегодня  ", "Played today  ") + timestr(int(b.active)), 38)
+	for row in rows:
+		var item = row[0]
+		if item == null:
+			row[1].size.x = roundf(row[2] * b.active / 900.)
+			continue
+		var ratio = minf(1, item.value / float(item.goal))
+		row[1].size.x = roundf(row[2] * ratio)
+		u.fit(row[3], "%d / %d" % [mini(item.value, item.goal), item.goal], 36)
+	if (
+		last != -1
+		and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		and (target != b.day or q.ready().map(func(v): return v.id) != known)
+	):
+		reload()
+		return
+	target = b.day if last == -1 else target
+	last = n

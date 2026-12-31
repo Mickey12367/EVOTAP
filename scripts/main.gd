@@ -51,6 +51,7 @@ var countdown = 0.
 
 
 func start(demo, clear = false, fresh = false):
+	countdown_utc = 0.
 	preload("res://scripts/animal.gd").compare_rc4 = false
 	batch_count = 0
 	test_hits = 0
@@ -245,6 +246,7 @@ func render_quality(tier):
 	)
 
 
+var countdown_utc = 0.
 var focused = true
 
 
@@ -298,6 +300,11 @@ func _process(dt):
 		return
 	if suite.running:
 		suite.tick(self)
+	if countdown_utc > 0 and game.demo:
+		countdown_utc = maxf(0, countdown_utc - dt)
+		game.rewards.clock = (
+			Time.get_unix_time_from_datetime_string("2030-01-07T00:00:00") - ceili(countdown_utc)
+		)
 	if focused:
 		game.rewards.ensure()
 		game.rewards.activity(dt)

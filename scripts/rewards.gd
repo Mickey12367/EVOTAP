@@ -95,7 +95,8 @@ func archive(item):
 func activity(dt):
 	if g.demo or dt <= 0 or dt > 1 or inactive >= IDLE:
 		return
-	event("minutes", floori((b.active + dt) / 60.) - floori(b.active / 60.))
+	if floori((b.active + dt) / 60.) > floori(b.active / 60.) and b.active < 900:
+		event("minutes")
 	b.active = minf(900, b.active + minf(dt, IDLE - inactive))
 	inactive += dt
 
@@ -363,6 +364,10 @@ func prize(t):
 	var xp = int(t.xp)
 	var tokens = int(t.tokens)
 	var frame = int(t.frame)
+	if t.done:
+		var actual = b.taken.get(t.id, t.get("receipt", null))
+		if actual is Array:
+			return [N.unpack(actual[0]), actual[1], actual[2], actual[3]]
 	if frame in b.frames:
 		frame = 0
 	elif frame == 44:
@@ -383,6 +388,7 @@ func take(items):
 	var prior = s.duplicate(true)
 	var cash = g.money
 	var total = g.total
+	var previous_gift = g.last_gift
 	var report = {"n": 0, "tokens": 0, "cash": N.new(), "xp": 0, "frames": []}
 	for request in items:
 		var id = request.id
@@ -402,9 +408,10 @@ func take(items):
 				b.time_taken = []
 			b.time_taken.append(id)
 		elif id.begins_with("d") or id.begins_with("w"):
+			t.receipt = [p[0].pack(), p[1], p[2], p[3]]
 			t.done = true
 		else:
-			b.taken[id] = true
+			b.taken[id] = [p[0].pack(), p[1], p[2], p[3]]
 		if p[3]:
 			b.frames.append(p[3])
 			report.frames.append(p[3])
@@ -424,6 +431,7 @@ func take(items):
 		s.merge(prior)
 		g.money = cash
 		g.total = total
+		g.last_gift = previous_gift
 		return {}
 	save_us = Time.get_ticks_usec() - before
 	changed += 1

@@ -58,6 +58,8 @@ static func unpack(v):
 func fmt():
 	var p = maxi(0, e)
 	var x = roundf(m * pow(1000, e - p) * 100) / 100
+	if x == 0:
+		return "0 ₽"
 	if absf(x) >= 1000:
 		p += 1
 		x /= 1000
