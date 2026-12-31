@@ -1,0 +1,26 @@
+PASS 1000 sets, 60 badges, 61 visits, 4 timers, UTC Monday and year, rollback, migration, idle, 1000 taps, MAX, x10
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages
+PASS skip, partial tick, flat income under boosts, rollback
+PASS all demo scenarios restore the real slot
+CAPS MAX BONUS OFFLINE PASS
+BAO PASS
+START, PET, XP, REWARDS PASS
+MAX, MIGRATION PASS
+Migration 1 PASS
+Migration 2 PASS
+Migration 3 PASS
+Migration 4 PASS
+100M total / 1 ruble left: daily 100 000 ₽, task 25 000 ₽
+Bandit: 4 535 762 400 ₽
+PASS gift floor, spending, tap, all stages, daily pet
+V3 BACKUP RELOAD DOUBLE-TAP MULTIPLIERS PASS
+ALL 14 TRANSITIONS, END GAME, 1000 TOUCH + MOUSE PASS
+SUITE CONTROL, RESTORE AND DAILY PASS
+ISOLATION PASS
+Write failure rejected
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+Claimed once 20818 [2, 0]
+PASS http://127.0.0.1:36943/ calendar, duplicate and reload
+VIEWS PASS
