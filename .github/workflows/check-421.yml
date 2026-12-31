@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b82d3208b265a3b095af18574a2fb76f13f90579
+          ref: f1c45882fd8cbbcb518d657980be05e496cd8ec4
           path: published
           persist-credentials: false
       - name: Compare HTTPS assets to the test commit and render on Chrome
@@ -25,7 +25,14 @@ jobs:
           PYTHONPATH=.github/pages python - <<'PY'
           import check_site
           check_site.URL += 'test-0.4.2-rc1/'
-          check_site.verify_release()
+          # Allow time for the Pages deployment to replace the previous RC1.
+          for attempt in range(2):
+              try:
+                  check_site.verify_release()
+                  break
+              except (OSError, AssertionError):
+                  if attempt:
+                      raise
           check_site.check_render('chrome')
           PY
           python tests/live41.py
