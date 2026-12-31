@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+EVOTAP 0.4.2 RC1 / 60 / 5 taps/s (active)
+Stage 12 · high 90% · 5 pets · 5 taps/s
+day 19.4 FPS · p95 68.0ms · calls 460
+night 19.3 FPS · p95 65.8ms · calls 473
+return 18.8 FPS · p95 71.3ms · calls 460
+I-City  60.0s  stage 12-12  (351, 759)
+FPS 19.40 / 18.79 (-3.2%) p95 71.3ms
+max 164.0ms 46.053–46.217 s last day page -1 visible <null> · min n16/1.069s gaps 0
+min 15.0 p50/95/99 49.8/68.0/97.7 >33/50 100.0%/48.7%
+hits 300/300  save 2.74ms  nodes 404  VP 1  cam 1

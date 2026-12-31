@@ -1,0 +1,33 @@
+PASS 30 distinct managers, remove, stale, save, 5 events, offline and daily, v9 stage + credit
+PASS 14 fractional v8 imports twice, wallet + total + claims + history, pending batch
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages
+PASS 1000 sets, 60 badges, 61 visits, 4 timers, UTC Monday and year, rollback, migration, idle, 1000 taps, MAX, x10
+START, PET, XP, REWARDS PASS
+MAX, MIGRATION PASS
+CAPS MAX BONUS OFFLINE PASS
+Migration 1 PASS
+Migration 2 PASS
+Migration 3 PASS
+Migration 4 PASS
+KENNEL PASS
+V3 BACKUP RELOAD DOUBLE-TAP MULTIPLIERS PASS
+ALL 14 TRANSITIONS, END GAME, 1000 TOUCH + MOUSE PASS
+PASS staff UI
+PASS 15 city stages, traffic signal, visitors, dawn and night
+PASS 1000 viewport touches + emulated mouse, 4 Hz, combo 1000 crit 204 jubilee 10 XP and rewards match
+STRESS PASS [393, 1, 0, 3, 124447673, 15]
+PASS eggs 1,10, stale request, receipt, chances, return, legacy link
+PASS RC2 lanes, focus, 6/60, individual, all, timer and carryover
+PASS I-City and demo restoration
+Sky luminance 191.77146103896104 74.3262987012987
+Manager action RGB [6.182266009852217, 131.11083743842366, 97.0] [34.13300492610838, 97.72906403940887, 187.92364532019704]
+PASS isolated Web demo
+Write failure rejected
+Badge tap.0 persisted
+PASS localhost calendar, duplicate and reload
+ISOLATION PASS
+I-City started
+I-City  60.0s  stage 12-12  (351, 759)
+I-City returned, isolated Web profile
+I-City after reload, hits 300 rows 60
+PASS I-City clipboard before and after reload

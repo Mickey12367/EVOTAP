@@ -1,0 +1,12 @@
+EVOTAP 0.4.2 RC1 / 60 / 5 taps/s (active)
+Stage 12 · high 90% · 5 pets · 5 taps/s
+day 7.2 FPS · p95 165.5ms · calls 454 · rAF 7.2
+night 7.2 FPS · p95 162.9ms · calls 467 · rAF 7.2
+return 7.3 FPS · p95 155.1ms · calls 456 · rAF 7.3
+I-City  60.0s  stage 12-12  (351, 759)
+FPS 7.16 / 7.34 (+2.5%) p95 155.1ms
+max 280.3ms 30.953–31.233 s last night page -1 visible true · min n8/1.225s gaps 0
+min 6.5 p50/95/99 134.7/161.4/186.5 >33/50 99.3%/99.3%
+CSS [390.0, 844.0] DPR 1.0 · 3D (351, 759) · 90% MSAA 0 auto false
+rAF 7.16 / 7.34
+hits 300/300  save 3.50ms  nodes 404  VP 1  cam 1
