@@ -86,6 +86,7 @@ func start(demo, clear = false, fresh = false):
 	add_child(world)
 	world.cam.make_current()
 	world.setup(game.state.active)
+	world.property_site(game.state)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	ui = preload("res://scripts/ui.gd").new()
@@ -146,6 +147,7 @@ func rebuild():
 	add_child(world)
 	world.cam.make_current()
 	world.setup(game.state.active)
+	world.property_site(game.state)
 	ui.world = world
 	apply_settings()
 	ui.open(2)

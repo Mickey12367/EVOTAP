@@ -50,7 +50,8 @@ func build(world):
 		if j % 3 == 0 and w.stage < 3:
 			w.batch(j, .025, -7.6 + .32 * sin(j), 1.08, .012, .59, "69696c")
 	w.batch(0, .017, -3, 48, .081, 1.28, "adacaa")
-	w.model("sedan", -3.31, .04, -5.47, 1.14).rotation.y = -.194
+	w.decor = w.model("sedan", -3.31, .04, -5.47, 1.14)
+	w.decor.rotation.y = -.194
 	w.contact(-3.49, -5.27, .06, 2.64, 1.38, "241914db")
 	if w.stage >= 3:
 		w.batch(0, .026, -7.31, 48, .011, 2.095, "62687b")
