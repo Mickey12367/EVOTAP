@@ -2,11 +2,11 @@
 import json,shutil,sys
 from playwright.sync_api import sync_playwright
 local="--local" in sys.argv
-url="https://mickey12367.github.io/EVOTAP/test-0.4.1-rc1/"
+url="https://mickey12367.github.io/EVOTAP/test-0.4.1-rc2/"
 if local:
     import web30
     url=web30.url
-key="preview41rc1.EVOTAP.save.v8"
+key="preview41rc2.EVOTAP.save.v9"
 def ready(p):
     p.wait_for_function("!document.querySelector('#status') && !!document.querySelector('canvas')",timeout=120000)
     p.wait_for_timeout(2400)

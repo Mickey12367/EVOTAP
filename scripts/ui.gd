@@ -936,7 +936,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.4.1 RC1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.4.1 RC2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -2101,7 +2101,7 @@ func refresh_growth():
 	availability(evolve_button, game.eligible(), 42)
 	evolve_button.mouse_filter = MOUSE_FILTER_STOP if game.eligible() else MOUSE_FILTER_IGNORE
 	skip_button.visible = (
-		state.stage < 14 and game.total.cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
+		state.stage < 14 and game.progress_total().cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
 	)
 
 
@@ -2261,7 +2261,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.4.1 RC1", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.4.1 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

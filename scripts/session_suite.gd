@@ -107,7 +107,7 @@ func rate(samples, key):
 
 
 func summary():
-	var out = "EVOTAP 0.4.1 RC1 / 60 / 5 taps/s (active)\n"
+	var out = "EVOTAP 0.4.1 RC2 / 60 / 5 taps/s (active)\n"
 	for r in reports:
 		var rows = r.rows
 		if rows.is_empty():

@@ -1,0 +1,248 @@
+extends SceneTree
+const G = preload("res://scripts/game.gd")
+var B
+var gates = []
+
+
+class Clock:
+	extends "res://scripts/rewards.gd"
+
+	func now():
+		return clock if clock >= 0 else 1900022400
+
+
+const SEEDS = [12, 74, 111, 8, 157, 24, 325, 9, 47, 83]
+var arg
+
+
+func _initialize():
+	arg = OS.get_cmdline_user_args()
+	B = G.B
+	for row in B.C.BUSINESS:
+		gates.append(row[1])
+	for scenario in arg[0].split(","):
+		for k in SEEDS.slice(0, int(arg[1])):
+			run({"active": 0, "mixed": 1, "passive": 2}.get(scenario, 3), scenario, k)
+	quit()
+
+
+func val(n):
+	return n.m * pow(1000, n.e)
+
+
+func snapshot(g, t):
+	var s = g.state
+	return [
+		s.stage,
+		t,
+		val(g.money),
+		s.level,
+		s.xp,
+		s.levels.duplicate(),
+		val(g.tap()),
+		val(g.team_bonus()),
+		val(B.total(s)),
+		val(g.passive()),
+		s.taps,
+		s.crits,
+		s.peak
+	]
+
+
+func run(mode, strategy, k):
+	seed(k)
+	var g = G.new(false, true)
+	g.PATH = "user://pace"
+	g.rewards = Clock.new(g)
+	var taps = 0.
+	var levels = 0.
+	var rebuild_xp = 0
+	var trace = [snapshot(g, 0)]
+	var mass = strategy in ["burst", "max", "rush"]
+	var fast = strategy in ["burst", "rush"]
+	var speed = {"two": 2, "six": 6, "eight": 8, "burst": 8, "rush": 12}.get(strategy, 4)
+	var max_jump = 0
+	var max_claim = 0.
+	var s = g.state
+	g.pets.rng.seed = k
+	if strategy == "lucky":
+		var e = preload("res://scripts/eggs.gd")
+		var table = e.table(0, 0, true)
+		var trial = k * 10000
+		while true:
+			g.pets.rng.seed = trial
+			if G.C.RARITY[e.draw(table, g.pets.rng)] >= 2:
+				break
+			trial += 1
+		g.pets.rng.seed = trial
+	var time = 0
+	var share = G.N.new()
+	var result = {
+		"mode": mode, "strategy": strategy, "seed": k, "gates": {}, "bought": {}, "stages": [0]
+	}
+	var period = [28800, 43200, 86400, 99999999, 3600][mode]
+	var active = 0
+	var tasks = strategy != "skip"
+	var calendar = tasks
+	var day = -1
+	var q = g.get("rewards")
+	if q:
+		q.clock = 1900022400
+		q.rng.seed = k
+		s.book = {}
+		q.ensure()
+	var off = G.N.new()
+	var gifts = G.N.new()
+	var extra = G.N.new()
+	var duration = [900, 600, 900, 99999999, 300][mode]
+	while time < 220 * 86400:
+		var age = time % period
+		if age >= duration:
+			var credit = mini(period - age, g.offline_limit()) * g.pets.offline_rate() * .01
+			if strategy == "no_offline":
+				credit = 0
+			off = off.add(g.passive().mul(G.N.new(credit)))
+			g.earn(g.passive().mul(G.N.new(credit)))
+			if B:
+				share = share.add(B.total(s).mul(G.N.new(credit)))
+			time += period - age
+			g.streak = 0
+		if q:
+			q.clock = 1900022400 + time
+			q.ensure()
+			if calendar and floori(q.clock / 86400.) != day:
+				day = floori(q.clock / 86400.)
+				var old = g.total
+				g.gift()
+				gifts = gifts.add(g.total.sub(old))
+		active += 10
+		var hz = 1 if not fast and time < 400 else [4, 2, 0, speed, 4][mode]
+		if not fast and time < 400 and time % 30 == 0:
+			g.streak = 0
+		for i in hz * 10:
+			taps += val(g.hit())
+		g.tick(1. if hz else 10.)
+		if hz:
+			var rest = g.passive().mul(G.N.new(9))
+			g.earn(rest)
+			if q:
+				q.event("earn", rest)
+		time += 10
+		if B:
+			share = share.add(B.total(s).mul(G.N.new(10)))
+		if tasks:
+			s.book.active += 10
+			if active % 30 == 0:
+				var prior = g.total
+				q.take(q.ready().filter(func(t): return t.key != "gift"))
+				extra = extra.add(g.total.sub(prior))
+		var before = g.total
+		if tasks:
+			g.claim()
+		var cash = val(g.total.sub(before))
+		levels += cash
+		if cash > 0:
+			max_claim = maxf(max_claim, cash)
+			var n = 0
+			for r in G.C.DENOMINATIONS:
+				if val(before) < r[4] and val(g.total) >= r[4]:
+					n += 1
+			max_jump = maxi(n, max_jump)
+		if not s.pets and g.adopt():
+			result.cat = time
+		if s.pets and not s.opened and g.pets.hatch(0, 1, s.revision):
+			result.egg = time
+			s.receipt.clear()
+			result.first = s.pets.back()
+			if strategy == "lucky":
+				g.pets.apply([s.pets.back()])
+		if strategy != "none":
+			for row in B.C.BUSINESS:
+				var id = row[0]
+				if s.level < row[1]:
+					continue
+				var n = s.businesses.get(id, 0)
+				if (
+					n == 25
+					or (
+						g.money.cmp(
+							B.cost(row, n).mul(
+								G.N.new(
+									(
+										1
+										if (
+											strategy in ["priority", "rebuild", "burst", "rush"]
+											or n == 0
+										)
+										else 2
+									)
+								)
+							)
+						)
+						< 0
+					)
+				):
+					continue
+				var xp = s.xp
+				var level = s.level
+				if B.buy(g, id, n):
+					rebuild_xp += B.bonus(row, n + 1)
+					if n == 9 and not result.has("first10"):
+						result.first10 = time
+					if strategy in ["rebuild", "burst", "rush"]:
+						while B.buy(g, id, s.businesses[id]):
+							rebuild_xp += B.bonus(row, s.businesses[id])
+							if s.businesses[id] == 10 and not result.has("first10"):
+								result.first10 = time
+					if not n:
+						result.bought[id] = time
+					if strategy == "no_xp" and n:
+						s.xp = xp
+						s.level = level
+					break
+		for i in [0, 1, 4, 3]:
+			if i == 3 and s.levels[3] >= 78:
+				continue
+			if g.money.cmp(g.price(i)) >= 0 and g.buy(i, -1 if mass else 1):
+				if i == 1 and not result.has("auto"):
+					result.auto = time
+				if not result.has("upgrade"):
+					result.upgrade = time
+		if (
+			s.opened
+			and time % 60 == 0
+			and g.pets.quote(0, 1).cost.mul(G.N.new(10)).cmp(g.money) < 0
+		):
+			g.pets.level_up(0, 1)
+		if mass:
+			for id in ["impact", "jubilee"]:
+				if s.level >= G.U.EXTRA[id].at and s.extras.get(id, 0) < G.U.EXTRA[id].cap:
+					g.buy(id, -1)
+		while g.eligible():
+			g.evolve(s.stage)
+			result.stages.append(time)
+			trace.append(snapshot(g, time) + [taps, levels, val(gifts), val(extra), rebuild_xp])
+		if active == 1800:
+			result.half = [time, s.stage, s.level, g.total.pack()]
+		for gate in gates:
+			if s.level >= gate and not result.gates.has(str(gate)):
+				result.gates[str(gate)] = time
+		if g.final_stage() and not result.has("final_share"):
+			result.finish = [time, active, s.level]
+			result.final_share = share.div(g.total).pack()
+		if g.final_stage():
+			break
+	result.trace = trace
+	result.jump = max_jump
+	result.claim = max_claim
+	result.elapsed = time
+	result.active = active
+	result.sessions = 1 + int((time - 1) / period)
+	result.off = off.pack()
+	result.gifts = gifts.pack()
+	result.rewards = extra.pack()
+	result.total = g.total.pack()
+	result.level = s.level
+	result.share = share.div(g.total).pack()
+	result.owned = s.businesses
+	print(JSON.stringify(result))

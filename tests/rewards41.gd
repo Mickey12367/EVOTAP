@@ -119,7 +119,7 @@ func _initialize():
 	var h = G.new()
 	h.PATH = g.PATH
 	h.restore()
-	assert(FileAccess.file_exists(h.PATH + ".pre-v8") and h.state.book.visits == 1 and not h.gift())
+	assert(FileAccess.file_exists(h.PATH + ".pre-v9") and h.state.book.visits == 1 and not h.gift())
 	assert(
 		(
 			h.state.frame == 25

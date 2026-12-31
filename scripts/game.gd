@@ -16,7 +16,9 @@ var fraction = 0.
 var partial_site = N.new()
 var state = {
 	"book": {},
-	"version": 8,
+	"version": 9,
+	"evolution_credit": [0, 0],
+	"tips": [],
 	"last_site": "",
 	"coffee_seen": false,
 	"legacy_bank": 0.,
@@ -140,8 +142,10 @@ const B = preload("res://scripts/enterprise.gd")
 
 func passive(levels = state.levels):
 	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
-	return boost(levels).mul(N.new(raw * bank_factor() * pets.factor("passive"))).add(
-		B.total(state)
+	return (
+		boost(levels)
+		. mul(N.new(raw * passive_scale() * bank_factor() * pets.factor("passive")))
+		. add(B.total(state))
 	)
 
 
@@ -226,22 +230,47 @@ func final_stage():
 	return state.stage == C.DENOMINATIONS.size()
 
 
+func progress_total():
+	return total.add(N.unpack(state.evolution_credit))
+
+
+# Rebase the bar, never the wallet or lifetime earnings. Keep unclaimed stages.
+func migrate_bar():
+	var i = state.stage - 1
+	while i < 14 and total.cmp(N.new(LEGACY_GOALS[i + 1])) >= 0:
+		i += 1
+	var next = N.new(C.DENOMINATIONS[i][4])
+	var part = total.sub(N.new(LEGACY_GOALS[i]))
+	if part.m > 0:
+		if i < 14:
+			part = part.mul(
+				N.new(
+					(
+						(C.DENOMINATIONS[i + 1][4] - C.DENOMINATIONS[i][4])
+						/ float(LEGACY_GOALS[i + 1] - LEGACY_GOALS[i])
+					)
+				)
+			)
+		next = next.add(part)
+	state.evolution_credit = next.sub(total).pack()
+
+
 func remaining():
 	if final_stage():
 		return N.new()
-	var value = N.new(C.DENOMINATIONS[state.stage][4]).sub(total)
+	var value = N.new(C.DENOMINATIONS[state.stage][4]).sub(progress_total())
 	return N.new() if value.m < 0 else value
 
 
 func eligible():
-	return not final_stage() and total.cmp(N.new(C.DENOMINATIONS[state.stage][4])) >= 0
+	return not final_stage() and progress_total().cmp(N.new(C.DENOMINATIONS[state.stage][4])) >= 0
 
 
 func progress():
 	if final_stage() or eligible():
 		return 1.
 	var start = current()[4]
-	var n = total.sub(N.new(start)).div(N.new(C.DENOMINATIONS[state.stage][4] - start))
+	var n = progress_total().sub(N.new(start)).div(N.new(C.DENOMINATIONS[state.stage][4] - start))
 	return clampf(n.m * pow(1000, n.e), 0., 1.)
 
 
@@ -340,7 +369,7 @@ func claim(level = 0):
 # Cumulative earnings survive spending. Bound the floor at the final world goal.
 func progress_prize(share):
 	var basis = total
-	var stage_floor = N.new(current()[4])
+	var stage_floor = N.new(LEGACY_GOALS[state.stage - 1])
 	if basis.cmp(stage_floor) < 0:
 		basis = stage_floor
 	var limit = N.new(C.DENOMINATIONS.back()[4])
@@ -368,7 +397,7 @@ func gift():
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview41rc1"
+var PATH = "user://preview41rc2"
 
 
 func save():
@@ -463,8 +492,34 @@ func team_bonus():
 
 
 func team_factor():
-	return boost().mul(N.new(bank_factor() * pets.factor("passive") * pets.factor("team")))
+	return boost().mul(
+		N.new(passive_scale() * bank_factor() * pets.factor("passive") * pets.factor("team"))
+	)
 
 
 func team_base():
 	return N.new(pets.mods.raw)
+
+
+# City growth also improves the return on upgrading the team and auto-clicker.
+func passive_scale():
+	return [1., 1., 1., 1., 1., 3., 4., 5., 6., 6., 6., 6., 6., 6., 6.][state.stage - 1]
+
+
+const LEGACY_GOALS = [
+	0,
+	100,
+	600,
+	3000,
+	15000,
+	60000,
+	360000,
+	2800000,
+	20800000,
+	136000000,
+	720000000,
+	3840000000,
+	16800000000,
+	68000000000,
+	240000000000
+]

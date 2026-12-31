@@ -17,8 +17,8 @@ func _initialize():
 	var loaded = G.new()
 	loaded.PATH = g.PATH
 	loaded.restore()
-	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v8") == original)
-	assert(loaded.state.version == 8 and loaded.state.xp == 71 and loaded.state.active == [0])
+	assert(FileAccess.get_file_as_string(g.PATH + ".pre-v9") == original)
+	assert(loaded.state.version == 9 and loaded.state.xp == 71 and loaded.state.active == [0])
 	assert(loaded.state.stage == 1 and loaded.eligible() and loaded.money.cmp(g.money) == 0)
 	var cash = loaded.money
 	assert(loaded.evolve(1) and not loaded.evolve(1))

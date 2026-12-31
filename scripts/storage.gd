@@ -1,13 +1,13 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 8
-const KEY = "EVOTAP.save.v8"
+const V = 9
+const KEY = "EVOTAP.save.v9"
 
 
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview41rc1." + key
+	key = "preview41rc2." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -62,7 +62,7 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview41rc1"]
+		or g.PATH not in ["user://evotap", "user://preview41rc2"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
@@ -122,10 +122,10 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc1"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc2"]:
 		var js = (
 			"""(function(){try{
-			const k='preview41rc1.EVOTAP.save.v8';
+			const k='preview41rc2.EVOTAP.save.v9';
 			if ((localStorage.getItem(k)||'').slice(0,64)!==%s)return -1;
 			localStorage.setItem(k,%s);
 			return 1;
@@ -162,13 +162,14 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview41rc1"]:
+	if g.PATH in ["user://evotap", "user://preview41rc2"]:
 		var current = web(KEY)
 		if current:
 			g.stamp = current.left(64)
 		candidates.append_array(
 			[
 				current,
+				web("EVOTAP.save.v8"),
 				web("EVOTAP.save.v7"),
 				web("EVOTAP.save.v6"),
 				web("EVOTAP.save.v5"),
@@ -185,24 +186,24 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc1"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc2"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc1"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview41rc2"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v8"
+		var backup = g.PATH + ".pre-v9"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview41rc1"] and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v8"):
-				web("EVOTAP.pre-v8", original)
-			ok = ok or decode(web("EVOTAP.pre-v8")) != null
+		if g.PATH in ["user://evotap", "user://preview41rc2"] and OS.has_feature("web"):
+			if not web("EVOTAP.pre-v9"):
+				web("EVOTAP.pre-v9", original)
+			ok = ok or decode(web("EVOTAP.pre-v9")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -210,7 +211,7 @@ static func restore(g):
 			d.active = d.pets.slice(0, 5)
 	var s = g.state
 	s.merge(d, true)
-	if migrating:
+	if d.version < 8:
 		s.book = {}
 	g.B.normalize(s)
 	for key in [
@@ -259,6 +260,9 @@ static func restore(g):
 		s.avatar = -1
 	g.money = g.N.unpack(s.money)
 	g.total = g.N.unpack(s.total)
+	if migrating:
+		g.migrate_bar()
+		s.tips = ["veteran"]
 	g.rewards.ensure()
 	s.book.frames = s.book.frames.map(func(i): return int(i))
 	g.pets.away(Time.get_unix_time_from_system())

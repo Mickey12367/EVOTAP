@@ -74,7 +74,7 @@ func prepare(m, key):
 		},
 		true
 	)
-	g.total = g.N.new(53900 if key == "D" else 33900)
+	g.total = g.N.new(g.C.DENOMINATIONS[5][4]-6100 if key == "D" else g.C.DENOMINATIONS[4][4]+18900)
 	g.money = g.N.new(1860)
 	g.pets.refresh()
 	m.normal_game = g
