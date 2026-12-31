@@ -21,6 +21,7 @@ func run():
 		model.state.levels[3] = 16
 		model.rewards.clock = 1900022400
 		model.rewards.rng.seed = 1234
+		model.life.rng.seed = 132
 		model.state.book = {}
 		model.rewards.ensure()
 	var pos = m.world.cam.unproject_position(m.world.coin.position)
@@ -45,7 +46,7 @@ func run():
 		root.push_input(synthetic, true)
 		input_bonuses += int(g.milestone)
 		g.tick(.25)
-		if i % 40 == 39:
+		if i % 4 == 3:
 			b.tick(1)
 	assert(g.state.taps == 1000 and g.streak == b.streak and g.state.crits == b.state.crits)
 	assert(

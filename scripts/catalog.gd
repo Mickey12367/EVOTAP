@@ -318,11 +318,11 @@ const DENOMINATIONS = [
 	[10, "gold", "mint8", 5, 78000000, 720, "Новый квартал", "New district"],
 	[50, "paper", "note9", 5, 610000000, 1960, "Офисный центр", "Office park"],
 	[100, "paper", "note10", 5, 1930000000, 5850, "Торговая улица", "Market street"],
-	[200, "paper", "note11", 5, 6700000000, 16000, "Деловой район", "Business district"],
-	[500, "paper", "note12", 6, 27000000000, 44000, "Высотки", "High rises"],
-	[1000, "paper", "note13", 6, 116000000000, 120000, "Мегаполис", "Metropolis"],
-	[2000, "paper", "note14", 6, 409000000000, 350000, "Мраморная площадь", "Marble square"],
-	[5000, "paper", "note15", 6, 1520000000000, 1040000, "Башня EVOTAP", "EVOTAP Tower"]
+	[200, "paper", "note11", 5, 7400000000, 16000, "Деловой район", "Business district"],
+	[500, "paper", "note12", 6, 32000000000, 44000, "Высотки", "High rises"],
+	[1000, "paper", "note13", 6, 145000000000, 120000, "Мегаполис", "Metropolis"],
+	[2000, "paper", "note14", 6, 530000000000, 350000, "Мраморная площадь", "Marble square"],
+	[5000, "paper", "note15", 6, 2070000000000, 1040000, "Башня EVOTAP", "EVOTAP Tower"]
 ]
 const PLAZAS = [
 	"worn_concrete", "repaired_concrete", "pavers", "stone", "decorative", "marble", "gilded"

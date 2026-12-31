@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=build/v0.4.1-rc2/web
+out=build/v0.4.2-rc1/web
 mkdir -p "$out"
 godot --headless --import
 godot --headless --export-release Web "$out/index.html"

@@ -4,6 +4,7 @@ const B = preload("res://scripts/enterprise.gd")
 var u
 var s
 var g
+var hiring = false
 var full = false
 var focus = -1
 var district = false
@@ -43,6 +44,7 @@ func goal():
 
 
 func show(i = -1):
+	hiring = false
 	focus = i
 	district = false
 	u.open(3, 1)
@@ -82,7 +84,7 @@ func purchase(i, n):
 				+ tr2(" · ур. ", " · Lv. ")
 				+ str(n + 1)
 				+ "   +"
-				+ B.income(row, n + 1).sub(B.income(row, n)).fmt()
+				+ B.managed(s, row, n + 1).sub(B.managed(s, row, n)).fmt()
 				+ tr2("/с", "/s")
 			)
 		)
@@ -211,7 +213,19 @@ func detail():
 	var r = C.BUSINESS[focus]
 	var n = s.businesses.get(r[0], 0)
 	var tier = B.tier(n)
-	u.action(u.popup, 55, 410, 840, 103, tr2("К предприятиям", "All businesses"), show)
+	u.action(u.popup, 55, 410, 401, 103, tr2("К предприятиям", "All businesses"), show)
+	u.action(
+		u.popup,
+		469,
+		410,
+		427,
+		103,
+		tr2("К зданию", "Building") if hiring else tr2("Управляющие", "Managers"),
+		toggle
+	)
+	if hiring:
+		directors(r, n)
+		return
 	var stage = u.box(u.popup, 55, 540, 840, 544, "e4f1f8", 40)
 	if tier < 2:
 		var caption = (
@@ -264,6 +278,20 @@ func card(parent, i, y, x = 0):
 	var b = u.button(wrap, 4, 10, 205, 205, "ffffff00", inspect.bind(i) if x == 0 else show, 28)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	u.picture(b, "sites/%d-%d" % [i, B.tier(n)], 0, 0, 205, 205)
+	if n and x == 0:
+		var j = s.directors.get(r[0], -1)
+		var bar = u.button(b, 0, 124, 205, 81, "325d99", staff_for.bind(i), 23)
+		bar.mouse_filter = Control.MOUSE_FILTER_PASS
+		u.text_at(
+			bar,
+			5,
+			0,
+			195,
+			81,
+			32,
+			g.life.STAFF[i][j][int(s.en)] if j >= 0 else tr2("Назначить", "Assign"),
+			u.WHITE
+		)
 	var name_text = title(r) + (tr2(" · ур. ", " · Lv. ") + str(n) if n else "")
 	u.text_at(wrap, 208, 15, 369, 62, 41, name_text)
 	rate_line(wrap, r, n)
@@ -311,13 +339,13 @@ func arrow(parent, x, y):
 
 
 func rate_line(wrap, r, n):
-	var now = B.income(r, n).fmt()
+	var now = B.managed(s, r, n).fmt()
 	var unit = tr2("/с", "/s")
 	if n == B.MAX_LEVEL:
 		u.text_at(wrap, 205, 81, 372, 62, 37, now + unit, "305983")
 		return
 	var before = now.trim_suffix(" ₽")
-	var after = B.income(r, n + 1).fmt() + unit
+	var after = B.managed(s, r, n + 1).fmt() + unit
 	var px = 37
 	var font = u.F
 	var w = font.get_string_size(before, 0, -1, px).x
@@ -330,3 +358,108 @@ func rate_line(wrap, r, n):
 	u.label(wrap, before, x - 4, 81, w + 8, 62, px, "305983")
 	arrow(wrap, x + w + 12, 96)
 	u.label(wrap, after, x + w + 60, 81, h + 8, 62, px, "305983")
+
+
+func staff_for(i):
+	offset = scroll.scroll_vertical if is_instance_valid(scroll) else offset
+	focus = i
+	hiring = true
+	u.open(3, 1)
+
+
+func toggle():
+	hiring = not hiring
+	u.open(3, 1)
+
+
+func select_person(i, j):
+	if u.page != 3 or focus != i or not hiring:
+		return
+	if g.life.appoint(g, i, j):
+		u.audio.play(4, s)
+		u.open(3, 1)
+		u.refresh()
+
+
+func directors(row, n):
+	var current = s.directors.get(row[0], -1)
+	u.text_at(u.popup, 50, 536, 850, 76, 48, title(row) + " · " + tr2("ур. ", "Lv. ") + str(n))
+	u.text_at(
+		u.popup,
+		50,
+		610,
+		850,
+		65,
+		35,
+		tr2(
+			"Один управляющий на здание · Смена бесплатна", "One manager per site · Switch for free"
+		),
+		"52728e"
+	)
+	for j in 3:
+		var r = g.life.STAFF[focus][j]
+		var selected = j == current
+		var card = u.box(
+			u.popup, 51, 710 + 245 * j, 846, 222, "e0f6e8" if selected else "eaf1f8", 32
+		)
+		var seal = u.place(card, Control.new(), 25, 34, 152, 152)
+		seal.draw.connect(face.bind(seal, focus * 3 + j))
+		u.text_at(card, 190, 22, 368, 80, 54, r[int(s.en)])
+		u.text_at(
+			card, 185, 108, 377, 81, 38, g.life.TYPES[r[2]][int(s.en)] + " +%d%%" % r[3], "006b57"
+		)
+		if n < g.life.AT[j]:
+			u.text_at(
+				card,
+				570,
+				43,
+				265,
+				131,
+				37,
+				tr2("Здание ур. ", "Site Lv. ") + str(g.life.AT[j]),
+				"52657b"
+			)
+		else:
+			u.action(
+				card,
+				579,
+				48,
+				243,
+				125,
+				tr2("Снять", "Remove") if selected else tr2("Назначить", "Assign"),
+				select_person.bind(focus, -1 if selected else j),
+				u.BLUE if selected else u.MINT
+			)
+
+
+func face(icon, i):
+	var p = Vector2(76, 76)
+	var skin = Color(["ffd2a9", "d38c61", "ffbb8d", "9c6047"][i % 4])
+	var hair = Color(["362540", "884325", "2f2831", "ce8344", "592d30"][i % 5])
+	icon.draw_circle(p, 76, Color(["9ed4ee", "f9d68e", "bdb3ee"][i % 3]))
+	if i % 2:
+		icon.draw_circle(p + Vector2(26, -38), 24, hair)
+	icon.draw_circle(p + Vector2(0, -14), 45, hair)
+	icon.draw_colored_polygon(
+		PackedVector2Array(
+			[
+				p + Vector2(-55, 47),
+				p + Vector2(0, 10),
+				p + Vector2(55, 47),
+				p + Vector2(21, 70),
+				p + Vector2(-21, 70)
+			]
+		),
+		Color(["244077", "215763", "683858"][i % 3])
+	)
+	icon.draw_colored_polygon(
+		PackedVector2Array([p + Vector2(-22, 30), p + Vector2(22, 30), p + Vector2(0, 62)]),
+		Color.WHITE
+	)
+	icon.draw_circle(p, 37, skin)
+	for x in [-15, 15]:
+		icon.draw_circle(p + Vector2(x, -2), 4, Color("263349"))
+		if i % 3 == 0:
+			icon.draw_arc(p + Vector2(x, -2), 13, 0, TAU, 24, hair, 3, true)
+	icon.draw_arc(p + Vector2(0, 8), 12, .6, 2.54, 16, Color("9b4842"), 3, true)
+	icon.draw_arc(p + Vector2(0, -5), 34, 3.54, 5.13 + i % 4 * .24, 20, hair, 15, true)

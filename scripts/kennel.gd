@@ -310,7 +310,10 @@ func scores(ids):
 	var all = 1 + m.all * .01
 	var rate = (
 		all
-		* (m.raw * (1 + .01 * m.team) + g.R.AUTO * lv[1] * (1 + .01 * m.get("auto", 0)))
+		* (
+			g.life.bonus[2] * m.raw * (1 + .01 * m.team)
+			+ g.life.bonus[3] * g.R.AUTO * lv[1] * (1 + .01 * m.get("auto", 0))
+		)
 		* g.bank_factor(m)
 		* g.passive_scale()
 		* (1 + .01 * m.get("passive", 0))
@@ -318,6 +321,7 @@ func scores(ids):
 	var crit = minf(.99, minf(g.R.MAX_CRIT, g.R.CRIT + lv[3] * g.R.STEP) + m.get("crit", 0) * .01)
 	var hit = (
 		all
+		* g.life.bonus[1]
 		* (1 + .01 * m.get("tap", 0))
 		* (1 + .01 * m.get("double", 0))
 		* (

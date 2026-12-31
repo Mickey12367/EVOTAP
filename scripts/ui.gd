@@ -28,6 +28,7 @@ var rate
 var meter
 var bar
 var upgrade
+var festival
 var combo
 var popup
 var page = -1
@@ -328,6 +329,7 @@ func build():
 		if i == 1:
 			portal = pict
 			portal.pivot_offset = portal.size * .5
+	festival = label(box(self, 199, 383, 682, 64, "32426c", 30), "", 7, 0, 668, 64, 36, "ffe0a6")
 	combo = label(self, "", 250, 0, 580, 65, 43, "ffed39", 15)
 	footer = place(self, Control.new(), 0, 0, 1080, 505)
 	var track = button(footer, 119, 5, 842, 101, INK, open.bind(3), 51, 5, 0)
@@ -588,8 +590,10 @@ func refresh():
 		update_cost()
 
 	display_amount(game.money.fmt())
-	fit(tap, "+" + game.tap().fmt() + tr2(" за тап", " / tap"), 43)
-	fit(rate, "+" + game.passive().fmt() + tr2("/с", "/s"), 43)
+	if state.fest >= 0:
+		fit(festival, game.life.caption(state), 36)
+	fit(tap, "+" + game.live_tap().fmt() + tr2(" за тап", " / tap"), 43)
+	fit(rate, "+" + game.live_passive().fmt() + tr2("/с", "/s"), 43)
 	var cost = game.price(0)
 	fit(upgrade, tr2("Улучшить тап   ", "Upgrade tap   ") + cost.fmt(), 66)
 	availability(upgrade.get_parent(), game.money.cmp(cost) >= 0, 64)
@@ -657,6 +661,7 @@ func animate(dt):
 			notice_time = 1.65
 	notice.position.y = maxf(0, popup.position.y - 78) if page >= 0 and popup else 382
 	notice.modulate.a = clampf(notice_time * 4, 0, 1)
+	festival.get_parent().visible = page < 0 and state.fest >= 0 and notice_time <= 0
 
 	portal.scale = Vector2.ONE * (1. + .037 * sin(t * 1.6))
 	portal.rotation = .046 * sin(t)
@@ -915,7 +920,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.4.1 RC2", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.4.2 RC1", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -2368,7 +2373,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.4.1 RC2", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.4.2 RC1", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

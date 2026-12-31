@@ -14,9 +14,15 @@ var idle = 0.
 var crit = false
 var fraction = 0.
 var partial_site = N.new()
+var life = preload("res://scripts/city_life.gd").new()
 var state = {
+	"directors": {},
+	"trade": 1.,
+	"fest": -1,
+	"fest_left": 120,
+	"previous_fest": -1,
 	"book": {},
-	"version": 9,
+	"version": 10,
 	"evolution_credit": [0, 0],
 	"tips": [],
 	"last_site": "",
@@ -134,19 +140,35 @@ func boost(levels = state.levels):
 
 
 func tap(levels = state.levels):
-	return boost(levels).mul(N.new(R.TAP * (1 + levels[0]) * pets.factor("tap")))
+	return boost(levels).mul(N.new(R.TAP * life.bonus[1] * (1 + levels[0]) * pets.factor("tap")))
 
 
 const B = preload("res://scripts/enterprise.gd")
 
 
 func passive(levels = state.levels):
-	var raw = pets.income + R.AUTO * levels[1] * pets.factor("auto")
+	var raw = pets.income * life.bonus[2] + R.AUTO * life.bonus[3] * levels[1] * pets.factor("auto")
 	return (
 		boost(levels)
 		. mul(N.new(raw * passive_scale() * bank_factor() * pets.factor("passive")))
 		. add(B.total(state))
 	)
+
+
+func live_tap():
+	return tap().mul(N.new(1. + life.FEST[state.fest][3])) if state.fest >= 0 else tap()
+
+
+func live_passive():
+	var rate = passive()
+	if state.fest < 0:
+		return rate
+	var f = life.FEST[state.fest]
+	if f[5]:
+		return rate.add(team_bonus().mul(N.new(f[5])))
+	if f[6]:
+		return rate.add(B.total(state).mul(N.new(f[6])))
+	return rate.mul(N.new(1. + f[4])) if f[4] else rate
 
 
 func earn(v):
@@ -182,7 +204,7 @@ func hit(r = randf()):
 	if state.taps >= 4:
 		state.tutorial = true
 	pets.xp("crit" if crit else "tap")
-	var v = tap().mul(N.new(combo() * (critical_power() if crit else 1)))
+	var v = live_tap().mul(N.new(combo() * (critical_power() if crit else 1)))
 	if pets.mods.has("double") and randf() < pets.mods.double * .01:
 		v = v.mul(N.new(2))
 	milestone = false
@@ -190,7 +212,7 @@ func hit(r = randf()):
 		state.hundred_count = (state.hundred_count + 1) % U.INTERVAL
 		milestone = state.hundred_count == 0
 		if milestone:
-			v = v.add(tap().mul(N.new(hundred())))
+			v = v.add(live_tap().mul(N.new(hundred())))
 	earn(v)
 	rewards.event("tap")
 	rewards.event("combo", streak)
@@ -207,7 +229,12 @@ func tick(dt):
 		streak = maxi(0, streak - (floori(idle * R.DECAY) - floori((idle - dt) * R.DECAY)))
 	fraction += dt
 	if fraction >= 1:
-		var income = passive().mul(N.new(floorf(fraction))).sub(partial_site)
+		var income = N.new()
+		for sec in floori(fraction):
+			income = income.add(live_passive())
+			if state.taps or state.fest >= 0:
+				life.pulse(state)
+		income = income.sub(partial_site)
 		rewards.ensure()
 		earn(income)
 		rewards.event("earn", income)
@@ -235,19 +262,39 @@ func progress_total():
 
 
 # Rebase the bar, never the wallet or lifetime earnings. Keep unclaimed stages.
-func migrate_bar():
+const RC412_GOALS = [
+	0,
+	100,
+	600,
+	4500,
+	120000,
+	1100000,
+	9400000,
+	78000000,
+	610000000,
+	1930000000,
+	6700000000,
+	27000000000,
+	116000000000,
+	409000000000,
+	1520000000000
+]
+
+
+func migrate_bar(goals = LEGACY_GOALS):
+	var earned = progress_total()
 	var i = state.stage - 1
-	while i < 14 and total.cmp(N.new(LEGACY_GOALS[i + 1])) >= 0:
+	while i < 14 and earned.cmp(N.new(goals[i + 1])) >= 0:
 		i += 1
 	var next = N.new(C.DENOMINATIONS[i][4])
-	var part = total.sub(N.new(LEGACY_GOALS[i]))
+	var part = earned.sub(N.new(goals[i]))
 	if part.m > 0:
 		if i < 14:
 			part = part.mul(
 				N.new(
 					(
 						(C.DENOMINATIONS[i + 1][4] - C.DENOMINATIONS[i][4])
-						/ float(LEGACY_GOALS[i + 1] - LEGACY_GOALS[i])
+						/ float(goals[i + 1] - goals[i])
 					)
 				)
 			)
@@ -397,7 +444,7 @@ func gift():
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview41rc2"
+var PATH = "user://preview42rc1"
 
 
 func save():
@@ -493,7 +540,15 @@ func team_bonus():
 
 func team_factor():
 	return boost().mul(
-		N.new(passive_scale() * bank_factor() * pets.factor("passive") * pets.factor("team"))
+		N.new(
+			(
+				passive_scale()
+				* life.bonus[2]
+				* bank_factor()
+				* pets.factor("passive")
+				* pets.factor("team")
+			)
+		)
 	)
 
 

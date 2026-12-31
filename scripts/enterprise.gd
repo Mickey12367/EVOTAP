@@ -18,12 +18,16 @@ static func income(row, n):
 	return N.new(roundf(row[5] * n * [1., 1.4, 2.][tier(n)] * 100.) / 100.)
 
 
+static func managed(s, row, n):
+	return income(row, n).mul(N.new(preload("res://scripts/city_life.gd").site(s, row, n)))
+
+
 static func total(s):
 	var sum = N.new()
 	if s.businesses:
 		for row in C.BUSINESS:
 			if s.businesses.has(row[0]):
-				sum = sum.add(income(row, s.businesses[row[0]]))
+				sum = sum.add(managed(s, row, s.businesses[row[0]]))
 	return sum
 
 
@@ -76,7 +80,7 @@ static func buy(g, id, expected):
 		P.gain(s, bonus(row, expected + 1))
 		g.rewards.paid("build", 1)
 		if g.Store.save(g):
-			var added = income(row, expected + 1).sub(income(row, expected))
+			var added = managed(s, row, expected + 1).sub(managed(s, row, expected))
 			g.partial_site = g.partial_site.add(added.mul(N.new(g.fraction)))
 			return true
 		g.money = cash

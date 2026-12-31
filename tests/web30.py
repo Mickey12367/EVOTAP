@@ -6,7 +6,7 @@ import json, tempfile, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-site = Path("build/v0.4.1-rc2/web")
+site = Path("build/v0.4.2-rc1/web")
 server = ThreadingHTTPServer(
     ("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=str(site))
 )
@@ -17,7 +17,7 @@ assert "GODOT_THREADS_ENABLED = false" in (site / "index.html").read_text()
 
 def saved(p):
     return p.evaluate(
-        """() => JSON.parse((localStorage.getItem('preview41rc2.EVOTAP.save.v9')||'').slice(65)||'{}')"""
+        """() => JSON.parse((localStorage.getItem('preview42rc1.EVOTAP.save.v10')||'').slice(65)||'{}')"""
     )
 
 
@@ -71,7 +71,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw, tempfile.TemporaryDirectory() as path:
         b = launch(pw, path)
         p = visit(b)
-        p.screenshot(path="build/v0.4.1-rc2/browser.png")
+        p.screenshot(path="build/v0.4.2-rc1/browser.png")
         tap(p, 1)
         p.evaluate("window.dispatchEvent(new Event('blur'))")
         p.wait_for_timeout(550)
@@ -87,9 +87,9 @@ if __name__ == "__main__":
         assert saved(p)["taps"] == 12
         p.set_viewport_size({"width": 390, "height": 680})
         p.wait_for_timeout(1600)
-        p.screenshot(path="build/v0.4.1-rc2/short.png")
+        p.screenshot(path="build/v0.4.2-rc1/short.png")
         tap(p, 3)
-        print("DELTA", p.evaluate("localStorage.getItem('preview41rc2.EVOTAP.save.v9.delta')"))
+        print("DELTA", p.evaluate("localStorage.getItem('preview42rc1.EVOTAP.save.v10.delta')"))
         p.close()
         p = visit(b)
         print("TAB REOPEN", saved(p)["taps"])

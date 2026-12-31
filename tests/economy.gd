@@ -40,9 +40,9 @@ func _initialize():
 		var m = G.new()
 		m.PATH = p
 		m.restore()
-		assert(FileAccess.get_file_as_string(p + ".pre-v9") == old)
+		assert(FileAccess.get_file_as_string(p + ".pre-v10") == old)
 		assert(
-			m.state.version == 9 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
+			m.state.version == 10 and m.state.slots == 5 and m.state.pets == [0] and not m.adopt()
 		)
 		assert(m.money.fmt() == ("11,75 ₽" if ver == "010" else "525,32K ₽"))
 		var prev = [m.state.level, m.state.xp, m.state.taps, m.state.levels.duplicate()]
