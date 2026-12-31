@@ -1,0 +1,35 @@
+(430, 727)  CSS (10.67423, 39.02203)
+(430, 932)  CSS (10.81968, 40.61111)
+(430, 727)  CSS (10.67423, 39.02203)
+(390, 844)  CSS (10.53542, 37.55555)
+(375, 667)  CSS (10.47743, 36.45833)
+(360, 640)  CSS (10.39167, 35.33333)
+(320, 568)  CSS (10.41258, 32.56244)
+(1920, 1080)  CSS (11.34955, 53.44272)
+BOUNDS PASS 14592
+5 taps/s gap 7.12239296530837
+10 taps/s gap 7.12239296530837
+15 taps/s gap 7.12239296530837
+PASS taps and 120 detail panels
+12 projected width incl bend % 49.5400906869493 to 50.8107350891382
+13 projected width incl bend % 49.5400906869493 to 50.8107350891382
+14 projected width incl bend % 49.5400906869493 to 50.8107350891382
+15 projected width incl bend % 49.5400906869493 to 50.8107350891382
+9 projected width incl bend % 49.5400906869493 to 50.8107350891382
+10 projected width incl bend % 49.5400906869493 to 50.8107350891382
+11 projected width incl bend % 49.5400906869493 to 50.8107350891382
+PASS demo cycle
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages
+PASS skip, partial tick, flat income under boosts, rollback
+PASS all demo scenarios restore the real slot
+WebGL {'506x1097': 12, '780x1688': 48}
+ISOLATION PASS
+PASS http://127.0.0.1:45623/ v6 fixture, swipe cancelled, coffee purchased once, restored
+rc1 [430, 727, 3, 1290, 2181]
+rc1 [430, 932, 3, 1290, 2796]
+rc1 [430, 727, 3, 1290, 2181]
+rc2 [430, 727, 3, 1290, 2181]
+rc2 [430, 932, 3, 1290, 2796]
+rc2 [430, 727, 3, 1290, 2181]
+SUFFIX PASS 5536 at 320 minimum 10.4125809435708
+UI40 PASS
