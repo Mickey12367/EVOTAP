@@ -47,6 +47,7 @@ func run():
 	m.business_demo(3)
 	m.set_team([0, 3, 4, 1, 30])
 	m.ui.empire.show()
+	m.ui.empire.scroll.set_deferred("scroll_vertical", 952)
 	await shot("shops")
 	m.business_demo(1)
 	m.ui.empire.show()

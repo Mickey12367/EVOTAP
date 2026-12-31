@@ -155,6 +155,11 @@ func render():
 				locked = true
 			ids.append(i)
 		list.custom_minimum_size = Vector2(842, ids.size() * 238)
+		if list.custom_minimum_size.y < scroll.size.y:
+			scroll.size.y = list.custom_minimum_size.y
+			u.popup.size.y = scroll.get_rect().end.y + 40
+			u.popup.pivot_offset = u.popup.size * .5
+			u.layout()
 		for j in ids.size():
 			card(list, ids[j], j * 238)
 		scroll.set_deferred("scroll_vertical", offset)
@@ -208,10 +213,29 @@ func detail():
 	var tier = B.tier(n)
 	u.action(u.popup, 55, 410, 840, 103, tr2("К предприятиям", "All businesses"), show)
 	var stage = u.box(u.popup, 55, 540, 840, 544, "e4f1f8", 40)
-	u.picture(stage, "sites/%d-%d" % [focus, tier], 12 if tier < 2 else 158, -4, 520, 520)
 	if tier < 2:
-		u.picture(stage, "sites/%d-%d" % [focus, tier + 1], 519, 93, 305, 305)
-		u.text_at(stage, 510, 400, 322, 70, 37, tr2("Ур. ", "Lv. ") + str([10, 25][tier]), u.BLUE)
+		var caption = (
+			tr2("Сейчас · ур. ", "Now · Lv. ") + str(n)
+			if n
+			else tr2("Открытие · ур. 1", "Opening · Lv. 1")
+		)
+		u.picture(stage, "sites/%d-%d" % [focus, tier], 14, 16, 390, 390)
+		u.text_at(stage, 9, 422, 398, 84, 37, caption)
+		arrow(stage, 400, 232)
+		u.picture(stage, "sites/%d-%d" % [focus, tier + 1], 437, 16, 390, 390)
+		u.text_at(
+			stage,
+			433,
+			422,
+			398,
+			84,
+			37,
+			tr2("Перестройка · ур. ", "Rebuild · Lv. ") + str([10, 25][tier]),
+			u.BLUE
+		)
+	else:
+		u.picture(stage, "sites/%d-%d" % [focus, tier], 191, 0, 458, 458)
+		u.text_at(stage, 90, 456, 660, 70, 37, tr2("Максимум · ур. 25", "Maximum · Lv. 25"))
 	var reward = B.bonus(r, [10, 25, 25][tier])
 	u.text_at(
 		u.popup,
@@ -242,10 +266,7 @@ func card(parent, i, y, x = 0):
 	u.picture(b, "sites/%d-%d" % [i, B.tier(n)], 0, 0, 205, 205)
 	var name_text = title(r) + (tr2(" · ур. ", " · Lv. ") + str(n) if n else "")
 	u.text_at(wrap, 208, 15, 369, 62, 41, name_text)
-	var rate = B.income(r, n).fmt()
-	if n < B.MAX_LEVEL:
-		rate += " → " + B.income(r, n + 1).fmt()
-	u.text_at(wrap, 201, 81, 388, 62, 37, rate + tr2("/с", "/s"), "305983")
+	rate_line(wrap, r, n)
 	if locked or n == B.MAX_LEVEL:
 		u.text_at(
 			wrap,
@@ -275,3 +296,37 @@ func card(parent, i, y, x = 0):
 	if reward and s.level < 100:
 		note += "  ·  +%d XP" % reward
 	gaps.append([u.label(wrap, "", 207, 148, 368, 56, 34, "506684"), cost, note])
+
+
+func arrow(parent, x, y):
+	var mark = u.place(parent, Control.new(), x, y, 40, 32)
+	mark.draw.connect(
+		func():
+			var ink = Color("305983")
+			mark.draw_line(Vector2(2, 16), Vector2(36, 16), ink, 5, true)
+			mark.draw_polyline(
+				PackedVector2Array([Vector2(23, 3), Vector2(36, 16), Vector2(23, 29)]), ink, 5, true
+			)
+	)
+
+
+func rate_line(wrap, r, n):
+	var now = B.income(r, n).fmt()
+	var unit = tr2("/с", "/s")
+	if n == B.MAX_LEVEL:
+		u.text_at(wrap, 205, 81, 372, 62, 37, now + unit, "305983")
+		return
+	var before = now.trim_suffix(" ₽")
+	var after = B.income(r, n + 1).fmt() + unit
+	var px = 37
+	var font = u.F
+	var w = font.get_string_size(before, 0, -1, px).x
+	var h = font.get_string_size(after, 0, -1, px).x
+	while w + h > 304 and px > 16:
+		px -= 1
+		w = font.get_string_size(before, 0, -1, px).x
+		h = font.get_string_size(after, 0, -1, px).x
+	var x = 391 - roundf((w + h + 64) * .5)
+	u.label(wrap, before, x - 4, 81, w + 8, 62, px, "305983")
+	arrow(wrap, x + w + 12, 96)
+	u.label(wrap, after, x + w + 60, 81, h + 8, 62, px, "305983")
