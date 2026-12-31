@@ -38,7 +38,7 @@ with sync_playwright() as pw:
             p.screenshot(path="before40.png")
             c=p.context.new_cdp_session(p)
             for i in range(6):
-                c.send("Input.dispatchTouchEvent",dict(type="touchMove" if i else "touchStart",touchPoints=[dict(x=278,y=379-6*i)]))
+                c.send("Input.dispatchTouchEvent",dict(type="touchMove" if i else "touchStart",touchPoints=[dict(x=278,y=466-6*i)]))
             c.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
             p.wait_for_timeout(900)
             assert not saved()["businesses"]
