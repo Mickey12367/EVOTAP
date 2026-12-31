@@ -156,6 +156,29 @@ func run(mode, strategy, k):
 			result.first = s.pets.back()
 			if strategy == "lucky":
 				g.pets.apply([s.pets.back()])
+		if strategy == "team" and s.opened:
+			if s.slots < 5 and val(g.money) > g.pets.SLOTS[s.slots][1] * 3:
+				g.pets.slot(s.slots)
+			if time % 180 == 0 and s.opened < 151:
+				var tier = 0
+				for z in 6:
+					if g.pets.E.unlocked(s, z) and val(g.money) > g.pets.E.COST[z] * 40:
+						tier = z
+				if g.pets.hatch(tier, 10, s.revision):
+					s.receipt.clear()
+					if not result.has("batch"):
+						result.batch = time
+					if s.duplicates and not result.has("duplicate"):
+						result.duplicate = time
+					if not result.has("tier" + str(tier)):
+						result["tier" + str(tier)] = time
+			for i in s.pets:
+				if s.active.size() < s.slots and not i in s.active:
+					g.equip(i)
+					if not result.has("paired"):
+						result.paired = time
+				if g.pets.ready_star(i) and g.pets.star(i) and not result.has("star"):
+					result.star = time
 		if strategy != "none":
 			for row in B.C.BUSINESS:
 				var id = row[0]
@@ -213,7 +236,8 @@ func run(mode, strategy, k):
 			and time % 60 == 0
 			and g.pets.quote(0, 1).cost.mul(G.N.new(10)).cmp(g.money) < 0
 		):
-			g.pets.level_up(0, 1)
+			if g.pets.level_up(0, 1) and not result.has("training"):
+				result.training = time
 		if mass:
 			for id in ["impact", "jubilee"]:
 				if s.level >= G.U.EXTRA[id].at and s.extras.get(id, 0) < G.U.EXTRA[id].cap:

@@ -563,33 +563,8 @@ func refresh():
 	if state.level > shown_level:
 		ring.pulse = 1.
 		ring.display = 0.
-		var opened = []
-		for key in game.U.EXTRA:
-			if shown_level < game.U.EXTRA[key].at and state.level >= game.U.EXTRA[key].at:
-				opened.append(key)
-		if opened:
-			announce_extra(opened)
 		shown_level = state.level
 		flash(tr2("Новый уровень! %d · Награда", "Level up! %d · Reward") % state.level)
-		if state.level >= 5 and not state.coffee_seen:
-			state.coffee_seen = true
-			game.save()
-			if is_instance_valid(unlock_note):
-				unlock_note.queue_free()
-			unlock_note = (
-				action(
-					self,
-					207,
-					36,
-					666,
-					117,
-					tr2("Можно открыть кофейню", "Coffee shop available"),
-					coffee_link
-				)
-				. get_parent()
-			)
-			unlock_note.z_index = 80
-			unlock_note.create_tween().tween_interval(4.).finished.connect(unlock_note.queue_free)
 		audio.play(4, state)
 	if not state.cat_notice and game.money.cmp(game.N.new(C.COST)) >= 0:
 		state.cat_notice = true
@@ -599,6 +574,7 @@ func refresh():
 		checked_at = q.now()
 		q.ensure()
 		reward_dot.visible = not q.ready().is_empty()
+		suggest()
 		if page == 5 and is_instance_valid(reward_view):
 			reward_view.tick()
 	badge_level.text = str(state.level)
@@ -690,10 +666,7 @@ func animate(dt):
 
 func purchase(i):
 	if game.buy(i, mode if page == 0 else 1):
-		if not state.book.hint:
-			state.book.hint = true
-			flash(tr2("В подарке появились задания", "Find tasks in the gift"))
-			game.save()
+		checked_at = -1
 		audio.play(2, state)
 		world.react(0., true)
 		refresh()
@@ -766,6 +739,7 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
+	dismiss_tip()
 	if i == 18 and not game.demo:
 		return
 	if i == 1 and (requested_tab == 10 or (requested_tab < 0 and page == 1 and tab == 10)):
@@ -1001,17 +975,119 @@ func open(i, requested_tab = -1):
 var store_scroll
 var sku = []
 
+var next_tip = 0
 
-func announce_extra(keys):
+
+func dismiss_tip():
 	if is_instance_valid(unlock_note):
+		unlock_note.hide()
 		unlock_note.queue_free()
-	var note = button(self, 78, 20, 924, 125, BLUE, jump_extra.bind(keys[0]), 32)
-	unlock_note = note
-	note.z_index = 80
-	var titles = keys.map(func(key): return game.U.EXTRA[key].title[int(state.en)])
-	text_at(note, 10, 4, 904, 54, 35, tr2("Открыто улучшение", "Upgrade unlocked"), WHITE)
-	text_at(note, 10, 53, 904, 64, 42, " · ".join(titles), WHITE)
-	note.create_tween().tween_callback(note.queue_free).set_delay(4.)
+	unlock_note = null
+
+
+func tip(key, caption, go):
+	state.tips.append(key)
+	next_tip = game.rewards.now() + 35
+	var bar = box(self, 192, 1, 710, 123, "e5effb", 38)
+	unlock_note = bar
+	var label = action(
+		bar,
+		0,
+		0,
+		582,
+		123,
+		caption,
+		func():
+			dismiss_tip()
+			go.call()
+	)
+	label.get_parent().set_meta("tip", key)
+	text_at(button(bar, 583, 0, 127, 123, "e5effb", dismiss_tip, 32), 0, 0, 127, 123, 55, "×")
+	bar.create_tween().tween_callback(bar.queue_free).set_delay(7.)
+	game.save()
+
+
+func suggest():
+	if (
+		game.demo
+		or game.read_only
+		or page >= 0
+		or controller.suite.running
+		or is_instance_valid(unlock_note)
+		or game.rewards.now() < next_tip
+	):
+		return
+	var seen = state.tips
+	if not "star" in seen:
+		for id in state.pets:
+			if game.pets.ready_star(id):
+				tip(
+					"star",
+					C.NAMES[id][int(state.en)] + tr2(" · повысить звезду", " · star up"),
+					upgrade_pet.bind(id)
+				)
+				return
+	if not state.coffee_seen and state.level >= 5 and not state.businesses.has("coffee"):
+		state.coffee_seen = true
+		tip(
+			"coffee",
+			tr2("Кофейня · Рост / Бизнес", "Coffee · Growth / Business"),
+			empire.show.bind(0)
+		)
+		return
+	if (
+		not "egg" in seen
+		and not state.opened
+		and 0 in state.pets
+		and not state.receipt
+		and game.money.cmp(game.N.new(preload("res://scripts/eggs.gd").COST[0])) >= 0
+	):
+		tip(
+			"egg",
+			tr2("Доступно первое яйцо", "Hatch your first egg"),
+			func():
+				pc.egg = 0
+				pc.batch = 0
+				open(1, 2)
+		)
+		return
+	if "veteran" in seen:
+		return
+	if not state.book.hint and state.levels.max() > 0:
+		state.book.hint = true
+		tip("quests", tr2("Задания · в подарке", "Gift · see tasks"), reward_tab.bind(0, 0))
+		return
+	if not "offline" in seen and state.levels[1] and state.taps > 10:
+		tip(
+			"offline",
+			(
+				tr2("Офлайн · %s%% до %s ч", "Offline · %s%% up to %sh")
+				% [String.num(game.pets.offline_rate(), 1), game.benefit("shift").split(" ")[0]]
+			),
+			jump_extra.bind(1)
+		)
+		return
+	if not "calendar" in seen and not state.book.visits and state.taps >= 50:
+		tip(
+			"calendar",
+			tr2("Подарки · без сброса серии", "Gifts · no streak reset"),
+			reward_tab.bind(2)
+		)
+		return
+	if not "weekly" in seen and state.stage >= 2:
+		tip(
+			"weekly", tr2("Новая неделя в пн · UTC", "Week starts Mon · UTC"), reward_tab.bind(0, 1)
+		)
+		return
+	for key in game.U.EXTRA:
+		if (
+			state.level >= game.U.EXTRA[key].at
+			and not key in state.seen_extras
+			and not key in seen
+			and game.extra(key) == 0
+		):
+			tip(key, game.U.EXTRA[key].title[int(state.en)], jump_extra.bind(key))
+			return
 
 
 func jump_extra(key):

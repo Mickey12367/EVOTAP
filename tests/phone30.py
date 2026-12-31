@@ -19,6 +19,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
         if (!localStorage.getItem("preview30rc8.EVOTAP.save.v6")) localStorage.setItem("preview30rc8.EVOTAP.save.v6","rc8-sentinel");
         if (!localStorage.getItem("preview40rc1.EVOTAP.save.v7")) localStorage.setItem("preview40rc1.EVOTAP.save.v7","rc1-sentinel");
         if (!localStorage.getItem("preview40rc2.EVOTAP.save.v7")) localStorage.setItem("preview40rc2.EVOTAP.save.v7","rc2-sentinel");
+        if (!localStorage.getItem("preview41rc1.EVOTAP.save.v8")) localStorage.setItem("preview41rc1.EVOTAP.save.v8","rc41-sentinel");
         window.buffers={};
         const proto=WebGL2RenderingContext.prototype,original=proto.viewport;
         proto.viewport=function(x,y,w,h){
@@ -43,6 +44,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     assert p.evaluate("localStorage.getItem('preview30rc8.EVOTAP.save.v6')") == "rc8-sentinel"
     assert p.evaluate("localStorage.getItem('preview40rc1.EVOTAP.save.v7')") == "rc1-sentinel"
     assert p.evaluate("localStorage.getItem('preview40rc2.EVOTAP.save.v7')") == "rc2-sentinel"
+    assert p.evaluate("localStorage.getItem('preview41rc1.EVOTAP.save.v8')") == "rc41-sentinel"
     print("ISOLATION PASS")
     b.close()
 w.server.shutdown()

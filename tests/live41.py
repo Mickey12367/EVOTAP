@@ -57,6 +57,22 @@ with sync_playwright() as pw:
         open_gift(p)
         tap(p,210,352)
         check(p)
+        # Fresh UI-only path: earn the first badge, let the gift choose the
+        # pending chain, claim that specific card and verify the receipt.
+        p.reload(timeout=120000)
+        ready(p)
+        for _ in range(25):
+            p.touchscreen.tap(195,375)
+        p.wait_for_timeout(1200)
+        open_gift(p)
+        if local:p.screenshot(path="build/pending412.jpg")
+        tap(p,300,310)
+        assert "tap.0" in saved(p)["book"]["taken"],saved(p)["book"]
+        p.reload(timeout=120000)
+        ready(p)
+        assert "tap.0" in saved(p)["book"]["taken"]
+        assert saved(p)["taps"]==25 and saved(p)["book"]["visits"]==1
+        print("Badge tap.0 persisted")
         print("PASS",url,"calendar, duplicate and reload")
         if local:
             ctx=browser.new_context(viewport={"width":430,"height":727},device_scale_factor=3,is_mobile=True,has_touch=True)

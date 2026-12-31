@@ -46,6 +46,8 @@ var active_label
 var target = 0
 var inbox
 var anchors = {}
+var closest = 0
+var fraction = -1.
 var shortcut
 var footer
 var arrow
@@ -75,6 +77,8 @@ func locate():
 	initial = false
 	if u.reward_offset >= 0:
 		sc.scroll_vertical = u.reward_offset
+	elif known.is_empty() and closest > 0:
+		sc.scroll_vertical = maxi(0, closest - 16)
 	elif anchors and anchors.values()[0].y > sc.size.y:
 		sc.scroll_vertical = maxi(0, anchors.values()[0].x - 16)
 	update_shortcut()
@@ -405,6 +409,8 @@ func activity():
 		var item = q.timers()[j]
 		var x = 13 + j * 208
 		var ok = item.id in inbox.ids
+		if not item.done:
+			fraction = maxf(fraction, float(item.value) / item.goal)
 		if ok:
 			anchors[item.id] = Vector2i(y, y + 262)
 			var key = btn(strip, x, 94, 202, 152, t("Забрать", "Claim"), collect.bind([item]), true)
@@ -440,6 +446,9 @@ func activity():
 func card(tk, j = -1):
 	var key = tk.key
 	var ach = j >= 0
+	if not tk.done and not ach and float(tk.value) / tk.goal > fraction:
+		closest = y
+		fraction = float(tk.value) / tk.goal
 	var h = 170 if tk.done else 290 if ach else 242
 	var box = u.box(body, 0, y, 852, h, "edf5ed" if tk.done else "eff4fa" if ach else "fff1d9", 28)
 	var title = LABEL[key][int(u.state.en)]
