@@ -1,0 +1,40 @@
+Godot 4.7.2 · RC2 c3e8ea3
+PASS v10 migration and backup, write failure, receipts, pending offline, archives, manager, milestones and restart
+PASS 10 paths to max, storage, XP fractions, caps, cash, combo, crit, event and global sum
+PASS independent balances, clock rollback, elapsed cap and single credit
+PASS 336 combo cases, paid amounts, crit separate, 6-7, expiry, EN/RU, demo and normal
+PASS 250 purchases, exact price, short by .01, stale, caps, XP, v6 copy, offline, daily and 14 stages
+PASS 30 distinct managers, remove, stale, save, 5 events, offline and daily, v9 stage + credit
+PASS 1000 sets, 60 badges, 61 visits, 4 timers, UTC Monday and year, rollback, migration, idle, 1000 taps, MAX, x10
+PASS no tip controls, tap and mouse, preserved seen flags, coffee view and reload, 5 events, claim and stale error, Monday UTC
+CAPS MAX BONUS OFFLINE PASS
+PASS RU/EN, ratio, discounts, exact MAX, suffixes up to 1e32
+[actual502]
+PASS two real runs and three reloads
+[team502b]
+PASS forest egg before adoption, visible card, occupied slot and paid Ginger
+PASS business manager + manual tap, hidden F, team, 31 previews, drag, demo return
+[energy502b]
+PASS 5-3, blocked at 4, title, no instant cash, scroll 730, max
+[flow502b]
+PASS demo presets, skip, stay, shop, day rollover, static fog, reduced effects, hidden tab
+[views502b]
+1157-RU- PASS
+1157-EN- PASS
+1042-RU- PASS
+1042-EN- PASS
+1234-RU- PASS
+1234-EN- PASS
+1362-RU- PASS
+1362-EN- PASS
+3000-RU- PASS
+3000-EN- PASS
+[trans502b]
+PASS backup, stay, write failure
+PASS double tap, reload during film, stale tab, one credit, 31 pets
+[swipe502b]
+PASS title, buy 5 to 3, blocked at 4, swipe from active price
+[iso502b]
+ISOLATION PASS
+[demo502b]
+PASS demo isolation

@@ -1,0 +1,6 @@
+Godot loader finished, active canvas: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', 'WebGL 2.0 (OpenGL ES 3.0 Chromium)', False]
+User agent, WebGL 2 and WASM: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', True, True]
+Matched release index.pck 200 application/octet-stream 47968016 01a16a5147104eb1b06f1eebcd28fb82f8628171e2921a2113757d70ac9d0673
+Matched release index.wasm 200 application/wasm 39514754 fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0
+Matched release index.js 200 application/javascript 279815 33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba
+Matched release index.html 200 text/html 5438 30f304fbd0ddfdb04519662d060984b4b637f83ff961ce7bd0eebecdb2670f05
