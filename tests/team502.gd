@@ -32,6 +32,33 @@ func run():
 	m.strike(0)
 	assert(u.state.taps == 1)
 	var s = u.state
+	# Take the forest egg before adopting Ginger. Team controls must still exist.
+	m.stage_demo(4)
+	m.game.earn(g.N.new(1000))
+	m.game.pets.rng.seed = 21
+	assert(m.game.pets.hatch(1, 1, s.revision))
+	s.receipt.clear()
+	assert(s.pets.size() == 1 and not s.pets.has(0))
+	var first = s.pets.front()
+	u.open(1, 0)
+	for j in 5:
+		await RenderingServer.frame_post_draw
+	assert(u.panel.grid_y == 725 and u.panel.cards[0].id == 0)
+	DirAccess.make_dir_recursive_absolute("res://build/rc502")
+	root.get_texture().get_image().save_png("res://build/rc502/forest.png")
+	assert(u.panel.cards[1].id == first)
+	u.panel.arm_cell(1)
+	u.panel.activate_cell(1)
+	assert(u.focus_id == first)
+	u.equip(first)
+	assert(s.active == [first])
+	u.open(1, 0)
+	u.panel.inspect(0)
+	var cash = m.game.money
+	u.adopt()
+	assert(s.pets.has(0) and s.active == [first])
+	assert(m.game.money.cmp(cash.sub(g.N.new(5))) == 0)
+	s.active.clear()
 	s.pets = range(31)
 	s.slots = 2
 	m.game.pets.refresh()
@@ -68,6 +95,10 @@ func run():
 	await process_frame
 	assert(m.game == g and g.state.active == [0] and g.state.pinned == [0] and g.state.energy == 0)
 	assert(root.find_children("*", "SubViewport", true, false).is_empty())
+	m.queue_free()
+	for j in 3:
+		await process_frame
+	print("PASS forest egg before adoption, visible card, occupied slot and paid Ginger")
 	print("PASS business manager + manual tap, hidden F, team, 31 previews, drag, demo return")
 	quit()
 

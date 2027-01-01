@@ -368,7 +368,8 @@ func select_member():
 
 
 func team():
-	if not 0 in s.pets:
+	# A higher-tier egg can be opened before adopting Ginger.
+	if s.pets.is_empty():
 		var cat = btn(root, 48, 342, 854, 270, "", inspect.bind(0), "e4eff7")
 		u.picture(cat, "portrait0", 14, 6, 248, 248)
 		txt(cat, 270, 24, 555, 105, nm(0), 61)
@@ -471,6 +472,10 @@ func collection():
 		cfg.query = ""
 		cfg.filter = 0
 		cfg.offset = 0
+	if s.active.is_empty() and not cfg.sorting and s.pets:
+		# Keep the adoption offer, then surface available portraits above locked cards.
+		var ready = ids.filter(func(id): return id == 0 or id in s.pets)
+		ids = ready + ids.filter(func(id): return id != 0 and not id in s.pets)
 	if cfg.sorting:
 		ids.sort_custom(
 			func(a, b):
@@ -598,6 +603,9 @@ func draw_cell(slot):
 		b.draw_texture_rect(c.tex, Rect2(43, 4, 179, 179), false)
 	b.draw_style_box(u.style(color(i), 5), Rect2(11, 179, 245, 10))
 	caption(b, Rect2(5, 188, 257, 55), nm(i), 40, NAVY)
+	if i == 0 and not s.pets.has(i):
+		caption(b, Rect2(3, 245, 261, 68), u.status(i), 35, BLUE)
+		return
 	caption(b, Rect2(3, 245, 159, 68), t("Ур. ", "Lv. ") + str(s.pet_levels[i]), 36, NAVY)
 	b.draw_texture_rect(preload("res://assets/petstar.svg"), Rect2(165, 258, 41, 41), false)
 	caption(b, Rect2(209, 245, 42, 68), str(s.stars[i]), 37, NAVY)
