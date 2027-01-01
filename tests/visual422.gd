@@ -35,7 +35,8 @@ func run():
 			m.start(true)
 			var g = m.game
 			var s = g.state
-			s.en = en
+			if s.en != en:
+				m.ui.change("en")
 			s.volume = 0
 			s.level = 10
 			s.tutorial = true
