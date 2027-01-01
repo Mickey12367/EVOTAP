@@ -36,7 +36,7 @@ void fragment(){
    veil+=vec3(.115,.092,.225)*exp(-9.*abs(photo.y-trail));
    veil+=vec3(.078,.13,.21)*exp(-17.*abs(photo.y-.50-.26*sin(photo.x*7.9-t*.41)));
    float open=1.-smoothstep(reveal*1.5-.48,reveal*1.5+.01,length((photo-.5)*vec2(1.3,1.))+.1*n);
-   color=mix(veil,color,open);
+   color=mix(veil,color,reveal<=0.?0.:open);
    strip=mix(vec3(.119,.093,.303),vec3(.20,.112,.228),reveal);
  }
  color=mix(color,strip,smoothstep(300.,302.,uv.y*card.y));

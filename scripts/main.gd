@@ -24,7 +24,7 @@ func _ready():
 				if suite.running:
 					suite.restart = true
 				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
-				if perf.hidden:
+				if perf.hidden or is_instance_valid(cinematic):
 					game.rewards.inactive = 90.
 				perf.reset()
 				if not perf.hidden:
@@ -297,7 +297,7 @@ func resume_income():
 
 
 func _process(dt):
-	if perf.hidden:
+	if perf.hidden or is_instance_valid(cinematic):
 		return
 	if suite.running:
 		suite.tick(self)
@@ -374,7 +374,13 @@ func size_y(i):
 
 
 func _unhandled_input(ev):
-	if suite.running or not ui or ui.page >= 0 or is_instance_valid(ui.backdrop):
+	if (
+		is_instance_valid(cinematic)
+		or suite.running
+		or not ui
+		or ui.page >= 0
+		or is_instance_valid(ui.backdrop)
+	):
 		return
 	if ev is InputEventMouseButton:
 		if ev.device == -1 or ev.button_index != 1:
@@ -475,3 +481,24 @@ func interface_step(i):
 	)
 	game.state.last_site = Game.C.BUSINESS[i][0]
 	stage_demo(9 + i)
+
+
+var cinematic
+
+
+func celebrate_birth():
+	ui.hide_panel()
+	ui.page = -1
+	ui.hide()
+	test_hits = 0
+	batch_count = 0
+	timer = 0.
+	pending = null
+	critical = false
+	celebration = false
+	for a in effects:
+		a.life = 0
+		a.l.hide()
+	cinematic = preload("res://scripts/portal_film.gd").new()
+	ui.get_parent().add_child(cinematic)
+	cinematic.begin(self)

@@ -48,6 +48,10 @@ var volume
 var effects_layer
 var close_animation
 var selected = []
+var shop_body
+var transaction = false
+var transaction_lock
+const Energy = preload("res://scripts/energy_panel.gd")
 var map_title
 var ring
 var badge_level
@@ -336,7 +340,8 @@ func build():
 	festival = label(box(self, 199, 383, 682, 64, "32426c", 30), "", 7, 0, 668, 64, 36, "ffe0a6")
 	combo = label(self, "", 250, 0, 580, 65, 43, "ffed39", 15)
 	footer = place(self, Control.new(), 0, 0, 1080, 505)
-	var track = button(footer, 119, 5, 842, 101, INK, open.bind(3), 51, 5, 0)
+	var target = button(footer, 119, -10, 842, 132, "00000000", open_progress, 48)
+	var track = box(target, 0, 15, 842, 101, INK, 51)
 	box(track, 16, 15, 810, 71, "253f78", 37)
 	bar = clipped_fill(track, 16, 15, 810, 71, "1bc88e")
 	meter = label(track, "", 0, 0, 842, 101, 55, WHITE, 14)
@@ -609,7 +614,7 @@ func refresh():
 	if game.eligible():
 		caption = tr2("Эволюция до ", "Evolve to ") + game.face(state.stage + 1)
 	if game.final_stage():
-		caption = tr2("Мир завершён", "World complete")
+		caption = tr2("Переродиться", "Rebirth")
 	fit(meter, caption, 55)
 	if page == 3 and tab == 1:
 		empire.refresh()
@@ -758,6 +763,14 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
+	if transaction or is_instance_valid(controller.cinematic):
+		return
+	if i == 20:
+		if not game.final_stage() or state.world != 0:
+			return
+		if state.away_secs > 0:
+			open(16)
+			return
 	if i in [18, 21] and not game.demo:
 		return
 	if i == 1 and (requested_tab == 10 or (requested_tab < 0 and page == 1 and tab == 10)):
@@ -924,7 +937,7 @@ func open(i, requested_tab = -1):
 					controller.advance.bind(state.stage, true)
 				)
 			else:
-				row(tr2("Продолжить игру", "Keep playing"), open.bind(2), MINT)
+				row(tr2("Переродиться", "Rebirth"), open.bind(20), MINT)
 			row(empire.goal(), empire.show)
 			row(title(0), open.bind(0), BLUE)
 			refresh_growth()
@@ -981,6 +994,12 @@ func open(i, requested_tab = -1):
 			reward_view = preload("res://scripts/reward_panel.gd").new()
 			popup.add_child(reward_view)
 			reward_view.start(self)
+		19:
+			Energy.shop(self)
+		20:
+			Energy.confirm(self)
+		21:
+			Energy.demo(self)
 		6:
 			world_map()
 		7:
@@ -2130,16 +2149,7 @@ func demo_panel():
 	action(popup, 474, row_y, 427, 112, tr2("Награды · тест", "Rewards test"), open.bind(12, 2))
 	row_y += 136
 	action(popup, 50, row_y, 412, 112, tr2("Живой город", "Living city"), open.bind(12, 3), MINT)
-	action(
-		popup,
-		474,
-		row_y,
-		427,
-		112,
-		tr2("В обычную игру", "Exit demo"),
-		controller.switch_mode,
-		"7952cc"
-	)
+	action(popup, 474, row_y, 427, 112, tr2("Перерождение", "Rebirth"), open.bind(21), "7952cc")
 
 
 func show_city(i, j):
@@ -2608,4 +2618,52 @@ func t_cases():
 			"Multiple tiers",
 			"All claimed"
 		]
+	)
+
+
+func open_progress():
+	open(20 if game.final_stage() else 3, 0)
+
+
+func save_warning():
+	flash(
+		(
+			tr2("Ошибка записи · обновите страницу", "Save failed · reload the page")
+			if game.read_only
+			else tr2("Ошибка записи · повторите", "Save failed · try again")
+		),
+		true
+	)
+
+
+func transact(commit):
+	if transaction:
+		return
+	if game.demo or not OS.has_feature("web") or not JavaScriptBridge.eval("!!navigator.locks"):
+		commit.call()
+		return
+	transaction = true
+	var owner = popup
+	transaction_lock = JavaScriptBridge.create_callback(
+		func(_args):
+			transaction = false
+			if is_instance_valid(owner) and owner == popup and owner.is_visible_in_tree():
+				commit.call()
+	)
+	JavaScriptBridge.get_interface("navigator").locks.request(
+		"preview50rc1.reward", transaction_lock
+	)
+
+
+func confirm_birth(token):
+	if page != 20 or transaction:
+		return
+	transact(
+		func():
+			if state.away_secs > 0:
+				open(16)
+			elif game.rebirth(token):
+				controller.celebrate_birth()
+			else:
+				save_warning()
 	)

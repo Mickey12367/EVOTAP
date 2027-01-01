@@ -53,7 +53,7 @@ static func card(u, body, y, second, opened):
 			309,
 			62,
 			38,
-			u.tr2("Перерождения · ", "Rebirths · ") + str(int(u.state.rebirths)),
+			u.tr2("Перерождения · ", "Rebirths · ") + str(int(u.state.cycles.get("0", 0))),
 			"c4d9ff"
 		)
 		u.map_rate = u.text_at(
@@ -134,4 +134,4 @@ static func build(u):
 	for i in [0, 1, 6, 7]:
 		u.box(body, 442, 480 + i * 16, 10, 10, "9287da", 5)
 	u.icon(body, 6, 405, 494, 84)
-	card(u, body, 596, true, u.state.rebirths > 0)
+	card(u, body, 596, true, u.game.Evo.unlocked(u.state, 1))
