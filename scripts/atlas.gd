@@ -1,0 +1,137 @@
+extends RefCounted
+
+
+static func art(u, parent, x, y, second, opened):
+	var art_node = u.place(parent, ColorRect.new(), x - 26, y - 32, 894, 526)
+	art_node.name = "Panorama"
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/fog.gdshader")
+	mat.set_shader_parameter("second", second)
+	mat.set_shader_parameter(
+		"moving", second and not opened and u.state.quality > 0 and not u.state.few
+	)
+	mat.set_shader_parameter("haze", preload("res://assets/mist.png"))
+	mat.set_shader_parameter(
+		"landscape",
+		(
+			preload("res://assets/epoch.svg")
+			if second
+			else load("res://assets/" + ("square" if u.world.rich else "yard") + ".png")
+		)
+	)
+	mat.set_shader_parameter("reveal", float(opened))
+	art_node.material = mat
+	return mat
+
+
+static func gem(u, p, x, y, w):
+	var tex = TextureRect.new()
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.texture = preload("res://assets/energy.svg")
+	return u.place(p, tex, x, y, w, w)
+
+
+static func card(u, body, y, second, opened):
+	var c = (
+		u.place(body, Control.new(), 26, y, 842, 462)
+		if second
+		else u.button(body, 26, y, 842, 462, "00000000", u.open.bind(3, 0), 43)
+	)
+	if not second:
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+	art(u, c, 0, 0, second, opened)
+	if not second:
+		var chip = u.box(c, 26, 24, 202, 70, "09765a", 35, 3)
+		u.label(chip, u.tr2("Здесь", "Here"), 0, 0, 202, 70, 39)
+		u.label(c, u.tr2("Империя денег", "Money Empire"), 29, 314, 496, 66, 50).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		u.map_title = u.label(c, u.world_percent(), 30, 382, 515, 57, 37, "b6dafe")
+		u.map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		u.text_at(
+			c,
+			507,
+			315,
+			309,
+			62,
+			38,
+			u.tr2("Перерождения · ", "Rebirths · ") + str(int(u.state.rebirths)),
+			"c4d9ff"
+		)
+		u.map_rate = u.text_at(
+			c,
+			525,
+			379,
+			282,
+			62,
+			39,
+			"+" + u.game.live_passive().fmt() + u.tr2("/с", "/s"),
+			"7affd3"
+		)
+		return
+	if not opened:
+		u.label(c, "?", 282, 0, 278, 294, 228, "fff7dc", 16)
+		var badge = u.box(c, 706, 30, 106, 106, "211947", 53, 4)
+		u.icon(badge, 14, 13, 12, 80)
+	u.label(
+		c,
+		(
+			u.tr2("Эпоха металлов", "Age of Metals")
+			if opened
+			else u.tr2("Неизвестный мир", "Unknown world")
+		),
+		13,
+		311,
+		816,
+		70,
+		53
+	)
+	u.text_at(
+		c,
+		20,
+		381,
+		802,
+		60,
+		40,
+		(
+			u.tr2("Мир открыт · путешествие в v0.5.1", "Unlocked · travel in v0.5.1")
+			if opened
+			else u.tr2("Переродись в первом мире 1 раз", "Rebirth once in the first world")
+		),
+		"ffdc9a" if opened else "daccff"
+	)
+
+
+static func scroll(u, y, h):
+	var sc = u.place(u.popup, ScrollContainer.new(), 28, y, 894, h)
+	sc.mouse_filter = Control.MOUSE_FILTER_STOP
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.scroll_deadzone = 14
+	var body = u.place(sc, Control.new(), 0, 0, 894, 0)
+	body.mouse_filter = Control.MOUSE_FILTER_PASS
+	return body
+
+
+static func build(u):
+	var wallet = u.button(u.popup, 54, 187, 842, 130, "ece6ff", u.open.bind(19), 34)
+	u.text_at(
+		wallet,
+		16,
+		6,
+		226,
+		118,
+		54,
+		u.combo_number(
+			u.game.N.unpack(u.state.global).m * pow(1000, u.game.N.unpack(u.state.global).e)
+		),
+		"543aba"
+	)
+	gem(u, wallet, 257, 17, 93)
+	u.text_at(wallet, 356, 6, 135, 118, 47, str(int(u.state.get("energy", 0))), "4b248c")
+	u.text_at(wallet, 489, 6, 346, 118, 46, u.tr2("Эволюция  ›", "Evolution  ›"), "472897")
+	var body = scroll(u, 328, u.popup.size.y - 358)
+	body.custom_minimum_size = Vector2(894, 1088)
+	card(u, body, 14, false, false)
+	for i in [0, 1, 6, 7]:
+		u.box(body, 442, 480 + i * 16, 10, 10, "9287da", 5)
+	u.icon(body, 6, 405, 494, 84)
+	card(u, body, 596, true, u.state.rebirths > 0)

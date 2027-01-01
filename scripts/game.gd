@@ -444,7 +444,7 @@ func gift():
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview42rc2"
+var PATH = "user://preview50rc1"
 
 
 func save():

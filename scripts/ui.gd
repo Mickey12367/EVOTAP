@@ -95,7 +95,10 @@ func title(i):
 			"Открытие",
 			"С возвращением!",
 			"Мой образ",
-			"Мир питомцев"
+			"Мир питомцев",
+			"Эволюция",
+			"Перерождение",
+			"Демо · Эволюция"
 		],
 		[
 			"Shop",
@@ -116,7 +119,10 @@ func title(i):
 			"Hatch",
 			"Welcome back!",
 			"Appearance",
-			"Pet World"
+			"Pet World",
+			"Evolution",
+			"Rebirth",
+			"Demo · Evolution"
 		]
 	)[i]
 
@@ -619,6 +625,7 @@ func refresh():
 		refresh_shop()
 	if page == 6 and is_instance_valid(map_title):
 		map_title.text = world_percent()
+		fit(map_rate, "+" + game.live_passive().fmt() + tr2("/с", "/s"), 39)
 
 
 var meter_goal = 0.
@@ -751,7 +758,7 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
-	if i == 18 and not game.demo:
+	if i in [18, 21] and not game.demo:
 		return
 	if i == 1 and (requested_tab == 10 or (requested_tab < 0 and page == 1 and tab == 10)):
 		requested_tab = 2
@@ -803,7 +810,7 @@ func open(i, requested_tab = -1):
 		1540,
 		1305,
 		1720,
-		1224,
+		1456,
 		1716,
 		1540,
 		659,
@@ -815,21 +822,26 @@ func open(i, requested_tab = -1):
 		1490,
 		812,
 		1530,
-		1530
+		1530,
+		1560,
+		1550,
+		1600
 	][i]
 	popup = box(self, 65, 0, 950, modal_height, MobileStyle.PAPER, 56, 4, 16)
 	popup.pivot_offset = popup.size * .5
 	layout()
 	popup.mouse_filter = MOUSE_FILTER_STOP
 	var header = box(popup, 22, 22, 906, 134, MobileStyle.PAPER, 39)
-	icon(header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1][i], 22, 11, 113)
+	icon(
+		header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1, 6, 6, 6][i], 22, 11, 113
+	)
 	var has_f = game.demo and (i == 1 and tab == 2 or is_instance_valid(trace))
 	var start_x = 276 if has_f else 136
 	popup_title = label(header, "", start_x, 0, 763 - start_x, 128, 60, INK)
 	fit(popup_title, title(i), 60)
 	box(popup, 55, 164, 840, 3, "e8e4de", 1)
 	label(
-		button(header, 765, 0, 132, 132, "edf2f7", open.bind(2), 66, 0, 0),
+		button(header, 765, 0, 132, 132, "edf2f7", open.bind(6 if i == 19 else 2), 66, 0, 0),
 		"×",
 		0,
 		-4,
@@ -928,7 +940,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.4.2 RC2", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.5.0 RC1", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -2208,23 +2220,12 @@ func world_percent():
 	)
 
 
+const Atlas = preload("res://scripts/atlas.gd")
+var map_rate
+
+
 func world_map():
-	var city = button(popup, 54, 197, 842, 437, "213c70", open.bind(2), 43, 0, 10)
-	city.clip_children = CLIP_CHILDREN_ONLY
-	picture(city, "square" if world.rich else "yard", 0, -39, 842, 386)
-	box(city, 0, 309, 842, 143, "153160", 30)
-	label(city, tr2("Империя денег", "Money Empire"), 0, 216, 842, 92, 62, WHITE, 14)
-	map_title = label(city, world_percent(), 0, 326, 842, 94, 44)
-	var hidden = box(popup, 54, 696, 842, 462, "54467f", 43, 0, 11)
-	hidden.clip_children = CLIP_CHILDREN_ONLY
-	var mist = place(hidden, ColorRect.new(), 0, 0, 842, 462)
-	mist.material = ShaderMaterial.new()
-	mist.material.shader = preload("res://assets/shaders/fog.gdshader")
-	label(hidden, "?", 0, 2, 842, 329, 264, WHITE, 33)
-	icon(hidden, 14, 464, 187, 154)
-	label(hidden, tr2("Неизвестный мир", "Unknown world"), 0, 335, 842, 94, 58, WHITE, 14)
-	for j in 3:
-		box(popup, 466, 644 + j * 17, 18, 12, "6aa5d2", 6)
+	Atlas.build(self)
 
 
 func settings():
@@ -2354,7 +2355,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.4.2 RC2", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.5.0 RC1", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():

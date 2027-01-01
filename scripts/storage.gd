@@ -7,7 +7,7 @@ const KEY = "EVOTAP.save.v10"
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview42rc2." + key
+	key = "preview50rc1." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -62,7 +62,7 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview42rc2"]
+		or g.PATH not in ["user://evotap", "user://preview50rc1"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
@@ -128,10 +128,10 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview42rc2"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc1"]:
 		var js = (
 			"""(function(){try{
-			const k='preview42rc2.EVOTAP.save.v10';
+			const k='preview50rc1.EVOTAP.save.v10';
 			if ((localStorage.getItem(k)||'').slice(0,64)!==%s)return -1;
 			localStorage.setItem(k,%s);
 			return 1;
@@ -168,7 +168,7 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview42rc2"]:
+	if g.PATH in ["user://evotap", "user://preview50rc1"]:
 		var current = web(KEY)
 		if current:
 			g.stamp = current.left(64)
@@ -193,11 +193,11 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview42rc2"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc1"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview42rc2"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc1"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
@@ -207,7 +207,7 @@ static func restore(g):
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview42rc2"] and OS.has_feature("web"):
+		if g.PATH in ["user://evotap", "user://preview50rc1"] and OS.has_feature("web"):
 			if not web("EVOTAP.pre-v10"):
 				web("EVOTAP.pre-v10", original)
 			ok = ok or decode(web("EVOTAP.pre-v10")) != null

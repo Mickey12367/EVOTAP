@@ -238,7 +238,7 @@ func collect(items):
 				busy = false
 		)
 		JavaScriptBridge.get_interface("navigator").locks.request(
-			"preview42rc2.reward", lock_callback
+			"preview50rc1.reward", lock_callback
 		)
 	else:
 		commit(items)
