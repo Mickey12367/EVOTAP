@@ -413,6 +413,9 @@ func layout():
 	v.y -= inset.x + inset.y
 	position.x = (v.x - 1080) / 2
 	size = Vector2(1080, v.y)
+	if state.world == 1:
+		layout_mine()
+		return
 	layout_amount(maxf(0, sides.x - position.x), maxf(0, sides.y - position.x))
 	world.street.layout_flight(world, self)
 	footer.position.y = v.y - 505
@@ -424,6 +427,10 @@ func layout():
 		backdrop.size = get_viewport_rect().size
 	if is_instance_valid(popup):
 		popup.position.y = (v.y - popup.size.y) * .5
+
+
+func layout_mine():
+	pass
 
 
 func layout_amount(left, right):
@@ -999,6 +1006,20 @@ func open(i, requested_tab = -1):
 			)
 			if game.demo:
 				row(title(12), open.bind(12), MINT)
+				row(
+					tr2("Первый вход в карьер", "First quarry visit"),
+					controller.mine_demo,
+					"7352be"
+				)
+			elif (
+				not state.taps
+				and not state.rebirths
+				and not game.total.m
+				and not state.pets
+				and not state.get("imported", false)
+				and game.Store.legacy()
+			):
+				row(tr2("Импорт копии 0.5.0 RC2", "Import a 0.5.0 RC2 copy"), ask_copy, "7352be")
 		5:
 			game.rewards.ensure()
 			if requested_tab < 0:
@@ -2749,5 +2770,44 @@ func confirm_birth(token):
 			elif game.rebirth(token):
 				controller.celebrate_birth()
 			else:
+				save_warning()
+	)
+
+
+func ask_copy():
+	var shade = box(popup, 0, 0, 950, 1305, "19264cbb", 53)
+	shade.mouse_filter = MOUSE_FILTER_STOP
+	var card = box(shade, 57, 290, 836, 733, "fffaf3", 43)
+	text_at(card, 15, 51, 806, 79, 53, tr2("Скопировать профиль RC2?", "Copy your RC2 profile?"))
+	text_at(
+		card,
+		15,
+		157,
+		806,
+		73,
+		43,
+		tr2("Копия заменит пустой профиль теста.", "Replaces this empty test profile.")
+	)
+	text_at(
+		card,
+		15,
+		234,
+		806,
+		73,
+		43,
+		tr2("Исходный прогресс останется в RC2.", "The original stays in RC2.")
+	)
+	action(card, 58, 357, 720, 131, tr2("Импортировать", "Import"), do_copy, MINT)
+	action(card, 58, 524, 720, 131, tr2("Отмена", "Cancel"), shade.queue_free, "526588")
+
+
+func do_copy():
+	transact(
+		func():
+			if game.Store.import_copy(game):
+				game.restore()
+				controller.mount()
+			else:
+				open(4)
 				save_warning()
 	)

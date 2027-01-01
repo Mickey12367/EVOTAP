@@ -207,6 +207,8 @@ func live_passive():
 func earn(v):
 	money = money.add(v)
 	total = total.add(v)
+	if state.world == 1 and final_stage():
+		state.quarry_done = true
 
 
 func combo(chain = streak):

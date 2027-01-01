@@ -38,7 +38,7 @@ var chips = []
 var turn = 0
 var light_color
 var s
-var grain
+static var grain
 var split = 0.
 var quality = 1
 
@@ -67,12 +67,13 @@ func setup(state, first = false):
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_opacity = .63
 	sun.shadow_bias = .1
-	var noise = FastNoiseLite.new()
-	noise.frequency = .034
-	noise.fractal_octaves = 5
-	noise.fractal_gain = .59
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	grain = ImageTexture.create_from_image(noise.get_seamless_image(256, 256))
+	if not grain:
+		var noise = FastNoiseLite.new()
+		noise.frequency = .034
+		noise.fractal_octaves = 5
+		noise.fractal_gain = .59
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		grain = ImageTexture.create_from_image(noise.get_seamless_image(256, 256))
 	make_chips()
 	set_stage(s.stage)
 	intro = 2.35 if first and not reduced else 0.
@@ -117,8 +118,11 @@ func scars():
 
 
 func make_chips():
-	var m = PrismMesh.new()
-	m.size = Vector3(1, .83, .88)
+	var m = SphereMesh.new()
+	m.radial_segments = 5
+	m.rings = 2
+	m.height = .88
+	m.radius = .42
 	var spark = StandardMaterial3D.new()
 	spark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spark.albedo_color = Color("ffcc59")
@@ -186,7 +190,7 @@ func strike(p, broken):
 		var speed = randf_range(3., 7.) if broken else randf_range(1.7, 3.8)
 		c.vel = Vector3(cos(a) * speed, randf_range(1., 6.), sin(a) * speed + 1.5)
 		c.ttl = randf_range(.68, 1.15) if broken else .54
-		c.size = randf_range(.32, .93) if broken else randf_range(.09, .24)
+		c.size = randf_range(.34, .94) if broken else randf_range(.09, .24)
 		if j >= count:
 			c.size = 1.5 if smoke else .055
 			c.ttl = .48 if smoke else .24
@@ -207,17 +211,17 @@ func update(dt):
 	env.background_color = sky
 	env.fog_light_color = sky
 	env.fog_light_energy = .94
-	env.ambient_light_color = Color("dbdeff").lerp(Color("90a7ef"), night)
-	env.ambient_light_energy = .43 - night * .19
+	env.ambient_light_color = Color("dbdeff").lerp(Color("acc9ff"), night)
+	env.ambient_light_energy = .43 - night * .06
 	sun.light_color = Color("fff2d6").lerp(Color("ffa372"), dusk).lerp(Color("8badff"), night)
-	sun.light_energy = .79 - night * .65
+	sun.light_energy = .79 - night * .45
 	mat.set_shader_parameter("night", night)
 	pit.animate(clock.time, night)
 	intro = maxf(0., intro - dt)
 	var w = smoothstep(.0, 2.35, intro)
 	var ratio = get_viewport().get_visible_rect().size.aspect()
 	cam.size = clampf(9.81 / ratio, 18.3, 25.8) + w * 10.
-	var focus = Vector3(-3.7 * w, 3.15 + w * 1.8, -7 * w)
+	var focus = Vector3(-3.7 * w, 3.15 + w * 1.8 + smoothstep(5., 15., stage) * .72, -7 * w)
 	cam.position = focus + Vector3(8 * w, 8.5 + 6 * w, 22.)
 	cam.look_at(focus)
 	kick = maxf(0., kick - dt * 7.)
@@ -240,7 +244,12 @@ func update(dt):
 			c.vel.y *= -.31
 			c.vel *= .77
 		n.rotation += Vector3(c.spin, 2., 4.) * dt
-		n.scale = Vector3.ONE * c.size * minf(1., c.ttl * 5.) * (1. - c.ttl * 1.94 if c.dust else 1.)
+		n.scale = (
+			Vector3(1., .79, 1.31)
+			* c.size
+			* minf(1., c.ttl * 5.)
+			* (1. - c.ttl * 1.94 if c.dust else 1.)
+		)
 
 
 func set_quality(tier):

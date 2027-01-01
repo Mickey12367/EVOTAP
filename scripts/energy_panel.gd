@@ -45,15 +45,15 @@ const HELP = {
 	[
 		"Пассивный доход",
 		"Passive income",
-		"Усиливает доход питомцев, автокликера и предприятий.",
-		"Boosts income from pets, auto tap and businesses."
+		"Усиливает доход питомцев, автокликера, предприятий и бура.",
+		"Boosts pets, auto tap, businesses and drill."
 	],
 	"crit":
 	[
 		"Шанс крита · проц. пункты",
 		"Crit chance · points",
-		"Каждый уровень добавляет 0,5 процентного пункта. Например, шанс 2% станет 2,5%. Общий предел — 99%.",
-		"Adds 0.5 percentage points per level. A 2% chance becomes 2.5%. Total chance is capped at 99%."
+		"Каждый уровень добавляет 0,5 процентного пункта. Например, шанс 2% станет 2,5%. В городе предел — 99%.",
+		"Adds 0.5 percentage points per level. A 2% chance becomes 2.5%. Town cap is 99%."
 	],
 	"luck":
 	[
@@ -175,7 +175,13 @@ static func explain(u, body, id):
 	var n = E.level(u.state, id)
 	var pair = u.values_line(panel, 30, 133, 778, 83, 56, PURPLE, true)
 	pair.display(value(u, id, n), value(u, id, n + 1) if n < E.ITEMS[id][2] else "")
-	var text = u.label(panel, HELP[id][2 + int(u.state.en)], 44, 217, 750, 402, 41, INK)
+	var scope = (
+		u.tr2("Оба мира", "Both worlds")
+		if id in ["tap", "rate", "time", "crit", "chain", "xp"]
+		else u.tr2("Только город", "Town only")
+	)
+	u.text_at(panel, 22, 223, 794, 56, 41, scope, PURPLE)
+	var text = u.label(panel, HELP[id][2 + int(u.state.en)], 44, 282, 750, 320, 39, INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var ok = u.action(panel, 54, 642, 730, 139, u.tr2("Понятно", "Got it"), shade.queue_free)
 	ok.get_parent().grab_focus()
@@ -261,7 +267,7 @@ static func confirm(u):
 		60,
 		37,
 		(
-			u.tr2("Путешествие во второй мир с v0.5.1", "Travel to the second world in v0.5.1")
+			u.tr2("Откроется вход в карьер", "Unlocks the quarry")
 			if not E.unlocked(s, 1)
 			else u.tr2("Открытые миры сохранятся", "Unlocked worlds are kept")
 		),

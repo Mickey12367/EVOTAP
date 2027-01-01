@@ -13,6 +13,7 @@ var motes
 var panel
 var treasure
 var next
+var visit
 var skip
 var heading
 var landscape
@@ -86,7 +87,7 @@ func begin(controller):
 		52,
 		39,
 		(
-			u.tr2("Мир открыт · путешествие в v0.5.1", "Unlocked · travel in v0.5.1")
+			u.tr2("Карьер открыт для добычи", "Quarry ready for mining")
 			if first
 			else u.tr2("Забег №", "Run #") + str(int(s.rebirths) + 1)
 		),
@@ -106,27 +107,45 @@ func begin(controller):
 		"+%d " % E.grant(s.rebirths) + u.tr2("энергии", "energy"),
 		"f4eaff"
 	)
-	next = (
-		u
-		. action(
-			panel,
-			128,
-			1122,
-			824,
-			152,
-			(
-				u.tr2("Продолжить с ", "Continue with ")
-				+ (u.tr2("1 копейки", "1 kopek") if s.stage == 1 else u.game.face())
-			),
-			finish,
-			u.MINT
+	if first:
+		visit = (
+			u
+			. action(panel, 128, 1051, 824, 133, u.tr2("В карьер", "Enter quarry"), enter, u.MINT)
+			. get_parent()
 		)
-		. get_parent()
-	)
+		next = (
+			u
+			. action(
+				panel,
+				128,
+				1200,
+				824,
+				123,
+				u.tr2("Остаться в городе", "Stay in town"),
+				finish,
+				u.BLUE
+			)
+			. get_parent()
+		)
+	else:
+		next = (
+			u
+			. action(
+				panel,
+				128,
+				1122,
+				824,
+				152,
+				u.tr2("Продолжить с 1 копейки", "Continue with 1 kopek"),
+				finish,
+				u.MINT
+			)
+			. get_parent()
+		)
 	footer = u.text_at(
 		panel,
 		95,
-		1296,
+		1333,
 		890,
 		69,
 		40,
@@ -215,6 +234,8 @@ func render(p):
 		latch.queue_redraw()
 	treasure.modulate.a = smoothstep(.72, .88, p)
 	next.visible = p >= 1.
+	if first:
+		visit.visible = next.visible
 	skip.visible = p < 1.
 	motes.queue_redraw()
 	if p >= 1.:
@@ -241,3 +262,10 @@ func finish():
 	if m.game.state.away_secs > 0:
 		u.open(16)
 	queue_free()
+
+
+func enter():
+	if finished or progress < 1:
+		return
+	finish()
+	m.portal_to(1)

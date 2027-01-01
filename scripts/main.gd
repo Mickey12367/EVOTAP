@@ -23,11 +23,14 @@ func _ready():
 			func(_args):
 				if suite.running:
 					suite.restart = true
+				var was_hidden = perf.hidden
 				perf.hidden = JavaScriptBridge.eval("document.hidden", true)
-				if perf.hidden or is_instance_valid(cinematic):
+				if was_hidden and perf.hidden:
+					return
+				if perf.hidden or is_instance_valid(cinematic) or not focused:
 					game.rewards.inactive = 90.
 				perf.reset()
-				if not perf.hidden:
+				if not perf.hidden and was_hidden:
 					resume_income()
 				game.save()
 		)
@@ -60,16 +63,6 @@ func start(demo, clear = false, fresh = false):
 	celebration = false
 	critical = false
 
-	if world:
-		world.process_mode = Node.PROCESS_MODE_DISABLED
-		world.hide()
-		world.cam.clear_current(false)
-		world.queue_free()
-		ui.stop_preview()
-		ui.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
-		ui.get_parent().hide()
-		ui.get_parent().queue_free()
-	effects.clear()
 	if demo and game and not game.demo:
 		normal_game = game
 	game = Game.new(demo, fresh)
@@ -83,8 +76,44 @@ func start(demo, clear = false, fresh = false):
 	else:
 		game.restore()
 	game.pets.refresh()
+	mount()
+
+
+func mount(first = false, scene = null):
+	if world:
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		world.hide()
+		world.cam.clear_current(false)
+		world.queue_free()
+		ui.stop_preview()
+		ui.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
+		ui.get_parent().hide()
+		ui.get_parent().queue_free()
+	effects.clear()
 	journal_taps = game.state.taps
 	applied_tier = -1
+	batch_count = 0
+	pending = null
+	test_hits = 0
+	noise = 0
+	autosave = 0
+	if game.state.world == 1:
+		world = scene if scene else load(Game.Evo.SCENES["1"]).instantiate()
+		add_child(world)
+		world.setup(game.state, first)
+		var canvas = CanvasLayer.new()
+		add_child(canvas)
+		ui = preload("res://scripts/mine_ui.gd").new()
+		canvas.add_child(ui)
+		ui.game = game
+		ui.controller = self
+		ui.world = world
+		ui.audio = audio
+		ui.state = game.state
+		ui.build()
+		get_viewport().size_changed.connect(ui.layout)
+		apply_settings()
+		return
 	world = preload("res://scripts/actors.gd").new()
 	world.stage = game.state.stage
 	world.rich = world.stage >= 7
@@ -238,9 +267,10 @@ func render_quality(tier):
 	if applied_tier != tier:
 		applied_tier = tier
 		world.set_quality(tier)
-		world.coat.set_shader_parameter("detail", .5 * tier)
-		for mat in world.metals:
-			mat.set_shader_parameter("detail", .5 * tier)
+		if game.state.world == 0:
+			world.coat.set_shader_parameter("detail", .5 * tier)
+			for mat in world.metals:
+				mat.set_shader_parameter("detail", .5 * tier)
 	get_viewport().msaa_3d = 0
 	get_viewport().scaling_3d_scale = (
 		game.state.scale3d * .01 if game.state.scale3d else [.65, .8, .90][tier]
@@ -276,15 +306,22 @@ func _notification(what):
 			]
 		)
 	):
+		if focused and not perf.hidden:
+			game.save()
 		focused = false
-		game.save()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		if not focused and not perf.hidden:
+			resume_income()
 		focused = true
 		perf.reset()
-		resume_income()
 
 
 func resume_income():
+	if not game:
+		return
+	if game.state.world == 1:
+		game.mine_away(Time.get_unix_time_from_system())
+		return
 	if (
 		not suite.running
 		and not game.demo
@@ -297,7 +334,7 @@ func resume_income():
 
 
 func _process(dt):
-	if perf.hidden or is_instance_valid(cinematic):
+	if perf.hidden or is_instance_valid(cinematic) or not focused:
 		return
 	if suite.running:
 		suite.tick(self)
@@ -306,6 +343,25 @@ func _process(dt):
 		game.rewards.clock = (
 			Time.get_unix_time_from_datetime_string("2030-01-07T00:00:00") - ceili(countdown_utc)
 		)
+	if game.state.world == 1:
+		game.tick(dt)
+		world.update(dt)
+		perf.sample(self)
+		noise -= dt
+		autosave += dt
+		if autosave >= 15:
+			game.save()
+			autosave = 0.
+		ui.animate(dt)
+		if (
+			OS.has_feature("web")
+			and game.state.mine.hits != journal_taps
+			and Time.get_ticks_msec() >= journal_time
+		):
+			Game.Store.journal(game)
+			journal_taps = game.state.mine.hits
+			journal_time = Time.get_ticks_msec() + 330
+		return
 	if focused:
 		game.rewards.ensure()
 		game.rewards.activity(dt)
@@ -390,6 +446,11 @@ func _unhandled_input(ev):
 	if not ev.pressed:
 		return
 	var pos = ev.position
+	if game.state.world == 1:
+		var point = world.contact(pos)
+		if absf(point.x) < 3.15 and absf(point.y) < 2.66:
+			dig(point)
+		return
 	var center = world.cam.unproject_position(world.coin.position)
 	var d = (pos - center) / 1080.
 	if (absf(d.x) > .37 or absf(d.y) > .20) if world.stage >= 9 else d.length() > .23:
@@ -502,3 +563,75 @@ func celebrate_birth():
 	cinematic = preload("res://scripts/portal_film.gd").new()
 	ui.get_parent().add_child(cinematic)
 	cinematic.begin(self)
+
+
+func dig(point):
+	if game.read_only:
+		ui.save_warning()
+		return
+	var result = Game.Mine.hit(game, randf())
+	world.strike(point, result[2] > 0)
+	ui.hit(result)
+	if noise <= 0. or result[2] > 0:
+		noise = .061
+		audio.play(16 if result[2] else 17 if game.state.stage >= 3 else 15, game.state)
+		if game.state.vibrate and OS.has_feature("mobile"):
+			Input.vibrate_handheld(22 if result[2] else 8)
+
+
+func portal_to(index):
+	if game.state.world == index or not Game.Evo.can_visit(game.state, index):
+		return
+	if game.state.away_secs:
+		ui.open(16)
+		return
+	if game.state.receipt:
+		ui.open(15)
+		return
+	var path = Game.Evo.SCENES[str(index)]
+	var packed = load(path)
+	if not packed:
+		ui.save_warning()
+		return
+	var first = index == 1 and not game.state.worlds.has("1")
+	var instance = packed.instantiate() if index == 1 else null
+	if index == 1 and (not instance or not instance.has_method("setup")):
+		if instance:
+			instance.free()
+		ui.save_warning()
+		return
+	if not game.transition(index):
+		if instance:
+			instance.free()
+		ui.save_warning()
+		return
+	mount(first, instance)
+	if not first and not game.state.few:
+		var cover = ui.place(
+			ui,
+			ColorRect.new(),
+			-ui.position.x,
+			-ui.position.y,
+			get_viewport().get_visible_rect().size.x,
+			get_viewport().get_visible_rect().size.y
+		)
+		cover.color = Color("202945")
+		cover.create_tween().tween_property(cover, "modulate:a", 0., .39).finished.connect(
+			cover.queue_free
+		)
+
+
+func mine_demo():
+	if not game.demo:
+		return
+	var s = game.state
+	if s.world == 1:
+		ui.open(9)
+		return
+	if not Game.Evo.unlocked(s, 1):
+		s.cycles["0"] = 1
+		Game.Evo.normalize(s)
+		s.energy = 5
+	s.tutorial = true
+	s.worlds.erase("1")
+	portal_to(1)

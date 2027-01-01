@@ -35,6 +35,6 @@ void fragment(){
  METALLIC=.46*glint;
  ROUGHNESS=.84-.53*glint+.08*b;
  ALBEDO=rock;
- EMISSION=rock*(.11+.23*night)+pulse*vec3(1.,.61,.23)*(1.-smoothstep(.0,.63,dent))*.68;
+ EMISSION=rock*(.11+.48*night)+night*vec3(.043,.056,.076)+pulse*vec3(1.,.61,.23)*(1.-smoothstep(.0,.63,dent))*.68;
  NORMAL=normalize(NORMAL+.105*vec3(a-b,b-grit,0.));
 }

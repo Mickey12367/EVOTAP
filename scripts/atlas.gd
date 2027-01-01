@@ -16,7 +16,24 @@ static func art(u, parent, x, y, second, opened):
 		(
 			preload("res://assets/epoch.svg")
 			if second
-			else load("res://assets/" + ("square" if u.state.stage >= 7 else "yard") + ".png")
+			else load(
+				(
+					"res://assets/"
+					+ (
+						"square"
+						if (
+							(
+								u.state.worlds["0"].data.stage
+								if u.state.world == 1
+								else u.state.stage
+							)
+							>= 7
+						)
+						else "yard"
+					)
+					+ ".png"
+				)
+			)
 		)
 	)
 	mat.set_shader_parameter("reveal", float(opened))
@@ -31,15 +48,38 @@ static func gem(u, p, x, y, w):
 	return u.place(p, tex, x, y, w, w)
 
 
+static func travel(u, index):
+	u.transact(u.controller.portal_to.bind(index))
+
+
 static func card(u, body, y, second, opened):
+	var target = int(second)
+	var here = u.state.world == target
+	var enter = opened and not here
 	var c = (
 		u.place(body, Control.new(), 26, y, 842, 462)
-		if second
-		else u.button(body, 26, y, 842, 462, "00000000", u.open.bind(3, 0), 43)
+		if second and not enter
+		else u.button(
+			body,
+			26,
+			y,
+			842,
+			462,
+			"00000000",
+			travel.bind(u, target) if enter else u.open.bind(3, 0),
+			43
+		)
 	)
-	if not second:
+	if not second or enter:
 		c.mouse_filter = Control.MOUSE_FILTER_PASS
 	art(u, c, 0, 0, second, opened)
+	if enter:
+		var enter_btn = u.box(c, 549, 33, 258, 109, "087855", 32)
+		u.text_at(enter_btn, 0, 0, 258, 109, 48, u.tr2("Войти", "Enter"), "ffffff")
+	if not second and enter:
+		u.text_at(c, 15, 311, 812, 70, 53, u.tr2("Империя денег", "Money Empire"), "ffffff")
+		u.text_at(c, 15, 381, 812, 60, 40, u.tr2("Вернуться в город", "Return to town"), "ffdc9a")
+		return
 	if not second:
 		var chip = u.box(c, 26, 24, 202, 70, "09765a", 35, 3)
 		u.label(chip, u.tr2("Здесь", "Here"), 0, 0, 202, 70, 39)
@@ -92,7 +132,7 @@ static func card(u, body, y, second, opened):
 		60,
 		40,
 		(
-			u.tr2("Мир открыт · путешествие в v0.5.1", "Unlocked · travel in v0.5.1")
+			(u.tr2("Вы здесь", "You are here") if here else u.tr2("В карьер", "Enter quarry"))
 			if opened
 			else u.tr2("Переродись в первом мире 1 раз", "Rebirth once in the first world")
 		),
@@ -131,8 +171,22 @@ static func build(u):
 	u.text_at(entry, 0, 0, 279, 106, 38, u.tr2("Улучшения", "Upgrades"), "ffffff")
 	var body = scroll(u, 328, u.popup.size.y - 358)
 	body.custom_minimum_size = Vector2(894, 1088)
-	card(u, body, 14, false, false)
+	card(u, body, 14, false, u.state.world == 1)
 	for i in [0, 1, 6, 7]:
 		u.box(body, 442, 480 + i * 16, 10, 10, "9287da", 5)
 	u.icon(body, 6, 405, 494, 84)
 	card(u, body, 596, true, u.game.Evo.unlocked(u.state, 1))
+
+	if (
+		u.state.cycles.get("1", 0) > 0
+		or (u.state.world == 1 and u.game.final_stage())
+		or u.state.get("quarry_done", false)
+	):
+		body.custom_minimum_size.y = 1632
+		body.get_parent().vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		var unknown = u.place(body, Control.new(), 26, 1130, 842, 462)
+		var fog = art(u, unknown, 0, 0, true, false)
+		fog.set_shader_parameter("landscape", preload("res://assets/mist.png"))
+		u.label(unknown, "?", 240, 0, 362, 288, 207, "fff7dc", 16)
+		u.icon(unknown, 14, 710, 40, 78)
+		u.text_at(unknown, 0, 332, 842, 86, 48, u.tr2("Неизвестный мир", "Unknown world"), "ffffff")

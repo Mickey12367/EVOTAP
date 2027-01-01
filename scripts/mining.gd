@@ -191,4 +191,6 @@ static func advance(g, expected):
 	var s = g.state.duplicate(true)
 	s.stage += 1
 	s.mine.damage = 0.
+	s.mine.erase("origin")
+	s.mine.erase("dent")
 	return g.Evo.publish(g, s, g.money, g.total, true)

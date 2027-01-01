@@ -18,7 +18,21 @@ func begin():
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
+var remote = false
+var far_scale = Vector3.ONE
+const EDGE = Vector3(0, 0, -7.2)
+
+
+# A shallower background diorama keeps the skyline below the mobile HUD.
+func beyond(p):
+	return (p - EDGE) * far_scale + EDGE
+
+
 func tri(a, b, c, col):
+	if remote:
+		a = beyond(a)
+		b = beyond(b)
+		c = beyond(c)
 	var n = (b - a).cross(c - a).normalized()
 	st.set_normal(n)
 	st.set_color(col.srgb_to_linear())
@@ -85,6 +99,7 @@ func finish():
 func field():
 	# Rock benches with irregular split faces, exposed strata and ledges.
 	box(Vector3(0, -.55, 0), Vector3(70, 1, 65), "af8363")
+	remote = true
 	var strata = ["915e48", "ae7050", "da9766", "b67850", "825142", "dc9e72", "b16a4d", "704439"]
 	for tier in 5:
 		var z = -7.6 - 3.75 * tier
@@ -110,7 +125,13 @@ func field():
 					)
 					tri(left[k], edge[k], left[k + 1], col)
 					tri(edge[k], edge[k + 1], left[k + 1], col.lightened(.025))
-				quad(left[4], edge[4], edge[4] - Vector3(0, 0, 6), left[4] - Vector3(0, 0, 6), Color("cc9369"))
+				quad(
+					left[4],
+					edge[4],
+					edge[4] - Vector3(0, 0, 6),
+					left[4] - Vector3(0, 0, 6),
+					Color("cc9369")
+				)
 			left = edge
 	for j in 42:
 		var x = rand(-36, 36)
@@ -128,6 +149,8 @@ func field():
 		var x = rand(-23, 23)
 		var k = rng.randi_range(1, 4)
 		var p = Vector3(x, 1.43 * k + .05 * k * (k - 1), -6.1 - 3.75 * k + minf(4.6, x * x * .027))
+		if level >= 5 and absf(x) < 5.3:
+			continue
 		var h = rand(.55, 1.37)
 		box(p + Vector3(0, h * .4, 0), Vector3(.09, h, .09), "5a3d32")
 		for i in 2:
@@ -139,6 +162,7 @@ func field():
 				6,
 				.02
 			)
+	remote = false
 	# Compacted gravel and a sunken, chipped plinth
 	ring(Vector3(0, -.05, 0), 4.4, .15, "7e5946", 19, .98, Vector3.UP, .035)
 	ring(Vector3(0, .09, 0), 4.07, .13, "ba8c68", 24, .98, Vector3.UP, .03)
@@ -184,7 +208,11 @@ func field():
 		var p = Vector3(-2.51, 0, -7.)
 		box(p + Vector3(0, 1.12, .22), Vector3(2.45, 2.42, .15), "241e26")
 		for k in 3:
-			box(p + Vector3(0, 2.49 - k * .26, .56 + .04 * k), Vector3(3 - k * .3, .19, .3), "b67b45")
+			box(
+				p + Vector3(0, 2.49 - k * .26, .56 + .04 * k),
+				Vector3(3 - k * .3, .19, .3),
+				"b67b45"
+			)
 			for side in [-1, 1]:
 				box(
 					p + Vector3(side * (1.31 - k * .15), 1.1, .56 + .04 * k),
@@ -231,7 +259,7 @@ func factory(x, y, z, w, h, color):
 	box(p + Vector3(0, h, 0), Vector3(w + .18, .22, 2.05), "293745")
 	for j in range(1, int(w / .47)):
 		box(p + Vector3(j * .47 - w * .5, h * .67, .91), Vector3(.34, .55, .13), "213447")
-		lamps.append(p + Vector3(j * .47 - w * .5, h * .67, 1.))
+		lamps.append(beyond(p + Vector3(j * .47 - w * .5, h * .67, 1.)))
 	for side in [-1, 1]:
 		box(p + Vector3(side * w * .45, h * .46, .96), Vector3(.14, h * .92, .17), "ccd0be")
 	box(p + Vector3(0, .53, .98), Vector3(w * .62, 1.06, .12), "36404b")
@@ -240,6 +268,7 @@ func factory(x, y, z, w, h, color):
 
 
 func works():
+	remote = true
 	if level >= 5:
 		headframe(2.46, -9.6, 1.44, 4.57)
 	if level >= 6:
@@ -288,11 +317,11 @@ func works():
 		for i in range(-2, 3):
 			factory(i * 4., 6., -20.35, 3.9, rand(3.3, 5.7), "455775")
 		for i in [-1, 1]:
-			var p = Vector3(i * 2.81, 5.21, -17.35)
-			ring(p, .59, 6.3, "6c8194", 12, .55)
-			for h in [4.2, 5.1, 6.]:
+			var p = Vector3(i * 2.81, 4.52, -17.35)
+			ring(p, .59, 5.44, "6c8194", 12, .55)
+			for h in [3.5, 4.26, 5.11]:
 				ring(p + Vector3(0, h, 0), .42, .37, "de6126", 12, .99)
-			lamps.append(p + Vector3(0, 6.53, 0))
+			lamps.append(beyond(p + Vector3(0, 5.45, 0)))
 
 
 func machines():
@@ -311,7 +340,9 @@ func machines():
 	for x in [-.58, .58]:
 		box(Vector3(x, .78, .56), Vector3(.15, .83, .09), "393640")
 	for j in 11:
-		ring(Vector3(rand(-.71, .71), 1.11, rand(-.28, .28)), .275, rand(.19, .42), "4d4848", 5, .53)
+		ring(
+			Vector3(rand(-.71, .71), 1.11, rand(-.28, .28)), .275, rand(.19, .42), "4d4848", 5, .53
+		)
 	actors.append([finish(), 0, 0])
 	if level >= 7:
 		for j in 8:
@@ -337,6 +368,11 @@ func machines():
 		ring(Vector3(0, .65, 0), .4, .06, "ffad29", 10, .98)
 		actors.append([finish(), 3, 0])
 		ring_receiver()
+		begin()
+		ring(Vector3.ZERO, .063, .56, "ffbd43", 6, 1.)
+		var pour = finish()
+		pour.material_override = bulbs
+		actors.append([pour, 5, 0])
 	if level >= 14:
 		for side in [-1, 1]:
 			begin()
@@ -346,13 +382,15 @@ func machines():
 
 
 func ring_receiver():
+	remote = true
 	begin()
-	ring(Vector3(2.4, 2.94, -13.5), .44, 1.27, "544443", 8, 1.62)
+	ring(Vector3(1.86, 2.94, -13.5), .44, 1.27, "544443", 8, 1.62)
 	finish()
+	remote = false
 
 
 func animate(t, night):
-	bulbs.emission_energy_multiplier = .18 + night * 2.
+	bulbs.emission_energy_multiplier = .18 + night * 2.8
 	for node in lamps:
 		node.visible = night > .16
 	for entry in actors:
@@ -375,10 +413,18 @@ func animate(t, night):
 			4:
 				a.position = Vector3(4.62 * j, 4.04, -8.84)
 				a.rotation.z = j * .41 * sin(t * 2.3)
+			5:
+				var k = (1 - cos(t * 1.12)) * .5
+				a.visible = k > .84
+				a.position = Vector3(1.86, 4.16, -13.5)
+		if entry[1] != 0:
+			a.position = beyond(a.position)
+			a.scale = far_scale
 
 
 func build(stage):
 	level = stage
+	far_scale = Vector3.ONE.lerp(Vector3(.81, .543, .55), smoothstep(6., 15., stage))
 	rng.seed = 824
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = false
@@ -387,6 +433,7 @@ func build(stage):
 	begin()
 	field()
 	works()
+	remote = false
 	finish()
 	bulbs.emission_enabled = true
 	bulbs.emission = Color("ffbf64")
@@ -405,6 +452,6 @@ func build(stage):
 		spot.light_color = Color("ffda9a")
 		spot.spot_angle = 28.
 		spot.spot_range = 10
-		spot.light_energy = 5.
+		spot.light_energy = 8.
 		lamps.append(spot)
 	machines()
