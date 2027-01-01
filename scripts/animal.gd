@@ -180,12 +180,40 @@ func cycle_distance():
 	return [.82, .645, .325, .78, 1.16][rig_id]
 
 
+# First adoption only. A straight walk tangent to a quarter circle lets
+# the cat turn towards the camera while keeping the same ground speed.
+const ENTRY_RADIUS = 1.40
+const TANGENT_X = -2.72
+var approach = 0.
+
+
+func begin_arrival(half_view):
+	state = ARRIVE
+	position = Vector3(-half_view - radius - .18, ground_y, get_parent().ENTRY_Z)
+	rotation.y = PI * .5
+	approach = TANGENT_X - position.x + ENTRY_RADIUS * PI * .5
+
+
+func arrive(dt, team):
+	speed = move_toward(speed, minf(C.SPEED[id] * 1.78, sqrt(approach * 3.)), dt * 1.95)
+	var ds = minf(approach, speed * dt)
+	approach -= ds
+	var arc = ENTRY_RADIUS * PI * .5
+	rotation.y = minf(PI * .5, approach / ENTRY_RADIUS)
+	position.x = TANGENT_X - maxf(0., approach - arc) + ENTRY_RADIUS * cos(rotation.y)
+	position.z = get_parent().ENTRY_Z + ENTRY_RADIUS * (1. - sin(rotation.y))
+	step_phase += ds / (scale.x * cycle_distance())
+	if approach <= .00001:
+		enter(LOOK_AROUND, team)
+	return ds
+
+
 func advance(dt, team, tier):
 	remain -= dt
 	clock += dt
-	if remain <= 0:
+	if remain <= 0 and state != ARRIVE:
 		choose(team)
-	var walking = state in [WALK, PLAY, ARRIVE]
+	var walking = state in [WALK, PLAY]
 	var diff = aim - point()
 	var yaw = rotation.y
 	if walking or state == INTERACT:
@@ -197,20 +225,19 @@ func advance(dt, team, tier):
 		var cadence = [1.32, 2.03, 1.42, 1.23, 1.23][rig_id]
 		step_phase += absf(turn) * (2.12 if id == 16 else cadence)
 	var ds = 0.
-	if walking and absf(angle_difference(rotation.y, facing)) < .09:
-		var cap = C.SPEED[id] * (1.78 if state in [PLAY, ARRIVE] else 1.)
+	if state == ARRIVE:
+		ds = arrive(dt, team)
+	elif walking and absf(angle_difference(rotation.y, facing)) < .09:
+		var cap = C.SPEED[id] * (1.78 if state == PLAY else 1.)
 		speed = move_toward(speed, minf(cap, sqrt(diff.length() * 3.)), dt * 1.95)
 		ds = minf(diff.length(), speed * dt)
 		var next = point() + diff.normalized() * ds
-		if state == ARRIVE or clear_at(next, team):
+		if clear_at(next, team):
 			position.x = next.x
 			position.z = next.y
 			step_phase += ds / (scale.x * cycle_distance())
 			if diff.length() < .046:
-				if state == ARRIVE and aim.y < 0:
-					aim = Vector2(0, 1.64)
-				else:
-					enter(LOOK_AROUND, team)
+				enter(LOOK_AROUND, team)
 		else:
 			ds = 0.
 			enter(IDLE, team)
@@ -219,9 +246,7 @@ func advance(dt, team, tier):
 	sit = move_toward(sit, float(state == SIT), dt * 1.4)
 	groom = move_toward(groom, float(state == GROOM), dt * 1.8)
 	play = move_toward(play, float(state == PLAY), dt * 2.)
-	position.y = (
-		lerpf(.061, ground_y, smoothstep(-2.55, -2.05, position.z)) if state == ARRIVE else ground_y
-	)
+	position.y = ground_y
 	if shadow:
 		shadow.position = Vector3(position.x, position.y + .01, position.z)
 		shadow.rotation.y = rotation.y
@@ -271,7 +296,10 @@ func traveller():
 		if sin(theta) >= 0. and stride > .15:
 			if not planted.has(ankle):
 				planted[ankle] = transform * (body_origin + at + foot + delta)
-			delta = (transform.affine_inverse() * planted[ankle] - body_origin - at - foot).limit_length(.16)
+			delta = (
+				(transform.affine_inverse() * planted[ankle] - body_origin - at - foot)
+				. limit_length(.16)
+			)
 		else:
 			planted.erase(ankle)
 		bend("Leg" + side, angle)

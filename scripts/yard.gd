@@ -80,13 +80,15 @@ func build(world):
 			else:
 				lantern(side * (4.73 + off), -4.08)
 			tree(side * (5.48 + off), -5.3, 1.19)
-			tree(side * (5.66 + off), 1.64, .89)
+			tree(side * (5.66 + off), 2.98 if side < 0 else 1.64, .89)
 			tree(side * (2.35 + off), -9.05, .72)
 		plants(side)
 	if w.stage >= 5:
 		w.ground.material_override = w.paint("88cb57")
 		for side in [-1, 1]:
 			for i in 8:
+				if w.on_approach(side * 4.68, -1.92 + i * .76):
+					continue
 				w.model("sunflower", side * 4.68, 0, -1.92 + i * .76, .54)
 				w.batch(side * 4.92, .17, -1.92 + i * .76, .67, .51, .73, "44a646", true)
 		for i in range(-23, 24):
@@ -280,6 +282,8 @@ func plants(s):
 	for j in 68:
 		var z = -1.928 + fmod(j * .732, 10.69)
 		var x = s * (4.72 + fmod(j * 1.457, 6.2))
+		if w.on_approach(x, z):
+			continue
 		if j % 4 == 0:
 			w.batch(x, .19, z, .635, .673, .615, LEAVES[j % 3], true, 0, 0., 2)
 		else:

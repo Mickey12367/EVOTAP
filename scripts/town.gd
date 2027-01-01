@@ -189,6 +189,7 @@ func _ready():
 		garden()
 	else:
 		preload("res://scripts/yard.gd").new().build(self)
+	approach_path()
 	atmosphere()
 	flush()
 
@@ -344,29 +345,50 @@ func grow(x, z, s):
 	contact(x, z, .025, s * 2.7, s * 2.)
 
 
+# Connect the left edge to the court without sending the first pet
+# through the rear pavement, benches or traffic.
+const ENTRY_Z = 1.38
+
+
+func on_approach(x, z):
+	return x < -4.1 and absf(z - ENTRY_Z) < 1.16
+
+
+func approach_path():
+	var y = .64 if rich else .114
+	var edge = -3.91 if rich else -4.416
+	batch(edge - 13., y * .5 - .018, ENTRY_Z, 26., y + .02, 1.46, "9e9283")
+	for i in 26:
+		batch(edge - i - .5, y - .005, ENTRY_Z, .985, .018, 1.42, "e6dcc8" if rich else "bdbbb2")
+
+
 func garden():
 	for s in [-1, 1]:
 		for i in 7:
 			var x = s * (5.69 + i * 2.28)
 			grow(x, -1.91 + sin(i * 3), .756 + .17 * cos(i * 4))
 			if i % 3 != 1:
-				grow(x + .507 * s, 3.366 + sin(x * 1.35), .68 + .173 * cos(x))
+				var z = 3.366 + sin(x * 1.35)
+				grow(x + .507 * s, maxf(z, 2.98) if s < 0 else z, .68 + .173 * cos(x))
 		for j in 53:
 			var z = -3. + fmod(j * .635, 10.2)
 			var x = s * (5.02 + absf(sin(j * .75)) * 1.36 + (j / 13) * 3.05)
+			if on_approach(x, z):
+				continue
 			for k in 3:
 				var r = .359 + .239 * absf(sin(k + j))
 				batch(x + .22 * k, .134, z, r, r * 1.27, r, ["48b534", "60c639", "91dc4c"][k], true)
 		for j in range(27):
 			var x = s * (4.42 + (j % 8) * 1.48)
 			var z = -2.044 + floorf(j / 8.) * 2.954 + .693 * sin(j * 1.73 + s)
-			if x * x + z * z > 23.65 and (j % 4 != 2 or absf(x) < 5):
+			if not on_approach(x, z) and x * x + z * z > 23.65 and (j % 4 != 2 or absf(x) < 5):
 				model("sunflower", x, 0, z, .721 + sin(j) * .16)
-		model("sunflower", s * 5.19, 0, .49, 1.)
+		if s > 0:
+			model("sunflower", s * 5.19, 0, .49, 1.)
 		for j in 191:
 			var x = s * fmod(j * 1.3987, 16.)
 			var z = fmod(j * .681, 12.) - 3.52
-			if x * x + z * z > 23.5:
+			if not on_approach(x, z) and x * x + z * z > 23.5:
 				for k in [-1, 1]:
 					batch(
 						x + k * .063,

@@ -103,11 +103,7 @@ func set_pets(ids, arrival = false):
 		pet.position = Vector3(points[j][0], pet.ground_y, points[j][1])
 		pet.rotation.y = -signf(pet.position.x) * .46 if absf(pet.position.x) > .1 else .43
 		if arrival and ids.size() == 1 and id == 0:
-			pet.state = pet.ARRIVE
-			pet.aim = Vector2(-1.93, -3.92)
-			pet.remain = 9.
-			pet.position = Vector3(-3.45, .061, -3.93)
-			pet.rotation.y = 1.56
+			pet.begin_arrival(cam.size * .5)
 		pet.shadow = contact(
 			pet.position.x,
 			pet.position.z,
@@ -116,6 +112,7 @@ func set_pets(ids, arrival = false):
 			pet.radius * 2.42,
 			"171a2987"
 		)
+		pet.shadow.rotation.y = pet.rotation.y
 		pet.pose()
 		pets.append(pet)
 
