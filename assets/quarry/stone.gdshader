@@ -10,7 +10,27 @@ uniform float night=0.;
 uniform vec2 strike=vec2(0.);
 uniform vec2 origin=vec2(0.);
 varying vec3 local;
-void vertex(){local=VERTEX;}
+uniform float flight=-1.;
+void vertex(){
+ local=VERTEX;
+ if(flight>=0.){
+  vec3 pivot=vec3(UV,UV2.x);
+  float seed=UV2.y;
+  float t=flight;
+  float angle=t*(seed-.5)*12.;
+  mat2 spin=mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
+  vec3 v=local-pivot;
+  v.xy=spin*v.xy;
+  v.zy=spin*v.zy;
+  NORMAL.xy=spin*NORMAL.xy;
+  NORMAL.zy=spin*NORMAL.zy;
+  vec3 vel=vec3(sign(pivot.x)*2.6,1.8+seed*3.,sign(pivot.z)*2.)+.81*pivot;
+  vec3 p=pivot+vel*t;
+  p.y-=15.*t*t;
+  if(p.y<.14){p.y=.14+(.14-p.y)*.17;}
+  VERTEX=p+v*(1.-smoothstep(.10,.59,t));
+ }
+}
 void fragment(){
  vec2 uv=local.xy+local.z*vec2(.31,.59);
  float a=texture(grain,uv*.17).r;

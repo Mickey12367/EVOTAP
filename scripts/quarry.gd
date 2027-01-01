@@ -30,7 +30,9 @@ var stage
 var mat
 var phase = 0.
 var kick = 0.
-var remaining = 0.
+var shards
+var shatter_mat
+var flight = -1.
 var intro = 0.
 var time = 0.
 var reduced = false
@@ -93,7 +95,12 @@ func set_stage(id):
 	rock = load("res://assets/quarry/ore%02d.glb" % id).instantiate()
 	add_child(rock)
 	rock.position.y = .263
-	ore = rock.find_children("*", "MeshInstance3D", true, false)[0]
+	rock.rotation.y = .18 * sin(s.mine.breaks * 2.7)
+	ore = rock.find_child("Outcrop", true, false)
+	shards = rock.find_child("Fracture", true, false)
+	flight = -1.
+	shards.hide()
+	shards.extra_cull_margin = 6.
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://assets/quarry/stone.gdshader")
 	mat.set_shader_parameter("grain", grain)
@@ -101,6 +108,9 @@ func set_stage(id):
 	mat.set_shader_parameter("metal", Color(VEIN[id - 1]))
 	mat.set_shader_parameter("seam", WIDTH[id - 1])
 	ore.material_override = mat
+	shatter_mat = mat.duplicate()
+	shards.material_override = shatter_mat
+	shards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	light_color = Color(VEIN[id - 1])
 	kick = 0.
 	split = 0.
@@ -170,11 +180,16 @@ func strike(p, broken):
 	s.mine.dent = [uv.x, uv.y]
 	scars()
 	if broken:
+		if not reduced:
+			flight = 0.
+			shatter_mat.set_shader_parameter("flight", flight)
+			shatter_mat.set_shader_parameter("night", phase)
+			shards.show()
 		split = 1.
 		rock.rotation.y = .18 * sin(s.mine.breaks * 2.7)
 	if reduced:
 		return
-	chips[0].node.material_override.albedo_color = light_color.darkened(.29)
+	chips[0].node.material_override.albedo_color = light_color.darkened(.49)
 	var count = (32 if quality else 18) if broken else (4 if quality else 2)
 	var sparks = stage >= 3
 	for j in count + (6 if sparks else 0) + (5 if broken else 1):
@@ -190,7 +205,7 @@ func strike(p, broken):
 		var speed = randf_range(3., 7.) if broken else randf_range(1.7, 3.8)
 		c.vel = Vector3(cos(a) * speed, randf_range(1., 6.), sin(a) * speed + 1.5)
 		c.ttl = randf_range(.68, 1.15) if broken else .54
-		c.size = randf_range(.34, .94) if broken else randf_range(.09, .24)
+		c.size = randf_range(.15, .46) if broken else randf_range(.09, .24)
 		if j >= count:
 			c.size = 1.5 if smoke else .055
 			c.ttl = .48 if smoke else .24
@@ -226,7 +241,17 @@ func update(dt):
 	cam.look_at(focus)
 	kick = maxf(0., kick - dt * 7.)
 	split = maxf(0., split - dt * 3.)
-	rock.scale = Vector3.ONE * (1. - (.012 if reduced else .045) * kick - .16 * split)
+	ore.scale = (
+		Vector3.ONE
+		* (1. - (.012 if reduced else .045) * kick - (.07 if reduced else .77) * split * split)
+	)
+	if flight >= 0.:
+		flight += dt
+		if flight >= .59:
+			flight = -1.
+			shards.hide()
+		else:
+			shatter_mat.set_shader_parameter("flight", flight)
 	mat.set_shader_parameter("pulse", kick * (.24 if reduced else 1.))
 	for c in chips:
 		if c.ttl <= 0:

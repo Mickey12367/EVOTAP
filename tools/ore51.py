@@ -67,12 +67,51 @@ def export(index):
     P-=np.array([P[:,0].mean()*0+(P[:,0].max()+P[:,0].min())*.5,P[:,1].min(),(P[:,2].max()+P[:,2].min())*.5])
     P*=np.array([5.67,heights[index-1],4.15])/np.ptp(P,axis=0)
     A[:,:3]*=np.clip(.6+P[:,1:2]*.16,.52,1)
-    raw=b'';v=[];ac=[]
-    for ar in [P,N,A]:
-        v.append(dict(buffer=0,byteOffset=len(raw),byteLength=ar.nbytes,target=34962))
-        ac.append(dict(bufferView=len(ac),componentType=5126,count=len(P),type='VEC%d'%ar.shape[1],min=ar.min(0).tolist(),max=ar.max(0).tolist()))
-        raw+=ar.tobytes()
-    gl=dict(asset=dict(version='2.0',generator='EVOTAP strata'),scene=0,scenes=[dict(nodes=[0])],nodes=[dict(mesh=0,name='Outcrop')],meshes=[dict(primitives=[dict(attributes={'POSITION':0,'NORMAL':1,'COLOR_0':2})])],buffers=[dict(byteLength=len(raw))],bufferViews=v,accessors=ac)
+    # Cut the large convex rocks along oblique cleavage planes. Keep small
+    # embedded crystals whole. Store rigid pivots and spin seeds per vertex.
+    rng=np.random.default_rng(998+index)
+    shards=[]
+    def split(pts,color,depth=0):
+        hull=ConvexHull(pts)
+        if depth<4 and hull.volume>1.55:
+            axis=rng.normal(size=3)*.33
+            axis[np.argmax(np.ptp(pts,axis=0))]+=1.
+            d=(pts-pts.mean(0))@axis
+            edges=set()
+            for a,b,c in hull.simplices:
+                for x,y in [(a,b),(b,c),(c,a)]:
+                    if d[x]*d[y]<0:edges.add(tuple(sorted((x,y))))
+            cut=np.array([pts[x]+d[x]/(d[x]-d[y])*(pts[y]-pts[x]) for x,y in sorted(edges)])
+            for side in [d<=0,d>0]:
+                cloud=np.vstack([pts[side],cut])
+                split(cloud[ConvexHull(cloud).vertices],color,depth+1)
+            return
+        pivot=pts.mean(0)
+        tri=pts[hull.simplices]
+        normal=hull.equations[:,:3]
+        flip=(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])*normal).sum(1)<0
+        tri[flip]=tri[flip,::-1]
+        flat=tri.reshape(-1,3)
+        shards.append((flat,np.repeat(normal,3,axis=0),np.tile(color,(len(flat),1)),
+            np.tile([pivot[0],pivot[1]],(len(flat),1)),np.tile([pivot[2],rng.random()],(len(flat),1))))
+    begin=0
+    for pos,_,colors in parts:
+        end=begin+len(pos)
+        points=np.unique(P[begin:end],axis=0).astype(float)
+        if np.ptp(points[:,1])>.001:
+            split(points,A[begin:end].mean(0))
+        begin=end
+    raw=b'';v=[];ac=[];meshes=[]
+    for arrays in [[P,N,A], [np.vstack(a) for a in zip(*shards)]]:
+        attrs={}
+        for attr,ar in zip(['POSITION','NORMAL','COLOR_0','TEXCOORD_0','TEXCOORD_1'],arrays):
+            ar=ar.astype('<f4')
+            attrs[attr]=len(ac)
+            v.append(dict(buffer=0,byteOffset=len(raw),byteLength=ar.nbytes,target=34962))
+            ac.append(dict(bufferView=len(ac),componentType=5126,count=len(ar),type='VEC%d'%ar.shape[1],min=ar.min(0).tolist(),max=ar.max(0).tolist()))
+            raw+=ar.tobytes()
+        meshes.append(dict(primitives=[dict(attributes=attrs)]))
+    gl=dict(asset=dict(version='2.0',generator='EVOTAP strata'),scene=0,scenes=[dict(nodes=[0,1])],nodes=[dict(mesh=0,name='Outcrop'),dict(mesh=1,name='Fracture')],meshes=meshes,buffers=[dict(byteLength=len(raw))],bufferViews=v,accessors=ac)
     j=json.dumps(gl,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
     (out/f'ore{index:02}.glb').write_bytes(struct.pack('<4s4I4s',b'glTF',2,len(j)+len(raw)+28,len(j),0,b'JSON')[:16]+b'JSON'+j+struct.pack('<I4s',len(raw),b'BIN\0')+raw)
     print(index,len(P)//3)
