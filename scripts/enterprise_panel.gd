@@ -13,6 +13,28 @@ var offset = 0
 var wallet
 var gaps = []
 var opened_level
+var coffee_tag
+var opened_frame = 0
+
+
+func coffee_ready():
+	return not s.coffee_seen and not s.businesses.has("coffee") and s.level >= C.BUSINESS[0][1]
+
+
+func check_view():
+	if Engine.get_process_frames() <= opened_frame:
+		return
+	if (
+		not is_instance_valid(coffee_tag)
+		or not coffee_tag.is_visible_in_tree()
+		or not coffee_ready()
+	):
+		return
+	if focus < 0 and not scroll.get_global_rect().encloses(coffee_tag.get_global_rect()):
+		return
+	s.coffee_seen = true
+	coffee_tag.create_tween().tween_callback(coffee_tag.hide).set_delay(1.5)
+	g.save()
 
 
 func _init(ui):
@@ -77,7 +99,7 @@ func purchase(i, n):
 	u.audio.play(4, s)
 	u.refresh()
 	if not n or n + 1 in [10, 25]:
-		u.open(2)
+		show(focus)
 		u.flash(
 			(
 				title(row)
@@ -111,6 +133,7 @@ func refresh():
 
 
 func render():
+	coffee_tag = null
 	gaps.clear()
 	opened_level = s.level
 	var p = u.popup
@@ -275,6 +298,9 @@ func card(parent, i, y, x = 0):
 	var wrap = u.box(
 		parent, x, y, 839, 224, "eef3f8" if locked else "fff4e0" if not n else "e5f5ec", 27
 	)
+	if i == 0 and coffee_ready():
+		opened_frame = Engine.get_process_frames()
+		coffee_tag = u.box(wrap, 176, 12, 31, 31, "ed355a", 16, 3)
 	var b = u.button(wrap, 4, 10, 205, 205, "ffffff00", inspect.bind(i) if x == 0 else show, 28)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	u.picture(b, "sites/%d-%d" % [i, B.tier(n)], 0, 0, 205, 205)

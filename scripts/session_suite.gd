@@ -13,7 +13,7 @@ var last_second = -1
 
 const Phone = preload("res://scripts/phone_check.gd")
 const City = preload("res://scripts/city_check.gd")
-const SLOT = "user://rc421-latest.json"
+const SLOT = "user://rc422-latest.json"
 const WebStore = preload("res://scripts/storage.gd")
 const WEB_REPORT = "session.latest"
 var report_stored = true
@@ -142,7 +142,7 @@ func rate(samples, key):
 
 
 func summary():
-	var out = "EVOTAP 0.4.2 RC1 / 60 / 5 taps/s (active)\n"
+	var out = "EVOTAP 0.4.2 RC2 / 60 / 5 taps/s (active)\n"
 	for r in reports:
 		var rows = r.rows
 		if rows.is_empty():

@@ -176,16 +176,16 @@ func earn(v):
 	total = total.add(v)
 
 
-func combo():
+func combo(chain = streak):
 	var mult = 1.
 	for k in R.COMBO:
-		if streak >= k:
+		if chain >= k:
 			mult = R.COMBO[k]
 	return (
 		mult
-		* (1.65 if streak >= 200 and state.stage >= 7 else 1.)
-		* (pets.factor("combo") if streak >= 200 else 1.)
-		* (pets.factor("series") if streak >= 50 else 1.)
+		* (1.65 if chain >= 200 and state.stage >= 7 else 1.)
+		* (pets.factor("combo") if chain >= 200 else 1.)
+		* (pets.factor("series") if chain >= 50 else 1.)
 	)
 
 
@@ -444,7 +444,7 @@ func gift():
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview42rc1"
+var PATH = "user://preview42rc2"
 
 
 func save():

@@ -1,77 +1,101 @@
 extends SceneTree
-var m
 
 
+# Regression of every condition which previously created the top clickable tip.
 func _initialize():
 	run.call_deferred()
 
 
 func run():
 	root.size = Vector2i(390, 844)
-	m = load("res://Main.tscn").instantiate()
+	var m = load("res://Main.tscn").instantiate()
 	root.add_child(m)
 	m.set_process(false)
-	var u = m.ui
 	var g = m.game
+	var u = m.ui
 	var s = g.state
 	assert(not g.demo and not s.tips)
-	g.earn(g.N.new(100))
-	assert(g.buy(0))
-	for key in ["quests", "coffee", "egg", "star", "offline", "calendar", "weekly"]:
-		if key == "coffee":
-			s.level = 5
-		if key == "egg":
-			assert(g.adopt())
-		if key == "star":
+	s.tutorial = true
+	s.volume = 0
+	s.taps = 60
+	s.levels[1] = 2
+	s.stage = 3
+	s.level = 15
+	g.money = g.N.new(500)
+	g.save()
+	var stamp = s.last
+	for pass_id in 2:
+		if pass_id == 1:
+			s.pets = [0]
 			s.copies[0] = 2
-		if key == "offline":
-			s.taps = 11
-			assert(g.buy(1))
-		if key == "calendar":
-			s.taps = 60
-		if key == "weekly":
-			s.stage = 2
-		u.next_tip = 0
-		u.suggest()
-		assert(u.unlock_note.get_child(0).get_meta("tip") == key)
-		if key == "coffee":
-			for i in 12:
-				await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_jpg("res://build/coffee412.jpg", .94)
-		for pressed in [true, false]:
-			var ev = InputEventMouseButton.new()
-			ev.button_index = 1
-			ev.position = u.unlock_note.get_global_transform_with_canvas() * Vector2(292, 60)
-			ev.pressed = pressed
-			root.push_input(ev, true)
-		assert(
-			(
-				u.page
-				== {
-					"quests": 5,
-					"coffee": 3,
-					"egg": 1,
-					"star": 1,
-					"offline": 0,
-					"calendar": 5,
-					"weekly": 5
-				}[key]
-			)
-		)
-		if key == "coffee":
-			assert(u.empire.focus == 0)
-		if key == "star":
-			assert(u.tab == 3)
-		if key == "weekly":
-			assert(u.week == 1)
-		u.open(2)
-		for i in 8:
-			await process_frame
-	assert(s.tips.size() == 7)
+			s.tips = ["quests", "veteran"]
+		for i in 12:
+			u.checked_at = -1
+			u.refresh()
+			u.animate(.1)
+		assert(s.last == stamp and not s.coffee_seen and not s.book.hint and not s.cat_notice)
+		assert(s.tips == ([] if not pass_id else ["quests", "veteran"]))
+		for x in [220, 475, 703, 834, 895]:
+			for down in [true, false]:
+				var e = InputEventMouseButton.new()
+				e.position = u.get_global_transform_with_canvas() * Vector2(x, 62)
+				e.button_index = 1
+				e.pressed = down
+				root.push_input(e, true)
+				var touch = InputEventScreenTouch.new()
+				touch.position = e.position
+				touch.pressed = down
+				root.push_input(touch, true)
+			assert(u.page == -1 and s.taps == 60)
+	g.save()
+	var old = m.Game.new()
+	old.restore()
+	assert(old.state.tips == s.tips and not old.state.coffee_seen)
+	u.open(3, 0)
+	assert(u.popup.has_node("CoffeeDot") and not s.coffee_seen)
+	u.open(3, 1)
+	u.open(2)
+	u.animate(.1)
+	assert(not s.coffee_seen)
+	u.empire.show()
+	await process_frame
+	await process_frame
+	u.animate(.1)
+	assert(s.coffee_seen)
 	var copy = m.Game.new()
 	copy.restore()
-	assert(copy.state.tips == s.tips)
-	print("PASS 7 contextual hints, links, persisted flags")
+	assert(copy.state.coffee_seen and copy.state.tips == s.tips)
+	u.open(3, 0)
+	assert(not u.popup.has_node("CoffeeDot"))
+	u.open(2)
+	for i in 5:
+		s.fest = i
+		s.fest_left = 58
+		s.level += 1
+		g.money = g.N.new(99999)
+		u.purchase(0)
+		g.tick(1.)
+		u.refresh()
+		u.animate(.1)
+		var bar = u.festival.get_parent()
+		assert(bar.visible and bar.get_rect() == Rect2(199, 383, 682, 64))
+		assert(s.fest_left == 57 and u.festival.text == g.life.caption(s))
+		assert(not u.notice and bar.get_rect().end.y < u.combo.position.y)
+	u.open(5, 2)
+	var received = g.rewards.calendar()
+	u.reward_view.commit([received])
+	assert(u.notice.get_parent() == u.popup_title.get_parent() and not u.popup_title.visible)
+	var amount = g.money.pack()
+	u.reward_view.commit([received])
+	assert(g.money.pack() == amount and u.notice.text.contains("сохранение"))
+	u.open(2)
+	u.animate(.3)
+	assert(not u.notice and u.festival.get_parent().visible)
+	u.reward_tab(0, 1)
+	assert(u.reward_view.timer.text.contains("пн"))
+	print(
+		"PASS no tip controls, tap and mouse, preserved seen flags, coffee view and reload, 5 events, claim and stale error, Monday UTC"
+	)
 	m.queue_free()
 	await process_frame
 	await process_frame

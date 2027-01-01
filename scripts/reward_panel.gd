@@ -238,7 +238,7 @@ func collect(items):
 				busy = false
 		)
 		JavaScriptBridge.get_interface("navigator").locks.request(
-			"preview42rc1.reward", lock_callback
+			"preview42rc2.reward", lock_callback
 		)
 	else:
 		commit(items)
@@ -247,8 +247,10 @@ func collect(items):
 func commit(items):
 	var received = q.take(items)
 	if received.is_empty():
-		u.flash(t("Обновите страницу и проверьте сохранение", "Reload and check the save"))
 		reload()
+		u.flash(
+			t("Проверьте сохранение и обновите страницу", "Check save and reload the page"), true
+		)
 		return
 	u.audio.play(4, u.state)
 	var msg = summary(
@@ -259,13 +261,11 @@ func commit(items):
 			received.frames.front() if received.frames else 0
 		]
 	)
-	if received.n > 1:
-		msg = t("Получено ", "Claimed ") + str(received.n) + " · " + msg
 	u.checked_at = -1
+	reload()
 	u.flash(
 		msg if received.n == 1 else t("Получено наград · ", "Rewards claimed · ") + str(received.n)
 	)
-	reload()
 	u.refresh()
 
 
@@ -627,7 +627,12 @@ func tick():
 		u.fit(offer_label, prize(q.calendar()), 41)
 	if is_instance_valid(timer):
 		var ends = (int(b.week) + 7 if week else int(b.day) + 1) * 86400
-		u.fit(timer, t("До обновления  ", "Resets in  ") + timestr(ends - n) + "  UTC", 39)
+		var prefix = (
+			t("Обновление в пн · ", "Monday reset · ")
+			if week
+			else t("До обновления  ", "Resets in  ")
+		)
+		u.fit(timer, prefix + timestr(ends - n) + "  UTC", 39)
 	if is_instance_valid(active_label):
 		u.fit(active_label, t("В игре сегодня  ", "Played today  ") + timestr(int(b.active)), 38)
 	for row in rows:

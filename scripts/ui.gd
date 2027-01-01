@@ -40,7 +40,6 @@ var next_fill
 var next_label
 var next_xp
 var shop_lines = []
-var unlock_note
 var pending_views = {}
 var preview_ms = 0.
 var shop_balance
@@ -56,7 +55,6 @@ var dot
 var tutorial
 var empire
 var shown_level
-var notices = []
 var quote_key = []
 var notice_time = 0.
 var mode = 1
@@ -275,6 +273,7 @@ func icon(p, i, x, y, w):
 
 
 func build():
+	clear_feedback()
 	theme = skin
 	selected.clear()
 	for n in get_children():
@@ -295,7 +294,6 @@ func build():
 	dot = box(avatar, 128, 0, 42, 42, "ff384a", 21, 5)
 	shown_level = state.level
 	empire = preload("res://scripts/enterprise_panel.gd").new(self)
-	notice = label(self, "", 202, 385, 676, 69, 42, "ffef99", 10)
 	tutorial = label(self, tr2("Нажми на монету", "Tap the coin"), 203, 0, 674, 85, 56, WHITE, 13)
 
 	var pointer = preload("res://scripts/pointer.gd").new()
@@ -566,17 +564,12 @@ func refresh():
 		ring.pulse = 1.
 		ring.display = 0.
 		shown_level = state.level
-		flash(tr2("Новый уровень! %d · Награда", "Level up! %d · Reward") % state.level)
 		audio.play(4, state)
-	if not state.cat_notice and game.money.cmp(game.N.new(C.COST)) >= 0:
-		state.cat_notice = true
-		flash(tr2("Рыжик ждёт в питомцах!", "Meet Ginger in Pets!"))
 	var q = game.rewards
 	if checked_at != q.now():
 		checked_at = q.now()
 		q.ensure()
 		reward_dot.visible = not q.ready().is_empty()
-		suggest()
 		if page == 5 and is_instance_valid(reward_view):
 			reward_view.tick()
 	badge_level.text = str(state.level)
@@ -616,14 +609,7 @@ func refresh():
 	if page == 3 and tab == 0 and is_instance_valid(growth_readout):
 		refresh_growth()
 	combo.text = (
-		(
-			"×"
-			+ String.num(game.combo(), 8).trim_suffix(".0").replace(".", tr2(",", "."))
-			+ "   •   "
-			+ str(game.streak)
-		)
-		if game.streak >= 10
-		else ""
+		(combo_number(game.combo()) + "   •   " + str(game.streak)) if game.streak >= 10 else ""
 	)
 
 	if page == 1 and tab == 2 and is_instance_valid(panel):
@@ -640,6 +626,8 @@ var meter_goal = 0.
 func animate(dt):
 	if page == 0:
 		check_stock_views()
+	if page == 3 and tab == 1:
+		empire.check_view()
 	var t = Time.get_ticks_msec() * .002
 	ring.update(dt, 1. if state.level == P.CAP else float(state.xp) / P.need(state.level))
 	if tutorial.visible:
@@ -648,20 +636,11 @@ func animate(dt):
 		preview.rotation.y += dt * .68
 		preview.clock += dt
 		preview.pose()
-	notice_time -= dt
-	if notice_time <= 0 and (notice.text != "" or notices):
-		notice.text = ""
-		if notices:
-			move_child(notice, -1)
-			var message = notices.pop_front()
-			notice.add_theme_color_override(
-				"font_color", Color("eeaffe") if message.begins_with("+") else Color("ffef99")
-			)
-			fit(notice, message, 42)
-			notice_time = 1.65
-	notice.position.y = maxf(0, popup.position.y - 78) if page >= 0 and popup else 382
-	notice.modulate.a = clampf(notice_time * 4, 0, 1)
-	festival.get_parent().visible = page < 0 and state.fest >= 0 and notice_time <= 0
+	if notice_time > 0.:
+		notice_time -= dt
+		if notice_time <= 0.:
+			clear_feedback()
+	festival.get_parent().visible = page < 0 and state.fest >= 0
 
 	portal.scale = Vector2.ONE * (1. + .037 * sin(t * 1.6))
 	portal.rotation = .046 * sin(t)
@@ -675,26 +654,52 @@ func purchase(i):
 		audio.play(2, state)
 		world.react(0., true)
 		refresh()
-		if page == 0:
+		if page == 0 and i != 0:
 			flash(tr2("Куплено!", "Purchased!"))
-		else:
-			flash(tr2("Тап улучшен!", "Tap upgraded!"))
 	else:
-		flash(tr2("Недостаточно средств", "Need more coins"))
+		flash(tr2("Недостаточно средств", "Need more coins"), true)
 
 
 var notice
-
-
-func flash(s):
-	if notice.text == s or s in notices or notices.size() >= 5:
-		return
-	notices.append(s)
-
-
 var row_y
 var modal_height
 const MINT = MobileStyle.GREEN
+var feedback_target
+
+
+func clear_feedback():
+	notice_time = 0.
+	if is_instance_valid(notice):
+		notice.hide()
+		notice.queue_free()
+	if is_instance_valid(feedback_target):
+		feedback_target.show()
+	notice = null
+	feedback_target = null
+
+
+# Local, non-interactive feedback lives only as long as its owner.
+func flash(message, failed = false):
+	clear_feedback()
+	if page < 0 and not failed:
+		return
+	feedback_target = popup_title if page >= 0 else upgrade
+	if not is_instance_valid(feedback_target):
+		return
+	var target = feedback_target
+	target.hide()
+	notice = label(
+		target.get_parent(),
+		"",
+		target.position.x,
+		target.position.y,
+		target.size.x,
+		target.size.y,
+		42,
+		WHITE if page < 0 else "a02d35" if failed else "006e59"
+	)
+	fit(notice, message, 43)
+	notice_time = 2.8 if failed else 1.65
 
 
 func row(s, cb = Callable(), c = BLUE):
@@ -729,6 +734,7 @@ func stop_preview():
 
 
 func hide_panel():
+	clear_feedback()
 	offers.clear()
 	stop_preview()
 	var prev = popup
@@ -744,7 +750,6 @@ func hide_panel():
 
 
 func open(i, requested_tab = -1):
-	dismiss_tip()
 	if i == 18 and not game.demo:
 		return
 	if i == 1 and (requested_tab == 10 or (requested_tab < 0 and page == 1 and tab == 10)):
@@ -765,7 +770,7 @@ func open(i, requested_tab = -1):
 		tab = requested_tab
 	elif page != i and not (i == 1 and page == 11):
 		tab = 0
-	notice_time = 0.
+	clear_feedback()
 	var prev_page = page
 	if close_animation and close_animation.is_running():
 		close_animation.kill()
@@ -872,6 +877,8 @@ func open(i, requested_tab = -1):
 				empire.show,
 				BLUE if tab else "617287"
 			)
+			if not tab and empire.coffee_ready():
+				box(popup, 850, 194, 32, 32, "ed355a", 16, 3).name = "CoffeeDot"
 			if tab:
 				empire.render()
 				return
@@ -920,7 +927,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.4.2 RC1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.4.2 RC2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -980,124 +987,8 @@ func open(i, requested_tab = -1):
 var store_scroll
 var sku = []
 
-var next_tip = 0
-
-
-func dismiss_tip():
-	if is_instance_valid(unlock_note):
-		unlock_note.hide()
-		unlock_note.queue_free()
-	unlock_note = null
-
-
-func tip(key, caption, go):
-	state.tips.append(key)
-	next_tip = game.rewards.now() + 35
-	var bar = box(self, 192, 1, 710, 123, "e5effb", 38)
-	unlock_note = bar
-	var label = action(
-		bar,
-		0,
-		0,
-		582,
-		123,
-		caption,
-		func():
-			dismiss_tip()
-			go.call()
-	)
-	label.get_parent().set_meta("tip", key)
-	text_at(button(bar, 583, 0, 127, 123, "e5effb", dismiss_tip, 32), 0, 0, 127, 123, 55, "×")
-	bar.create_tween().tween_callback(bar.queue_free).set_delay(7.)
-	game.save()
-
-
-func suggest():
-	if (
-		game.demo
-		or game.read_only
-		or page >= 0
-		or controller.suite.running
-		or is_instance_valid(unlock_note)
-		or game.rewards.now() < next_tip
-	):
-		return
-	var seen = state.tips
-	if not "star" in seen:
-		for id in state.pets:
-			if game.pets.ready_star(id):
-				tip(
-					"star",
-					C.NAMES[id][int(state.en)] + tr2(" · повысить звезду", " · star up"),
-					upgrade_pet.bind(id)
-				)
-				return
-	if not state.coffee_seen and state.level >= 5 and not state.businesses.has("coffee"):
-		state.coffee_seen = true
-		tip(
-			"coffee",
-			tr2("Кофейня · Рост / Бизнес", "Coffee · Growth / Business"),
-			empire.show.bind(0)
-		)
-		return
-	if (
-		not "egg" in seen
-		and not state.opened
-		and 0 in state.pets
-		and not state.receipt
-		and game.money.cmp(game.N.new(preload("res://scripts/eggs.gd").COST[0])) >= 0
-	):
-		tip(
-			"egg",
-			tr2("Доступно первое яйцо", "Hatch your first egg"),
-			func():
-				pc.egg = 0
-				pc.batch = 0
-				open(1, 2)
-		)
-		return
-	if "veteran" in seen:
-		return
-	if not state.book.hint and state.levels.max() > 0:
-		state.book.hint = true
-		tip("quests", tr2("Задания · в подарке", "Gift · see tasks"), reward_tab.bind(0, 0))
-		return
-	if not "offline" in seen and state.levels[1] and state.taps > 10:
-		tip(
-			"offline",
-			(
-				tr2("Офлайн · %s%% до %s ч", "Offline · %s%% up to %sh")
-				% [String.num(game.pets.offline_rate(), 1), game.benefit("shift").split(" ")[0]]
-			),
-			jump_extra.bind(1)
-		)
-		return
-	if not "calendar" in seen and not state.book.visits and state.taps >= 50:
-		tip(
-			"calendar",
-			tr2("Подарки · без сброса серии", "Gifts · no streak reset"),
-			reward_tab.bind(2)
-		)
-		return
-	if not "weekly" in seen and state.stage >= 2:
-		tip(
-			"weekly", tr2("Новая неделя в пн · UTC", "Week starts Mon · UTC"), reward_tab.bind(0, 1)
-		)
-		return
-	for key in game.U.EXTRA:
-		if (
-			state.level >= game.U.EXTRA[key].at
-			and not key in state.seen_extras
-			and not key in seen
-			and game.extra(key) == 0
-		):
-			tip(key, game.U.EXTRA[key].title[int(state.en)], jump_extra.bind(key))
-			return
-
 
 func jump_extra(key):
-	if is_instance_valid(unlock_note):
-		unlock_note.queue_free()
 	if page != 0:
 		open(0)
 	if page == 0 and key in sku:
@@ -1424,10 +1315,9 @@ func adopt():
 	if game.adopt():
 		world.set_pets(state.active, true)
 		open(2)
-		flash(tr2("Новый питомец · Рыжик!", "New pet · Ginger!"))
 		audio.play(6, state)
 	else:
-		flash(tr2("Недостаточно средств", "Not enough money"))
+		flash(tr2("Недостаточно средств", "Not enough money"), true)
 
 
 func equip_button(p, id, x, y, w):
@@ -1449,7 +1339,7 @@ func equip(id):
 		world.set_pets(state.active)
 		open(1, 0)
 	else:
-		flash(tr2("Нет свободного места", "Team is full"))
+		flash(tr2("Нет свободного места", "Team is full"), true)
 
 
 func select_pet(id):
@@ -1648,7 +1538,7 @@ func single_level(id, expected):
 	if state.pet_levels[id] == expected and game.pets.level_up(id, 1):
 		open(11)
 	else:
-		flash(tr2("Недостаточно средств", "Not enough funds"))
+		flash(tr2("Недостаточно средств", "Not enough funds"), true)
 
 
 func toggle_pin(id):
@@ -1658,6 +1548,37 @@ func toggle_pin(id):
 		state.pinned.append(id)
 	game.save()
 	open(11)
+
+
+func combo_number(n):
+	return "×" + String.num(n, 8).trim_suffix(".0").replace(".", tr2(",", "."))
+
+
+func combo_help():
+	var series = game.pets.factor("series")
+	var top = game.pets.factor("combo")
+	var terms = [tr2("База ", "Base ") + combo_number(game.R.COMBO[200])]
+	if state.stage >= 7:
+		terms.append(tr2("этап ", "stage ") + combo_number(1.65))
+	var hint = box(popup, 44, 1115, 862, 335, "e4f2fb", 26)
+	text_at(
+		hint, 4, 5, 854, 60, 43, tr2("С 5 ₽ серия от 200 нажатий", "From ₽5, a streak of 200+ taps")
+	)
+	text_at(hint, 4, 62, 854, 56, 43, tr2("даёт ×16,5 вместо ×10", "gives ×16.5 instead of ×10"))
+	text_at(hint, 4, 125, 854, 53, 39, "   ·   ".join(terms), "395678")
+	var factors = []
+	if series != 1.:
+		factors.append("50+ " + combo_number(series))
+	if top != 1.:
+		factors.append("200+ " + combo_number(top))
+	var bonus = (
+		tr2("Питомцы  ", "Pets  ") + "   ·   ".join(factors)
+		if factors
+		else tr2("Без бонуса комбо от питомцев", "No pet combo bonus")
+	)
+	text_at(hint, 4, 182, 854, 56, 38, bonus, "395678")
+	var line = tr2("Итог при 200", "Total at 200") + "  " + combo_number(game.combo(200))
+	text_at(hint, 4, 252, 854, 64, 42, line + tr2("   ·   Крит отдельно", "   ·   Crit is separate"), "006e59").name = "ComboTotal"
 
 
 func profile():
@@ -1727,7 +1648,7 @@ func profile():
 			var item = box(
 				popup,
 				44,
-				321 + [0, 1, 5, 6, 7, 8, 11, 12].find(j) * 124,
+				321 + [0, 1, 5, 6, 7, 8, 11, 12].find(j) * 99,
 				862,
 				81,
 				WHITE if j % 2 == 0 else "daedff",
@@ -1746,6 +1667,7 @@ func profile():
 			var value = text_at(item, 442, 0, 420, 81, 42, str(values[j]))
 			if j == 2:
 				stats_money = value
+		combo_help()
 		if legacy:
 			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.3.0", "* Since version 0.3.0"))
 		return
@@ -1908,7 +1830,8 @@ func set_face(id):
 func rename_player(edit):
 	state.nickname = edit.text.strip_edges()
 	game.save()
-	flash(tr2("Имя сохранено", "Name saved"))
+	if page == 8 and edit.is_visible_in_tree():
+		flash(tr2("Имя сохранено", "Name saved"))
 
 
 func collect(level):
@@ -2123,7 +2046,10 @@ func demo_panel():
 		)
 		for i in names.size():
 			row(names[i], controller.business_demo.bind(i))
-		row(tr2("Проверка интерфейса", "Interface check"), controller.interface_demo)
+		row(
+			tr2("Смена купюры по тапу на баланс", "Tap balance to cycle notes"),
+			controller.interface_demo
+		)
 		row(tr2("Назад", "Back"), open.bind(12, 0))
 		return
 	action(popup, 50, row_y, 412, 112, tr2("Новая игра", "Fresh start"), controller.simulate)
@@ -2427,7 +2353,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.4.2 RC1", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.4.2 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
@@ -2462,11 +2388,12 @@ func reward_tab(index, span = -1):
 
 func claim():
 	if game.gift():
+		# Legacy D/E scripts continue on the main screen. Interactive
+		# claims stay inside reward_panel and own their feedback.
 		open(2)
 		audio.play(4, state)
-		flash("+" + game.last_gift.detailed())
 	else:
-		flash(tr2("Уже получено", "Already claimed"))
+		flash(tr2("Уже получено", "Already claimed"), true)
 
 
 func apply_changes():
@@ -2645,12 +2572,6 @@ func suite_panel():
 		tr2("Кадры JSON", "JSON frames"),
 		func(): field.text = JSON.stringify(suite.reports)
 	)
-
-
-func coffee_link():
-	if is_instance_valid(unlock_note):
-		unlock_note.queue_free()
-	empire.show(0)
 
 
 func t_cases():

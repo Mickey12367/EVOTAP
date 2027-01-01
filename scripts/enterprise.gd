@@ -40,8 +40,6 @@ static func normalize(s):
 	s.businesses = clean
 	if not clean.has(s.last_site):
 		s.last_site = clean.keys().back() if clean else ""
-	if s.level >= 5:
-		s.coffee_seen = true
 
 
 static func xp_to(level, target):

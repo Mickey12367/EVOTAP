@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="EVOTAP"
 config/icon="res://assets/icon2.svg"
-config/version="0.4.2-rc1"
+config/version="0.4.2-rc2"
 run/main_scene="res://Main.tscn"
 [display]
 window/size/viewport_width=1080

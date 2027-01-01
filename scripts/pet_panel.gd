@@ -245,7 +245,7 @@ func slot_buy(n):
 	if p.slot(n):
 		go(0)
 	else:
-		u.flash(t("Проверьте уровень и баланс", "Check level and balance"))
+		u.flash(t("Проверьте уровень и баланс", "Check level and balance"), true)
 
 
 func pin(i):
@@ -804,7 +804,7 @@ func train(id):
 	if p.level_up(id, [1, 5, 10, -1][cfg.mode]):
 		go(3)
 	else:
-		u.flash(t("Недостаточно средств", "Not enough funds"))
+		u.flash(t("Недостаточно средств", "Not enough funds"), true)
 
 
 func promote(id):
@@ -813,7 +813,7 @@ func promote(id):
 		u.audio.play(4, s)
 		go(3)
 	else:
-		u.flash(t("Нужны дубликаты", "More copies needed"))
+		u.flash(t("Нужны дубликаты", "More copies needed"), true)
 
 
 func model(k, top, h):
@@ -1081,7 +1081,7 @@ func buy(k, n, rev):
 			u.trace.record("view", (Time.get_ticks_usec() - start) * .001)
 			u.trace.publish()
 	else:
-		u.flash(t("Проверьте баланс и хранилище", "Check balance and storage"))
+		u.flash(t("Проверьте баланс и хранилище", "Check balance and storage"), true)
 
 
 func reveal():

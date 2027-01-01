@@ -464,7 +464,6 @@ func interface_demo():
 				interface_step((game.state.stage - 8) % 7)
 	)
 	interface_step(3)
-	ui.flash(ui.tr2("Нажмите на баланс для смены купюры", "Tap balance to cycle notes"))
 
 
 func interface_step(i):

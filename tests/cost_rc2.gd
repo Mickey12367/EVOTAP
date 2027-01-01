@@ -40,13 +40,13 @@ func run():
 			var sh = Shader.new()
 			sh.code = "shader_type spatial; void fragment(){ ALBEDO=vec3(0.5); }"
 	)
+	m.ui.open(5)
 	bench(
 		"bonus",
 		func(i):
 			m.ui.flash("+343,20 ₽")
 			m.ui.animate(.01)
-			m.ui.notice_time = 0.
-			m.ui.notice.text = ""
+			m.ui.clear_feedback()
 	)
 	bench("audio", func(i): m.audio.play(4, g.state))
 	bench("save", func(i): temp.save(), 30)
