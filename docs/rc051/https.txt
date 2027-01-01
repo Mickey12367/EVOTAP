@@ -1,0 +1,7 @@
+PASS https://mickey12367.github.io/EVOTAP/test-0.5.1-rc1/ demo, quarry touch, first split, pickaxe price threshold, night factory, isolated reload
+Godot loader finished, active canvas: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', 'WebGL 2.0 (OpenGL ES 3.0 Chromium)', False]
+User agent, WebGL 2 and WASM: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', True, True]
+Matched release index.pck 200 application/octet-stream 50280856 4d0ec6601b43569f5d267b106d644f460ba402d4558955aef22698a3bae10617
+Matched release index.wasm 200 application/wasm 39514754 fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0
+Matched release index.js 200 application/javascript 279815 33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba
+Matched release index.html 200 text/html 5438 d59910de2a4d857bd552cc75259333eb8afb628c815697120cfaf9b9c0dec0d6

@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+HITS 1000 SPLITS 144
+before {"cam":1,"mean":27.2174833333333,"nodes":138,"objects":2026.0,"p95":32.355,"static":92668019.0,"vp":1,"worst":56.894}
+round 20 nodes 139 bytes 95294167.0
+round 40 nodes 139 bytes 95294867.0
+round 60 nodes 139 bytes 95295827.0
+round 80 nodes 139 bytes 104747275.0
+round 100 nodes 139 bytes 104748619.0
+checkpoint 100 {"cam":1,"mean":23.3623,"nodes":138,"objects":1990.0,"p95":25.247,"static":104747959.0,"vp":1,"worst":28.211}
+round 120 nodes 139 bytes 104748987.0
+round 140 nodes 139 bytes 104748987.0
+round 160 nodes 139 bytes 104750667.0
+round 180 nodes 139 bytes 104750667.0
+round 200 nodes 139 bytes 104750667.0
+checkpoint 200 {"cam":1,"mean":27.0810833333333,"nodes":138,"objects":1990.0,"p95":31.12,"static":104749855.0,"vp":1,"worst":32.15}
+round 220 nodes 139 bytes 104753187.0
+round 240 nodes 139 bytes 104753187.0
+round 260 nodes 139 bytes 104753187.0
+round 280 nodes 139 bytes 104753187.0
+round 300 nodes 139 bytes 104753187.0
+Switch ms (two frames) median/p95/max [156.146, 190.981, 803.106]
+after {"cam":1,"mean":26.83085,"nodes":138,"objects":1990.0,"p95":28.707,"static":104752375.0,"vp":1,"worst":77.408}
+PASS input and 300 mounts

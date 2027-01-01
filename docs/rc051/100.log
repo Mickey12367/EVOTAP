@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+HITS 1000 SPLITS 144
+before {"cam":1,"mean":25.0576333333333,"nodes":138,"objects":2026.0,"p95":27.611,"static":92663963.0,"vp":1,"worst":28.312}
+round 20 nodes 139
+round 40 nodes 139
+round 60 nodes 139
+round 80 nodes 139
+round 100 nodes 139
+Switch ms (two frames) median/p95/max [161.952, 245.013, 590.597]
+after {"cam":1,"mean":24.1808833333333,"nodes":138,"objects":1990.0,"p95":26.906,"static":104743967.0,"vp":1,"worst":30.833}
+PASS input and 100 mounts

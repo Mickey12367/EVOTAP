@@ -1,0 +1,55 @@
+41-ledger51
+PASS 100 switches, 1000 hits, last hit reload, inactive income, failed save, 14 deposits, two-way reset
+
+41-offline51
+PASS 6 quotes x10, MAX, stale button, no ore before visit, active and inactive offline cap, rollback, reload, no extra damage
+
+41-rebirth50
+PASS v10 migration and backup, write failure, receipts, pending offline, archives, manager, milestones and restart
+PASS 10 paths to max, storage, XP fractions, caps, cash, combo, crit, event and global sum
+PASS independent balances, clock rollback, elapsed cap and single credit
+
+arrival51
+PASS first cinematic skip and entry, 15 fracture meshes under load, immediate hit, 14 HUD transitions, rebirth and no repeat intro
+
+finalGallery51
+PASS views 1042RU
+PASS views 1042EN
+PASS views 1234RU
+PASS views 1234EN
+PASS views 1157RU
+PASS views 1157EN
+PASS views 1362RU
+PASS views 1362EN
+PASS views 3000RU
+PASS views 3000EN
+PASS gallery
+
+trans51
+PASS backup, stay, write failure
+PASS double tap, reload during film, stale tab, one credit, 31 pets
+
+finalImport51
+PASS import RC2 and preserve original
+mining {'breaks': 1, 'damage': 1.600000000000001, 'dent': [-0.17607662081718445, 0.09513550251722336], 'dusk': 0, 'finished': False, 'hits': 13, 'origin': [-0.09155984282493591, 0.049470461308956146], 'time': 7.457066666666666, 'tools': [0, 0, 0, 0, 0, 0]}
+PASS hit during split, upgrade, reload
+PASS round trip
+{'0': 1, '1': 1} 11
+PASS failure, double tap, two tabs, reload, energy once
+
+iso51
+WebGL {'506x1097': 7, '780x1688': 28}
+ISOLATION PASS
+
+smoke51
+Center 74.06042922594646 49.09795032553653
+::notice::PASS http://127.0.0.1:33059/ demo, quarry touch, first split, pickaxe price threshold, night factory, isolated reload
+
+web51
+Write failure rejected
+Claimed once 20819 [2, 0]
+Claimed once 20819 [2, 0]
+Claimed once 20819 [2, 0]
+Claimed once 20819 [2, 0]
+Badge tap.0 persisted
+PASS http://127.0.0.1:39723/ calendar, duplicate and reload

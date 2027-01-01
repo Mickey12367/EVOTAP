@@ -84,7 +84,8 @@ func run():
 	assert(s.mine.hits == 1001)
 	var switches = []
 	await census("before")
-	for i in 100:
+	var count = 300 if "--long" in OS.get_cmdline_user_args() else 100
+	for i in count:
 		var start = Time.get_ticks_usec()
 		m.portal_to(i % 2)
 		await step(2)
@@ -92,10 +93,22 @@ func run():
 		cameras()
 		assert(s.world == i % 2)
 		if i % 20 == 19:
-			print("round ", i + 1, " nodes ", get_node_count())
+			print(
+				"round ",
+				i + 1,
+				" nodes ",
+				get_node_count(),
+				" bytes ",
+				Performance.get_monitor(Performance.MEMORY_STATIC)
+			)
+		if (i + 1) % 100 == 0 and i + 1 < count:
+			await census("checkpoint " + str(i + 1))
 	assert(s.mine.hits == 1001)
 	switches.sort()
-	print("Switch ms (two frames) median/p95/max ", [switches[49], switches[94], switches[99]])
+	print(
+		"Switch ms (two frames) median/p95/max ",
+		[switches[count / 2 - 1], switches[int(count * .95) - 1], switches.back()]
+	)
 	await census("after")
-	print("PASS input and 100 mounts")
+	print("PASS input and ", count, " mounts")
 	quit()
