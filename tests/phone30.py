@@ -1,13 +1,13 @@
 """Verify the Pages path and WebGL buffer with a separate stable save sentinel."""
 import web30 as w
 
-preview = w.site / "test-0.5.0-rc2"
+preview = w.site / "test-0.5.1-rc1"
 preview.mkdir(exist_ok=True)
 for f in w.site.glob("index.*"):
     link = preview / f.name
     if not link.exists():
         link.symlink_to("../" + f.name)
-w.url += "test-0.5.0-rc2/"
+w.url += "test-0.5.1-rc1/"
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     b = w.launch(pw, path, scale=2)
     b.add_init_script("""(() => {
@@ -25,6 +25,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
         if (!localStorage.getItem("preview42rc1.session.latest")) localStorage.setItem("preview42rc1.session.latest","report-untouched");
         if (!localStorage.getItem("preview42rc2.EVOTAP.save.v10")) localStorage.setItem("preview42rc2.EVOTAP.save.v10","rc2-untouched");
         if (!localStorage.getItem("preview50rc1.EVOTAP.save.v11")) localStorage.setItem("preview50rc1.EVOTAP.save.v11","rebirth-rc1");
+        localStorage.setItem("preview50rc2.EVOTAP.save.v11","rc2-untouched");
         window.buffers={};
         const proto=WebGL2RenderingContext.prototype,original=proto.viewport;
         proto.viewport=function(x,y,w,h){
@@ -40,7 +41,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("WebGL", p.evaluate("buffers"))
     assert p.evaluate("localStorage.getItem('EVOTAP.save.v4')") == "sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v5')")
-    assert p.evaluate("JSON.parse(localStorage.getItem('preview50rc2.EVOTAP.save.v11').slice(65)).taps") == 1
+    assert p.evaluate("JSON.parse(localStorage.getItem('preview51rc1.EVOTAP.save.v11').slice(65)).taps") == 1
     assert p.evaluate("localStorage.getItem('preview30rc4.EVOTAP.save.v5')") == "rc4-sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v6')")
     assert p.evaluate("localStorage.getItem('preview30rc5.EVOTAP.save.v6')") == "rc5-sentinel"
@@ -55,6 +56,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     assert p.evaluate("localStorage.getItem('preview42rc1.session.latest')") == "report-untouched"
     assert p.evaluate("localStorage.getItem('preview42rc2.EVOTAP.save.v10')") == "rc2-untouched"
     assert p.evaluate("localStorage.getItem('preview50rc1.EVOTAP.save.v11')") == "rebirth-rc1"
+    assert p.evaluate("localStorage.getItem('preview50rc2.EVOTAP.save.v11')")=="rc2-untouched"
     print("ISOLATION PASS")
     b.close()
 w.server.shutdown()

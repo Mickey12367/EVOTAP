@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 out=Path('build/f')
 out.mkdir(exist_ok=True,parents=True)
-preview=w.site/'test-0.5.0-rc2'
+preview=w.site/'test-0.5.1-rc1'
 preview.mkdir(exist_ok=True)
 for f in w.site.glob('index.*'):
  if not (preview/f.name).exists(): (preview/f.name).symlink_to('../'+f.name)
-w.url+='test-0.5.0-rc2/'
+w.url+='test-0.5.1-rc1/'
 with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
  b=w.launch(pw,path)
  p=w.visit(b)

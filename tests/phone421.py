@@ -28,7 +28,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("I-City returned, isolated Web profile")
     page.reload(timeout=120000)
     w.ready(page)
-    report = page.evaluate("localStorage.getItem('preview50rc2.session.latest')")
+    report = page.evaluate("localStorage.getItem('preview51rc1.session.latest')")
     run = w.json.loads(report)[0]
     assert run['case'] == 'I-City' and run['sent'] == run['credited'] == 300
     assert run['rows'][-1]['activeViews'] == 1

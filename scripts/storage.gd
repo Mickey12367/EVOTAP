@@ -7,7 +7,7 @@ const KEY = "EVOTAP.save.v11"
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview50rc2." + key
+	key = "preview51rc1." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -41,6 +41,8 @@ static func decode(payload, partial = false):
 		return null
 	if d.version < 1 or d.version > V or d.levels.size() != 5:
 		return null
+	if d.get("world", 0) == 1 and (not d.has("mine") or not d.get("worlds", {}).has("0")):
+		return null
 	return d
 
 
@@ -62,10 +64,13 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview50rc2"]
+		or g.PATH not in ["user://evotap", "user://preview51rc1"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
+	if g.state.world == 1:
+		delta.mine = g.state.mine
+		delta.at = Time.get_unix_time_from_system()
 	for k in [
 		"taps",
 		"xp",
@@ -92,9 +97,17 @@ static func recover(d, raw):
 		changes == null
 		or d.version < 3
 		or changes.base != d.get("last", 0.)
-		or changes.taps <= d.taps
+		or (
+			changes.taps <= d.taps
+			and not (
+				d.get("world", 0) == 1 and changes.has("mine") and changes.mine.hits > d.mine.hits
+			)
+		)
 	):
 		return false
+	if changes.has("mine") and d.world == 1:
+		d.mine = changes.mine
+		d.last = maxf(changes.at, d.last)
 	for k in [
 		"money",
 		"total",
@@ -122,16 +135,16 @@ static func save(g):
 		return g.demo
 	g.state.last_limit = g.offline_limit()
 	g.state.last_income = g.passive().pack()
-	g.state.last_eff = g.pets.offline_rate()
+	g.state.last_eff = 25. if g.state.world == 1 else g.pets.offline_rate()
 	g.state.last = Time.get_unix_time_from_system()
 	g.state.money = g.money.pack()
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc2"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
 		var js = (
 			"""(function(){try{
-			const k='preview50rc2.EVOTAP.save.v11';
+			const k='preview51rc1.EVOTAP.save.v11';
 			if ((localStorage.getItem(k)||'').slice(0,64)!==%s)return -1;
 			localStorage.setItem(k,%s);
 			return 1;
@@ -168,7 +181,7 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview50rc2"]:
+	if g.PATH in ["user://evotap", "user://preview51rc1"]:
 		var current = web(KEY)
 		if current:
 			g.stamp = current.left(64)
@@ -194,11 +207,11 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc2"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc2"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
@@ -208,7 +221,7 @@ static func restore(g):
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview50rc2"] and OS.has_feature("web"):
+		if g.PATH in ["user://evotap", "user://preview51rc1"] and OS.has_feature("web"):
 			if not web("EVOTAP.pre-v11"):
 				web("EVOTAP.pre-v11", original)
 			ok = decode(web("EVOTAP.pre-v11")) != null
@@ -277,8 +290,70 @@ static func restore(g):
 	if d.version < 10:
 		g.migrate_bar(g.RC412_GOALS if d.version == 9 else g.LEGACY_GOALS)
 		s.tips = ["veteran"]
+	if s.world == 1:
+		s.mine.tools = s.mine.tools.map(func(n): return int(n))
+		s.mine.hits = int(s.mine.hits)
+		s.mine.breaks = int(s.mine.breaks)
+		g.mine_away(Time.get_unix_time_from_system())
+		return
 	g.rewards.ensure()
 	s.book.frames = s.book.frames.map(func(i): return int(i))
 	g.pets.away(Time.get_unix_time_from_system())
 	if migrating or recovered:
 		g.save()
+
+
+static func legacy():
+	if not OS.has_feature("web"):
+		return null
+	var raw = (
+		JavaScriptBridge
+		. eval(
+			"(()=>{try{return localStorage.getItem('preview50rc2.EVOTAP.save.v11')}catch(e){return null}})()"
+		)
+	)
+	var s = decode(raw)
+	if not s or s.version != 11 or s.world != 0:
+		return null
+	recover(s, JavaScriptBridge.eval("localStorage.getItem('preview50rc2.EVOTAP.save.v11.delta')"))
+	return s
+
+
+static func import_copy(g):
+	if (
+		g.demo
+		or g.read_only
+		or g.state.taps
+		or g.state.rebirths
+		or g.state.pets
+		or g.total.m
+		or g.state.get("imported", false)
+	):
+		return false
+	var data = legacy()
+	if not data:
+		return false
+	data.imported = true
+	var copy = g.get_script().new()
+	copy.state.merge(data, true)
+	copy.Evo.normalize(copy.state)
+	copy.money = copy.N.unpack(data.money)
+	copy.total = copy.N.unpack(data.total)
+	# Reproduce pending city income from the source timestamp exactly once.
+	var now = Time.get_unix_time_from_system()
+	var s = copy.state
+	var duration = clampi(
+		floori(now - maxf(s.last, s.away_until)), 0, maxi(0, s.last_limit - s.away_secs)
+	)
+	if duration >= 30 and s.last_income[0] > 0:
+		s.pending_pay = (
+			copy
+			. N
+			. unpack(s.pending_pay)
+			. add(copy.N.unpack(s.last_income).mul(copy.N.new(duration * s.last_eff * .01)))
+			. pack()
+		)
+		s.away_secs += duration
+		s.away_until = now
+		s.away_rate = s.last_eff
+	return g.Evo.publish(g, s, copy.money, copy.total, true)

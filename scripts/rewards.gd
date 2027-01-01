@@ -419,7 +419,7 @@ func prize(t):
 
 
 func take(items):
-	if items.is_empty() or g.read_only:
+	if s.world != 0 or items.is_empty() or g.read_only:
 		return {}
 	ensure()
 	var actual = {}

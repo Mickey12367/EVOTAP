@@ -1,4 +1,5 @@
 extends RefCounted
+const Mine = preload("res://scripts/mining.gd")
 const Evo = preload("res://scripts/evolution.gd")
 const N = preload("res://scripts/big.gd")
 const R = preload("res://scripts/rules.gd")
@@ -66,6 +67,7 @@ var state = {
 	"global": [1, 0],
 	"world": 0,
 	"worlds": {},
+	"mine": Mine.fresh(),
 	"gift": -1,
 	"volume": 60,
 	"fx": true,
@@ -111,6 +113,8 @@ func critical_power(n = extra("impact")):
 
 
 func offline_limit(n = extra("shift")):
+	if state.world == 1:
+		return U.BASE_LIMIT + int(Evo.value(state, "time"))
 	return U.BASE_LIMIT + int(Evo.value(state, "time")) + n * U.EXTRA.shift.step
 
 
@@ -148,6 +152,8 @@ func boost(levels = state.levels):
 
 
 func tap(levels = state.levels):
+	if state.world == 1:
+		return N.new(Mine.stat(self, 0))
 	return boost(levels).mul(
 		N.new(
 			R.TAP * Evo.factor(state, "tap") * life.bonus[1] * (1 + levels[0]) * pets.factor("tap")
@@ -159,6 +165,8 @@ const B = preload("res://scripts/enterprise.gd")
 
 
 func passive(levels = state.levels):
+	if state.world == 1:
+		return N.new(Mine.stat(self, 1))
 	var raw = (
 		pets.income * team_scale(pets.mods.raw) * life.bonus[2]
 		+ R.AUTO * life.bonus[3] * levels[1] * pets.factor("auto")
@@ -219,6 +227,9 @@ var milestone = false
 
 
 func hit(r = randf()):
+	if state.world == 1:
+		var result = Mine.hit(self, r)
+		return N.new(result[0] + result[1])
 	rewards.ensure()
 	streak += 1
 	idle = 0
@@ -249,6 +260,10 @@ func hit(r = randf()):
 
 
 func tick(dt):
+	if state.world == 1:
+		state.playtime += dt
+		Mine.tick(self, dt)
+		return
 	state.playtime += dt
 	idle += dt
 	if idle > grace():
@@ -280,6 +295,8 @@ func face(stage = state.stage):
 
 
 func final_stage():
+	if state.world == 1:
+		return state.stage == 15 and Mine.ready(self)
 	return state.stage == C.DENOMINATIONS.size()
 
 
@@ -336,6 +353,8 @@ func remaining():
 
 
 func eligible():
+	if state.world != 0:
+		return false
 	return not final_stage() and progress_total().cmp(N.new(C.DENOMINATIONS[state.stage][4])) >= 0
 
 
@@ -348,6 +367,8 @@ func progress():
 
 
 func evolve(expected, skip = false):
+	if state.world != 0:
+		return false
 	if expected != state.stage or not eligible():
 		return false
 	rewards.ensure()
@@ -371,6 +392,8 @@ func spend(cost):
 
 
 func buy(i, mode = 1):
+	if state.world != 0:
+		return false
 	if not U.valid(i) or not mode in U.MODES:
 		return false
 	rewards.ensure()
@@ -388,6 +411,8 @@ func buy(i, mode = 1):
 
 
 func adopt():
+	if state.world != 0:
+		return false
 	rewards.ensure()
 	if state.pets.has(0) or not spend(N.new(C.COST)):
 		return false
@@ -404,6 +429,8 @@ func adopt():
 
 
 func equip(id):
+	if state.world != 0:
+		return false
 	if not state.pets.has(id):
 		return false
 	if state.active.has(id):
@@ -427,6 +454,8 @@ func avatar(id):
 
 
 func claim(level = 0):
+	if state.world != 0:
+		return false
 	var received = false
 	if level == 0:
 		for i in range(2, state.level + 1):
@@ -466,15 +495,17 @@ var last_gift
 
 
 func gift():
+	if state.world != 0:
+		return false
 	rewards.ensure()
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview50rc2"
+var PATH = "user://preview51rc1"
 
 
 func save():
-	Store.save(self)
+	return Store.save(self)
 
 
 func restore():
@@ -482,6 +513,8 @@ func restore():
 
 
 func lifetime():
+	if state.world == 1:
+		return N.unpack(state.archive).add(N.unpack(state.worlds["0"].earned))
 	return N.unpack(state.archive).add(total)
 
 
@@ -489,13 +522,47 @@ func rebirth(token):
 	return Evo.reset(self, token)
 
 
-func transition(index):
-	if index == state.world or not Evo.can_visit(state, index) or not state.worlds.has(str(index)):
+func transition(index, now = Time.get_unix_time_from_system()):
+	if (
+		read_only
+		or index == state.world
+		or not Evo.can_visit(state, index)
+		or state.away_secs
+		or state.receipt
+	):
 		return false
 	var ledger = preload("res://scripts/world_ledger.gd")
-	var now = Time.get_unix_time_from_system()
-	ledger.pause_world(self, now, R.WORLDS[state.world][0])
-	return ledger.resume_world(self, index, now, R.WORLDS[index][0])
+	var tmp = get_script().new(true, true)
+	tmp.state.merge(state.duplicate(true), true)
+	tmp.money = money
+	tmp.total = total
+	tmp.life.refresh(tmp.state)
+	tmp.pets.refresh()
+	var dest = R.WORLDS[index][0]
+	if not tmp.state.worlds.has(str(index)):
+		if index != 1:
+			return false
+		ledger.first(tmp, now, dest)
+	ledger.pause_world(tmp, now, R.WORLDS[state.world][0])
+	if not ledger.resume_world(tmp, index, now, dest):
+		return false
+	if not Evo.publish(self, tmp.state, tmp.money, tmp.total, true):
+		return false
+	if index == 0:
+		rewards.ensure()
+	return true
+
+
+func mine_away(now):
+	if demo or state.world != 1 or not state.has("last"):
+		return
+	var duration = clampf(now - maxf(state.last, state.away_until), 0, state.last_limit)
+	if duration <= 0:
+		return
+	earn(N.unpack(state.last_income).mul(N.new(duration * state.last_eff * .01)))
+	state.away_until = now
+	state.last = now
+	save()
 
 
 # Project the next level without mutating inventory, currency or save data.

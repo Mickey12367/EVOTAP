@@ -19,7 +19,7 @@ const ITEMS = {
 	"chain": ["Усиленное комбо", "Combo boost", 10, 3., 4, 3]
 }
 # Future releases can register a scene without changing earned unlocks.
-const SCENES = {"0": "res://Main.tscn"}
+const SCENES = {"0": "res://Main.tscn", "1": "res://Quarry.tscn"}
 
 
 static func unlocked(s, id):
@@ -128,9 +128,23 @@ static func buy(g, id, expected, token):
 
 static func reset(g, token):
 	var s = g.state
-	if g.read_only or s.world != 0 or not g.final_stage() or token != run_id(s) or s.away_secs > 0:
+	if (
+		g.read_only
+		or s.world not in [0, 1]
+		or not g.final_stage()
+		or token != run_id(s)
+		or s.away_secs > 0
+	):
 		return false
 	var data = s.duplicate(true)
+	if s.world == 1:
+		data.cycles["1"] = int(s.cycles.get("1", 0)) + 1
+		normalize(data)
+		data.energy += grant(data.rebirths)
+		data.mine = g.Mine.fresh()
+		data.stage = 1
+		data.away_until = Time.get_unix_time_from_system()
+		return publish(g, data, N.new(), N.new(), true)
 	var stats = g.rewards.stats()
 	for key in ["stage", "build", "sites"]:
 		data.records[key] = stats[key]

@@ -7,7 +7,7 @@ import web30 as w
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     ctx = w.launch(pw, path)
     fixture = json.dumps(Path("tests/legacy50.save").read_text().strip())
-    ctx.add_init_script('if(!localStorage.getItem("preview50rc2.EVOTAP.save.v10")) localStorage.setItem("preview50rc2.EVOTAP.save.v10",'+fixture+');')
+    ctx.add_init_script('if(!localStorage.getItem("preview51rc1.EVOTAP.save.v10")) localStorage.setItem("preview51rc1.EVOTAP.save.v10",'+fixture+');')
     p = w.visit(ctx)
 
     def tap(x, y, name):

@@ -97,7 +97,7 @@ func _initialize():
 		)
 	)
 	assert(g.daily_reward().cmp(N.new(100)) < 0)
-	assert(E.unlocked(s, 1) and not E.can_visit(s, 1) and not g.transition(1))
+	assert(E.unlocked(s, 1) and E.can_visit(s, 1))
 	assert(E.can_visit(s, 1, {"1": "res://Main.tscn"}))
 	var h = G.new()
 	h.PATH = path

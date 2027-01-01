@@ -4,7 +4,7 @@ import json
 import web30 as w
 
 orig = Path("tests/legacy50.save").read_text().strip()
-key = "preview50rc2.EVOTAP.save.v11"
+key = "preview51rc1.EVOTAP.save.v11"
 
 
 def open_dialog(p, name):
@@ -23,9 +23,9 @@ def verify(p):
 
 with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     ctx = w.launch(pw,path)
-    ctx.add_init_script('if(!localStorage.getItem("preview50rc2.EVOTAP.save.v10")) localStorage.setItem("preview50rc2.EVOTAP.save.v10",'+json.dumps(orig)+');')
+    ctx.add_init_script('if(!localStorage.getItem("preview51rc1.EVOTAP.save.v10")) localStorage.setItem("preview51rc1.EVOTAP.save.v10",'+json.dumps(orig)+');')
     p = w.visit(ctx)
-    assert p.evaluate("localStorage['preview50rc2.EVOTAP.pre-v11']") == orig
+    assert p.evaluate("localStorage['preview51rc1.EVOTAP.pre-v11']") == orig
     assert w.saved(p)["stage"] == 15
     open_dialog(p, "v10confirm")
     p.touchscreen.tap(195,659)
