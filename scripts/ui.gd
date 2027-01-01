@@ -68,7 +68,7 @@ var pet_cost
 var preview
 var portrait
 var diagnostics
-var stats_money
+var current_streak
 var controller
 const C = preload("res://scripts/catalog.gd")
 const P = preload("res://scripts/progression.gd")
@@ -444,7 +444,7 @@ func layout_amount(left, right):
 		balance.size.x = 2 * half
 		balance_sizes.clear()
 		balance.text = ""
-		display_amount(game.money.fmt())
+		display_amount(game.money.fmt(state.en))
 
 
 func display_amount(value):
@@ -589,18 +589,18 @@ func refresh():
 	pet_dot.visible = game.pets.notice()
 	ring.frame = state.frame
 	tutorial.visible = not state.tutorial and page < 0
-	if is_instance_valid(stats_money):
-		fit(stats_money, game.money.fmt(), 42)
+	if page == 8 and tab == 1 and is_instance_valid(current_streak):
+		fit(current_streak, combo_number(game.combo()), 41)
 	if is_instance_valid(pet_cost):
 		update_cost()
 
-	display_amount(game.money.fmt())
+	display_amount(game.money.fmt(state.en))
 	if state.fest >= 0:
 		fit(festival, game.life.caption(state), 36)
-	fit(tap, "+" + game.live_tap().fmt() + tr2(" за тап", " / tap"), 43)
-	fit(rate, "+" + game.live_passive().fmt() + tr2("/с", "/s"), 43)
+	fit(tap, "+" + game.live_tap().fmt(state.en) + tr2(" за тап", " / tap"), 43)
+	fit(rate, "+" + game.live_passive().fmt(state.en) + tr2("/с", "/s"), 43)
 	var cost = game.price(0)
-	fit(upgrade, tr2("Улучшить тап   ", "Upgrade tap   ") + cost.fmt(), 66)
+	fit(upgrade, tr2("Улучшить тап   ", "Upgrade tap   ") + cost.fmt(state.en), 66)
 	availability(upgrade.get_parent(), game.money.cmp(cost) >= 0, 64)
 	for entry in offers:
 		if is_instance_valid(entry[0]):
@@ -630,7 +630,7 @@ func refresh():
 		refresh_shop()
 	if page == 6 and is_instance_valid(map_title):
 		map_title.text = world_percent()
-		fit(map_rate, "+" + game.live_passive().fmt() + tr2("/с", "/s"), 39)
+		fit(map_rate, "+" + game.live_passive().fmt(state.en) + tr2("/с", "/s"), 39)
 
 
 var meter_goal = 0.
@@ -916,21 +916,36 @@ func open(i, requested_tab = -1):
 				game.current()[6 + int(state.en)],
 				57
 			)
-			row_y = 566
-			row(game.face() + "   ·   " + tr2("Доход ×", "Income ×") + str(game.current()[5]))
-			growth_readout = row("").get_child(0)
-			growth_target = row("").get_child(0)
+			growth_readout = text_at(popup, 50, 544, 850, 74, 47, "")
+			growth_target = text_at(popup, 50, 618, 850, 70, 43, "")
+			var lane = box(popup, 72, 704, 806, 20, "dce4ef", 10)
+			growth_fill = clipped_fill(lane, 0, 0, 806, 20, MINT)
+			growth_left = text_at(popup, 50, 737, 850, 76, 40, "", "48618a")
+			var pair = values_line(popup, 54, 828, 842, 96, 44, BLUE, true)
+			var current = (
+				tr2("Множитель этапа ", "Stage multiplier ") + combo_number(game.current()[5])
+			)
+			pair.display(
+				current, "" if game.final_stage() else combo_number(C.DENOMINATIONS[state.stage][5])
+			)
+			row_y = 974
 			if not game.final_stage():
-				var next = C.DENOMINATIONS[state.stage]
 				evolve_button = row(
-					(
-						tr2("Эволюция до ", "Evolve to ")
-						+ game.face(state.stage + 1)
-						+ "   ·   ×"
-						+ str(next[5])
-					),
+					tr2("Перейти к ", "Advance to ") + game.face(state.stage + 1),
 					controller.advance.bind(state.stage, false),
 					MINT
+				)
+				var ratio = float(C.DENOMINATIONS[state.stage][5]) / game.current()[5]
+				var delta = game.N.decimal((ratio - 1.) * 100, 2, state.en)
+				growth_change = text_at(
+					popup,
+					54,
+					1106,
+					842,
+					101,
+					39,
+					tr2("Базовый доход за тап +", "Base tap income +") + delta + "%",
+					"46617c"
 				)
 				skip_button = row(
 					tr2("Все этапы без анимации", "All available · skip animations"),
@@ -953,7 +968,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.5.0 RC1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.5.0 RC2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -1111,8 +1126,7 @@ func append_stock():
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var lvl = label(card, "", 174, 72, 413, 49, 34, "536883")
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var stats = label(card, "", 174, 119, 425, 66, 34, "194581")
-		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var stats = values_line(card, 164, 119, 422, 66, 38, "194581")
 		var buy = button(card, 596, 29, 245, 133, MINT, purchase.bind(j), 36, 0, 8)
 		buy.mouse_filter = MOUSE_FILTER_PASS
 		var verb = label(buy, tr2("Купить", "Buy"), 0, 5, 245, 54, 36, WHITE, 5)
@@ -1162,7 +1176,7 @@ func refresh_shop():
 		next_upgrade()
 	if changed:
 		append_stock()
-	fit(shop_balance, tr2("Баланс    ", "Balance    ") + game.money.fmt(), 52)
+	fit(shop_balance, tr2("Баланс    ", "Balance    ") + game.money.fmt(state.en), 52)
 	for pos in shop_lines.size():
 		var line = shop_lines[pos]
 		var i = sku[pos]
@@ -1182,11 +1196,23 @@ func refresh_shop():
 		)
 		if str(i) == "jubilee":
 			unit = tr2(" / 100", " / 100")
-		fit(line[1], effect + (" » " + game.benefit(i, q.n) if q.n else "") + unit, 38)
+		if q.n:
+			line[1].display(effect, game.benefit(i, q.n) + unit)
+		else:
+			line[1].display(effect + unit)
 		availability(line[2], q.ok, 36)
 		line[5].visible = not capped
 		line[3].position.y = 30 if capped else 53
-		fit(line[3], tr2("Макс.", "Max.") if capped else q.cost.fmt() if q.n else "—", 43)
+		fit(line[3], tr2("Макс.", "Max.") if capped else q.cost.fmt(state.en) if q.n else "—", 43)
+
+
+func values_line(parent, x, y, w, h, font_size, tint, centered = false):
+	var pair = place(parent, preload("res://scripts/value_pair.gd").new(), x, y, w, h)
+	pair.font = skin.heading if font_size >= 49 else F
+	pair.tint = Color(tint)
+	pair.font_size = font_size
+	pair.centered = centered
+	return pair
 
 
 func text_at(p, x, y, w, h, sz, s, col = INK):
@@ -1583,7 +1609,7 @@ func toggle_pin(id):
 
 
 func combo_number(n):
-	return "×" + String.num(n, 8).trim_suffix(".0").replace(".", tr2(",", "."))
+	return "×" + game.N.decimal(n, 8, state.en)
 
 
 func combo_help():
@@ -1623,45 +1649,35 @@ func profile():
 		)
 	if tab == 1:
 		var legacy = state.legacy_taps > 0
-		var unit = tr2("/с", "/s")
-		var names = tr2(
+		var labels = tr2(
 			[
 				"Нажатия",
 				"Всего заработано",
-				"Баланс",
-				"За нажатие",
-				"Пассивно",
 				"Критические",
 				"Лучшее комбо",
 				"В игре",
 				"Питомцы",
-				"Бизнес",
-				"Перерождения",
 				"Мир",
-				"Номинал"
+				"Перерождения",
+				"Этап %d из 15" % state.stage,
+				"Текущая серия"
 			],
 			[
 				"Taps",
 				"Earned",
-				"Balance",
-				"Per tap",
-				"Passive",
 				"Critical hits",
 				"Top combo",
 				"Play time",
 				"Pets",
-				"Businesses",
-				"Rebirths",
 				"World",
-				"Currency"
+				"Rebirths",
+				"Stage %d of 15" % state.stage,
+				"Current streak"
 			]
 		)
-		var values = [
+		var vals = [
 			state.taps,
-			game.lifetime().fmt(),
-			game.money.fmt(),
-			game.tap().fmt(),
-			game.passive().fmt() + unit,
+			game.lifetime().fmt(state.en),
 			state.crits,
 			state.peak,
 			(
@@ -1673,34 +1689,35 @@ func profile():
 				]
 			),
 			state.pets.size(),
-			state.businesses.size(),
-			state.rebirths,
 			tr2("Империя денег", "Money Empire"),
-			game.face() + "  ·  %d/15" % state.stage
+			"%d  ·  " % state.rebirths + combo_number(game.Evo.multiplier(state.rebirths)),
+			game.face() + "  ·  " + combo_number(game.current()[5]),
+			combo_number(game.combo())
 		]
-		for j in [0, 1, 5, 6, 7, 8, 11, 12]:
-			var item = box(
-				popup,
-				44,
-				321 + [0, 1, 5, 6, 7, 8, 11, 12].find(j) * 99,
-				862,
-				81,
-				WHITE if j % 2 == 0 else "daedff",
-				32
-			)
+		for j in labels.size():
+			var item = box(popup, 44, 316 + j * 79, 862, 74, WHITE if j % 2 == 0 else "e5effb", 23)
 			text_at(
 				item,
 				0,
 				0,
 				438,
-				81,
-				40,
-				names[j] + (" *" if legacy and j in [5, 6, 7] else ""),
+				74,
+				39,
+				labels[j] + (" *" if legacy and j in [2, 3, 4] else ""),
 				"48618a"
 			)
-			var value = text_at(item, 442, 0, 420, 81, 42, str(values[j]))
-			if j == 2:
-				stats_money = value
+			var value = text_at(
+				item,
+				442,
+				0,
+				420,
+				74,
+				41,
+				str(vals[j]),
+				"5131a6" if j == 7 else BLUE if j == 8 else "006e59" if j == 9 else INK
+			)
+			if j == 9:
+				current_streak = value
 		combo_help()
 		if legacy:
 			text_at(popup, 35, 1461, 880, 57, 30, tr2("* С версии 0.3.0", "* Since version 0.3.0"))
@@ -1797,7 +1814,7 @@ func profile():
 			261,
 			64,
 			47,
-			[game.lifetime().fmt(), str(state.peak), "%d / 31" % state.pets.size()][j]
+			[game.lifetime().fmt(state.en), str(state.peak), "%d / 31" % state.pets.size()][j]
 		)
 	var city = box(popup, 49, 1073, 849, 141, "e4edf5", 32)
 	city.clip_children = CLIP_CHILDREN_ONLY
@@ -2192,34 +2209,60 @@ func demo_team(ids):
 
 var growth_readout
 var growth_target
+var growth_fill
+var growth_left
 var evolve_button
 var skip_button
+var growth_change
 
 
 func stage_percent(progress):
 	if progress > 0 and progress < .01:
 		var percent = floori(progress * 10000 + 1e-8) * .01
-		return String.num(percent, 2).trim_suffix(".0").replace(".", tr2(",", ".")) + "%"
-	return str(floori(progress * 100 + 1e-8)) + "%"
+		return (
+			(game.N.decimal(percent, 2, state.en) if percent > 0 else tr2("<0,01", "<0.01")) + "%"
+		)
+	return str(mini(99, floori(progress * 100 + 1e-8)) if progress < 1. else 100) + "%"
 
 
 func refresh_growth():
-	fit(growth_readout, world_percent() + "   ·   " + stage_percent(game.progress()), 42)
-	if game.final_stage():
-		fit(growth_target, tr2("Денежный мир пройден", "Money world complete"), 46)
-		return
-	var next = C.DENOMINATIONS[state.stage]
-	fit(
-		growth_target,
-		next[6 + int(state.en)] + "   ·   " + tr2("Осталось ", "Left ") + game.remaining().fmt(),
-		41
+	var pct = game.R.world_percent(state.stage, game.progress())
+	var progress = tr2("Мир пройден на %d%%", "World %d%% complete") % pct
+	fit(growth_readout, game.face() + "   ·   " + progress, 47)
+	var stage_name = tr2("Этап %d из 15", "Stage %d of 15") % state.stage
+	var ready = game.eligible()
+	var portion = game.progress()
+	growth_fill.size.x = 806 * portion
+	growth_fill.visible = portion > 0
+	var status_text = (
+		tr2("готов к переходу", "ready to advance") if ready else stage_percent(portion)
 	)
+	if game.final_stage():
+		status_text = tr2("завершён", "complete")
+	fit(growth_target, stage_name + "  ·  " + status_text, 43)
+	growth_target.add_theme_color_override(
+		"font_color", Color("057358" if ready or game.final_stage() else INK)
+	)
+	if game.final_stage():
+		fit(growth_left, tr2("Денежный мир пройден", "Money world complete"), 40)
+		return
+	var detail = tr2("Дальше · ", "Next · ") + C.DENOMINATIONS[state.stage][6 + int(state.en)]
+	if not ready:
+		var remaining = game.remaining()
+		var amount = (
+			remaining.fmt(state.en)
+			if remaining.cmp(game.N.new(.01)) >= 0
+			else tr2("<0,01 ₽", "<0.01 ₽")
+		)
+		detail += tr2("  ·  Осталось ", "  ·  Left ") + amount
+	fit(growth_left, detail, 40)
 	availability(evolve_button, game.eligible(), 42)
 	evolve_button.mouse_filter = MOUSE_FILTER_STOP if game.eligible() else MOUSE_FILTER_IGNORE
 	skip_button.visible = (
 		state.stage < 14
 		and game.progress_total().cmp(game.N.new(C.DENOMINATIONS[state.stage + 1][4])) >= 0
 	)
+	growth_change.visible = not skip_button.visible
 
 
 func world_percent():
@@ -2367,7 +2410,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.5.0 RC1", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.5.0 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
@@ -2651,7 +2694,7 @@ func transact(commit):
 				commit.call()
 	)
 	JavaScriptBridge.get_interface("navigator").locks.request(
-		"preview50rc1.reward", transaction_lock
+		"preview50rc2.reward", transaction_lock
 	)
 
 

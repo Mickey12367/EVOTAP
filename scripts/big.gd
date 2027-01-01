@@ -55,7 +55,11 @@ static func unpack(v):
 	return BigNumber.new(v[0], int(v[1]))
 
 
-func fmt():
+static func decimal(value, places, en):
+	return String.num(value, places).trim_suffix(".0").replace(".", "." if en else ",")
+
+
+func fmt(en = false):
 	var p = maxi(0, e)
 	var x = roundf(m * pow(1000, e - p) * 100) / 100
 	if x == 0:
@@ -71,7 +75,7 @@ func fmt():
 		while n >= 0:
 			s = String.chr(65 + n % 26) + s
 			n = floori(n / 26.) - 1
-	return String.num(x, 2).trim_suffix(".0").replace(".", ",") + s + " ₽"
+	return decimal(x, 2, en) + s + " ₽"
 
 
 func detailed():

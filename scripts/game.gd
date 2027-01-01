@@ -470,7 +470,7 @@ func gift():
 	return not rewards.take([rewards.calendar()]).is_empty()
 
 
-var PATH = "user://preview50rc1"
+var PATH = "user://preview50rc2"
 
 
 func save():
@@ -519,9 +519,9 @@ func benefit(i, increment = 0):
 	levels[i] += increment
 	match i:
 		0:
-			return tap(levels).fmt()
+			return tap(levels).fmt(state.en)
 		1:
-			return passive(levels).fmt()
+			return passive(levels).fmt(state.en)
 		3:
 			return (
 				String.num(100 * crit_chance(levels), 1).trim_suffix(".0").replace(
@@ -530,12 +530,7 @@ func benefit(i, increment = 0):
 				+ "%"
 			)
 		_:
-			return (
-				"×"
-				+ String.num((1 + R.BOOST * levels[4]) * current()[5], 2).trim_suffix(".0").replace(
-					".", ","
-				)
-			)
+			return "×" + N.decimal((1 + R.BOOST * levels[4]) * current()[5], 2, state.en)
 
 
 func crit_chance(levels):

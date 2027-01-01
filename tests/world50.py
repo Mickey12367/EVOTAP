@@ -15,7 +15,7 @@ with w.sync_playwright() as pw:
         if prefix == "after":
             # Use a second, high-quality test save to enable the moving fog.
             p.evaluate("""async () => {
-                let key='preview50rc1.EVOTAP.save.v11', d=JSON.parse(localStorage[key].slice(65));
+                let key='preview50rc2.EVOTAP.save.v11', d=JSON.parse(localStorage[key].slice(65));
                 d.quality=2;
                 let raw=JSON.stringify(d), sha=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
                 localStorage[key]=Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,'0')).join('')+'\\n'+raw;
