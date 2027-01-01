@@ -100,7 +100,7 @@ func title(i):
 			"С возвращением!",
 			"Мой образ",
 			"Мир питомцев",
-			"Эволюция",
+			"Энергия",
 			"Перерождение",
 			"Демо · Эволюция"
 		],
@@ -124,7 +124,7 @@ func title(i):
 			"Welcome back!",
 			"Appearance",
 			"Pet World",
-			"Evolution",
+			"Energy",
 			"Rebirth",
 			"Demo · Evolution"
 		]

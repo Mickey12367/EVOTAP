@@ -16,7 +16,7 @@ static func art(u, parent, x, y, second, opened):
 		(
 			preload("res://assets/epoch.svg")
 			if second
-			else load("res://assets/" + ("square" if u.world.rich else "yard") + ".png")
+			else load("res://assets/" + ("square" if u.state.stage >= 7 else "yard") + ".png")
 		)
 	)
 	mat.set_shader_parameter("reveal", float(opened))
@@ -63,7 +63,7 @@ static func card(u, body, y, second, opened):
 			282,
 			62,
 			39,
-			"+" + u.game.live_passive().fmt() + u.tr2("/с", "/s"),
+			"+" + u.game.live_passive().fmt(u.state.en) + u.tr2("/с", "/s"),
 			"7affd3"
 		)
 		return
@@ -113,21 +113,22 @@ static func scroll(u, y, h):
 
 static func build(u):
 	var wallet = u.button(u.popup, 54, 187, 842, 130, "ece6ff", u.open.bind(19), 34)
+	u.text_at(wallet, 4, 5, 346, 56, 38, u.tr2("Перерождение", "Rebirth"), "483977")
 	u.text_at(
 		wallet,
-		16,
-		6,
-		226,
-		118,
-		54,
-		u.combo_number(
-			u.game.N.unpack(u.state.global).m * pow(1000, u.game.N.unpack(u.state.global).e)
-		),
+		4,
+		57,
+		346,
+		66,
+		50,
+		u.combo_number(u.game.Evo.multiplier(u.state.rebirths)),
 		"543aba"
 	)
-	gem(u, wallet, 257, 17, 93)
-	u.text_at(wallet, 356, 6, 135, 118, 47, str(int(u.state.get("energy", 0))), "4b248c")
-	u.text_at(wallet, 489, 6, 346, 118, 46, u.tr2("Эволюция  ›", "Evolution  ›"), "472897")
+	u.box(wallet, 350, 24, 3, 82, "cec3f4", 1)
+	gem(u, wallet, 369, 27, 73)
+	u.text_at(wallet, 439, 4, 108, 122, 45, str(int(u.state.energy)), "452788")
+	var entry = u.box(wallet, 551, 12, 279, 106, "593fac", 27)
+	u.text_at(entry, 0, 0, 279, 106, 38, u.tr2("Улучшения", "Upgrades"), "ffffff")
 	var body = scroll(u, 328, u.popup.size.y - 358)
 	body.custom_minimum_size = Vector2(894, 1088)
 	card(u, body, 14, false, false)

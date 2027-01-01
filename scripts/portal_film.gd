@@ -23,6 +23,7 @@ var caption
 var footer
 var rebuilt = false
 var first = true
+var finished = false
 var progress = 0.
 var view_start = 10.
 
@@ -92,7 +93,7 @@ func begin(controller):
 		"e8d7ff"
 	)
 	treasure = u.place(panel, Control.new(), 50, 662, 980, 388)
-	u.text_at(treasure, 0, 0, 980, 75, 47, u.tr2("Общий множитель", "Global multiplier"), "d0c4ff")
+	u.text_at(treasure, 0, 0, 980, 75, 47, u.tr2("Бонус перерождений", "Rebirth bonus"), "d0c4ff")
 	u.text_at(treasure, 0, 70, 980, 157, 127, u.combo_number(E.multiplier(s.rebirths)), "ffdf88")
 	Atlas.gem(u, treasure, 169, 244, 125)
 	u.text_at(
@@ -107,7 +108,19 @@ func begin(controller):
 	)
 	next = (
 		u
-		. action(panel, 128, 1122, 824, 152, u.tr2("Начать заново", "Start again"), finish, u.MINT)
+		. action(
+			panel,
+			128,
+			1122,
+			824,
+			152,
+			(
+				u.tr2("Продолжить с ", "Continue with ")
+				+ (u.tr2("1 копейки", "1 kopek") if s.stage == 1 else u.game.face())
+			),
+			finish,
+			u.MINT
+		)
 		. get_parent()
 	)
 	footer = u.text_at(
@@ -117,7 +130,7 @@ func begin(controller):
 		890,
 		69,
 		40,
-		u.tr2("Империя денег · 1 копейка", "Money Empire · 1 kopek"),
+		u.tr2("Империя денег · баланс ", "Money Empire · balance ") + u.game.money.fmt(s.en),
 		"dcd6ff"
 	)
 	skip = (
@@ -216,8 +229,9 @@ func complete():
 
 
 func finish():
-	if not rebuilt or progress < 1:
+	if finished or not rebuilt or progress < 1:
 		return
+	finished = true
 	m.cinematic = null
 	m.world.show()
 	m.world.set_process(true)

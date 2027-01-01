@@ -12,10 +12,10 @@ static func amount(u, n):
 
 static func value(u, id, n):
 	var v = E.ITEMS[id][3] * n
-	var number = String.num(v, 2).trim_suffix(".0").replace(".", u.tr2(",", "."))
+	var number = u.game.N.decimal(v, 2, u.state.en)
 	match id:
 		"start":
-			return u.game.N.new(E.BASE * v).fmt()
+			return u.game.N.new(E.BASE * v).fmt(u.state.en)
 		"time":
 			return (
 				(
@@ -33,96 +33,173 @@ static func value(u, id, n):
 	return "+" + number + "%"
 
 
+const HELP = {
+	"tap":
+	[
+		"Доход за тап",
+		"Per tap",
+		"Увеличивает доход каждого ручного нажатия.",
+		"Increases the income from each manual tap."
+	],
+	"rate":
+	[
+		"Пассивный доход",
+		"Passive income",
+		"Усиливает доход питомцев, автокликера и предприятий.",
+		"Boosts income from pets, auto tap and businesses."
+	],
+	"crit":
+	[
+		"Шанс крита · проц. пункты",
+		"Crit chance · points",
+		"Каждый уровень добавляет 0,5 процентного пункта. Например, шанс 2% станет 2,5%. Общий предел — 99%.",
+		"Adds 0.5 percentage points per level. A 2% chance becomes 2.5%. Total chance is capped at 99%."
+	],
+	"luck":
+	[
+		"Вес редких исходов",
+		"Rare outcome weight",
+		"Увеличивает относительный вес редких и более ценных питомцев. Сумма шансов остаётся 100%. Нулевые шансы не меняются. Точные значения видны у каждого яйца.",
+		"Increases the relative weight of rare and higher tiers. Odds are normalized to 100%. Zero chances stay zero. See each egg for exact odds."
+	],
+	"time":
+	[
+		"Лимит офлайна",
+		"Offline limit",
+		"Добавляет 30 минут за уровень. Здесь указан общий лимит с учётом «Долгой смены».",
+		"Adds 30 minutes per level. The total shown includes Long shift."
+	],
+	"site":
+	[
+		"Доход предприятий",
+		"Business income",
+		"Повышает доход открытых предприятий во всех следующих забегах и в текущем.",
+		"Increases the income of operating businesses in this run and future runs."
+	],
+	"start":
+	[
+		"При следующем перерождении",
+		"At the next rebirth",
+		"Каждый уровень добавляет 0,50 ₽ к стартовому балансу при следующем и каждом дальнейшем перерождении. Текущий баланс не изменится.",
+		"Adds ₽0.50 per level to the starting wallet at your next and all later rebirths. Your current wallet stays unchanged."
+	],
+	"xp":
+	[
+		"Опыт игрока",
+		"Player XP",
+		"Повышает получаемый опыт. Дробные части опыта накапливаются.",
+		"Boosts player XP. Fractional points carry over."
+	],
+	"cost":
+	[
+		"Цены магазина",
+		"Shop prices",
+		"Снижает стоимость обычных улучшений в магазине. Минимальная цена — 1 копейка.",
+		"Reduces regular shop prices. The minimum price is 1 kopek."
+	],
+	"chain":
+	[
+		"Активная серия",
+		"Active streak",
+		"Усиливает множитель активной серии. Без серии множитель остаётся ×1.",
+		"Boosts the active streak multiplier. Without a streak it stays at ×1."
+	]
+}
+
+
 static func shop(u, offset = 0):
 	var s = u.state
 	var header = u.box(u.popup, 54, 190, 842, 134, "eee8ff", 34)
-	Atlas.gem(u, header, 26, 13, 108)
-	u.text_at(header, 140, 14, 340, 56, 39, u.tr2("Энергия эволюции", "Evolution energy"), PURPLE)
-	u.text_at(header, 144, 65, 338, 59, 48, str(int(s.energy)), INK)
-	u.text_at(
-		header, 493, 23, 321, 89, 51, u.tr2("Доход ", "Income ") + amount(u, s.rebirths), PURPLE
-	)
+	Atlas.gem(u, header, 25, 16, 102)
+	u.text_at(header, 128, 10, 241, 53, 38, u.tr2("Кристаллы", "Crystals"), PURPLE)
+	var balance = u.label(header, "", 128, 60, 241, 62, 47, INK)
+	u.box(header, 386, 21, 3, 92, "cfc6f2", 1)
+	u.text_at(header, 393, 9, 443, 55, 38, u.tr2("Бонус перерождений", "Rebirth bonus"), PURPLE)
+	u.text_at(header, 393, 61, 443, 63, 48, amount(u, s.rebirths), INK)
 	var body = Atlas.scroll(u, 341, 1160)
 	body.get_parent().vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	u.shop_body = body
-	body.custom_minimum_size = Vector2(894, 10 * 230 + 10)
+	body.set_meta("balance", balance)
+	body.custom_minimum_size = Vector2(894, E.ITEMS.size() * 230 + 10)
+	var rows = {}
 	var i = 0
 	for id in E.ITEMS:
 		var r = E.ITEMS[id]
 		var row = u.box(body, 25, 8 + 230 * i, 844, 215, "eff3fa" if i % 2 == 0 else "f5f0e9", 30)
-		var n = E.level(s, id)
-		var full = n >= r[2]
-		u.text_at(row, 23, 14, 557, 62, 47, r[int(s.en)], INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var info = u.tr2("Ур. ", "Lv. ") + "%d/%d" % [n, r[2]]
-		info += (
-			"  ·  "
-			+ (
-				u
-				. tr2(
-					[
-						"за тап",
-						"пассивно",
-						"шанс крита",
-						"вес редких",
-						"лимит офлайн",
-						"доход бизнеса",
-						"при сбросе",
-						"опыт",
-						"цены магазина",
-						"в серии"
-					],
-					[
-						"per tap",
-						"passive",
-						"crit chance",
-						"rare weight",
-						"offline cap",
-						"business",
-						"on reset",
-						"XP",
-						"shop cost",
-						"in streak"
-					]
-				)[i]
-			)
-		)
-		u.text_at(row, 23, 77, 550, 56, 38, info, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var desc = value(u, id, n)
-		if not full:
-			desc += "   ›   " + value(u, id, n + 1)
-		u.text_at(row, 23, 140, 555, 66, 43, desc, PURPLE).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var price = E.price(id, n)
-		var ok = not full and price <= s.energy
-		var b = u.button(
-			row,
-			601,
-			40,
-			220,
-			136,
-			u.MINT if ok else "62748d",
-			purchase.bind(u, body, id, n, E.run_id(s)),
-			31
-		)
-		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		b.set_meta("available", ok)
-		if full:
-			u.text_at(b, 5, 0, 210, 136, 42, u.tr2("Макс.", "Max"), u.WHITE)
-		else:
-			Atlas.gem(u, b, 22, 29, 78)
-			u.text_at(b, 100, 0, 96, 136, 49, str(price), u.WHITE)
+		var title = u.button(row, 5, 2, 583, 136, "00000000", explain.bind(u, body, id), 24)
+		title.mouse_filter = Control.MOUSE_FILTER_PASS
+		u.text_at(title, 18, 8, 481, 61, 45, r[int(s.en)], INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var mark = u.box(title, 504, 13, 48, 48, "dcd6f7", 24)
+		u.label(mark, "i", 0, 0, 48, 48, 36, PURPLE)
+		u.text_at(title, 18, 74, 567, 53, 36, HELP[id][int(s.en)], SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var pair = u.values_line(row, 23, 136, 380, 62, 40, PURPLE)
+		var lv = u.label(row, "", 402, 136, 173, 62, 34, SOFT)
+		var buy = u.button(row, 601, 40, 220, 136, u.MINT, order.bind(u, body, id), 31)
+		buy.mouse_filter = Control.MOUSE_FILTER_PASS
+		var gem = Atlas.gem(u, buy, 22, 29, 78)
+		var price = u.label(buy, "", 100, 0, 96, 136, 49, u.WHITE)
+		rows[id] = {"level": lv, "pair": pair, "buy": buy, "price": price, "gem": gem}
 		i += 1
+	body.set_meta("rows", rows)
+	refresh(u, body)
 	body.get_parent().set_deferred("scroll_vertical", offset)
 
 
+static func refresh(u, body):
+	var s = u.state
+	u.fit(body.get_meta("balance"), str(int(s.energy)), 47)
+	var rows = body.get_meta("rows")
+	for id in E.ITEMS:
+		var cell = rows[id]
+		var n = E.level(s, id)
+		var cap = E.ITEMS[id][2]
+		var full = n >= cap
+		cell.level.text = u.tr2("Ур. ", "Lv. ") + "%d/%d" % [n, cap]
+		cell.pair.display(value(u, id, n), "" if full else value(u, id, n + 1))
+		cell.gem.visible = not full
+		cell.price.position.x = 0 if full else 100
+		cell.price.size.x = 220 if full else 96
+		var price = E.price(id, n)
+		u.fit(cell.price, u.tr2("Макс.", "Max") if full else str(price), 42 if full else 49)
+		u.availability(cell.buy, not full and price <= s.energy, 31)
+
+
+static func explain(u, body, id):
+	if u.page != 19 or u.shop_body != body or u.transaction or u.popup.has_node("Explanation"):
+		return
+	var shade = u.box(u.popup, 0, 0, 950, 1560, "101e42a8", 56)
+	shade.name = "Explanation"
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	var panel = u.box(shade, 56, 413, 838, 728, "fffbf3", 45, 2, 15)
+	u.text_at(panel, 23, 40, 792, 85, 56, E.ITEMS[id][int(u.state.en)], INK)
+	var n = E.level(u.state, id)
+	var pair = u.values_line(panel, 30, 133, 778, 83, 56, PURPLE, true)
+	pair.display(value(u, id, n), value(u, id, n + 1) if n < E.ITEMS[id][2] else "")
+	var text = u.label(panel, HELP[id][2 + int(u.state.en)], 44, 217, 750, 304, 41, INK)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var ok = u.action(panel, 54, 544, 730, 139, u.tr2("Понятно", "Got it"), shade.queue_free)
+	ok.get_parent().grab_focus()
+
+
+static func order(u, body, id):
+	purchase(u, body, id, E.level(u.state, id), E.run_id(u.state))
+
+
 static func purchase(u, body, id, n, token):
-	if u.page != 19 or not body.is_visible_in_tree() or u.transaction:
+	if (
+		u.page != 19
+		or body != u.shop_body
+		or not body.is_visible_in_tree()
+		or u.transaction
+		or u.popup.has_node("Explanation")
+	):
+		return
+	if E.level(u.state, id) != n or n >= E.ITEMS[id][2] or u.state.energy < E.price(id, n):
 		return
 	u.transact(
 		func():
 			if E.buy(u.game, id, n, token):
-				var offset = body.get_parent().scroll_vertical
-				u.open(19)
-				u.shop_body.get_parent().set_deferred("scroll_vertical", offset)
+				refresh(u, body)
 				u.refresh()
 				u.audio.play(2, u.state)
 			else:
@@ -134,8 +211,10 @@ static func confirm(u):
 	var s = u.state
 	var n = s.rebirths
 	var hero = u.box(u.popup, 52, 198, 846, 266, "292350", 41)
-	u.text_at(hero, 18, 14, 810, 58, 39, u.tr2("Общий доход", "Global income"), "dcd6ff")
-	u.text_at(hero, 46, 68, 754, 107, 86, amount(u, n) + "    ›    " + amount(u, n + 1), "ffdf87")
+	u.text_at(hero, 18, 14, 810, 58, 39, u.tr2("Бонус перерождений", "Rebirth bonus"), "dcd6ff")
+	u.values_line(hero, 46, 68, 754, 107, 86, "ffdf87", true).display(
+		amount(u, n), amount(u, n + 1)
+	)
 	Atlas.gem(u, hero, 201, 178, 78)
 	u.text_at(
 		hero,
@@ -170,7 +249,7 @@ static func confirm(u):
 		41,
 		(
 			u.tr2("Старт с 1 копейки · баланс ", "Start at 1 kopek · wallet ")
-			+ u.game.N.new(E.BASE * E.value(s, "start")).fmt()
+			+ u.game.N.new(E.BASE * E.value(s, "start")).fmt(s.en)
 		),
 		PURPLE
 	)
@@ -181,7 +260,11 @@ static func confirm(u):
 		830,
 		60,
 		37,
-		u.tr2("Путешествие во второй мир с v0.5.1", "Travel to the second world in v0.5.1"),
+		(
+			u.tr2("Путешествие во второй мир с v0.5.1", "Travel to the second world in v0.5.1")
+			if not E.unlocked(s, 1)
+			else u.tr2("Открытые миры сохранятся", "Unlocked worlds are kept")
+		),
 		PURPLE
 	)
 	var token = E.run_id(s)
