@@ -17,7 +17,7 @@ assert "GODOT_THREADS_ENABLED = false" in (site / "index.html").read_text()
 
 def saved(p):
     return p.evaluate(
-        """() => JSON.parse((localStorage.getItem('preview50rc1.EVOTAP.save.v10')||'').slice(65)||'{}')"""
+        """() => JSON.parse((localStorage.getItem('preview50rc1.EVOTAP.save.v11')||'').slice(65)||'{}')"""
     )
 
 
@@ -89,7 +89,7 @@ if __name__ == "__main__":
         p.wait_for_timeout(1600)
         p.screenshot(path="build/v0.5.0-rc1/short.png")
         tap(p, 3)
-        print("DELTA", p.evaluate("localStorage.getItem('preview50rc1.EVOTAP.save.v10.delta')"))
+        print("DELTA", p.evaluate("localStorage.getItem('preview50rc1.EVOTAP.save.v11.delta')"))
         p.close()
         p = visit(b)
         print("TAB REOPEN", saved(p)["taps"])

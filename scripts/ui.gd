@@ -1573,6 +1573,8 @@ func combo_help():
 	var terms = [tr2("База ", "Base ") + combo_number(game.R.COMBO[200])]
 	if state.stage >= 7:
 		terms.append(tr2("этап ", "stage ") + combo_number(1.65))
+	if game.Evo.level(state, "chain"):
+		terms.append(tr2("эвол. ", "evo ") + combo_number(game.Evo.factor(state, "chain")))
 	var hint = box(popup, 44, 1115, 862, 335, "e4f2fb", 26)
 	text_at(
 		hint, 4, 5, 854, 60, 43, tr2("С 5 ₽ серия от 200 нажатий", "From ₽5, a streak of 200+ taps")
@@ -1637,7 +1639,7 @@ func profile():
 		)
 		var values = [
 			state.taps,
-			game.total.fmt(),
+			game.lifetime().fmt(),
 			game.money.fmt(),
 			game.tap().fmt(),
 			game.passive().fmt() + unit,
@@ -1776,7 +1778,7 @@ func profile():
 			261,
 			64,
 			47,
-			[game.total.fmt(), str(state.peak), "%d / 31" % state.pets.size()][j]
+			[game.lifetime().fmt(), str(state.peak), "%d / 31" % state.pets.size()][j]
 		)
 	var city = box(popup, 49, 1073, 849, 141, "e4edf5", 32)
 	city.clip_children = CLIP_CHILDREN_ONLY

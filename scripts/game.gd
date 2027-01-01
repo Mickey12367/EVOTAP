@@ -1,4 +1,5 @@
 extends RefCounted
+const Evo = preload("res://scripts/evolution.gd")
 const N = preload("res://scripts/big.gd")
 const R = preload("res://scripts/rules.gd")
 const C = preload("res://scripts/catalog.gd")
@@ -22,7 +23,14 @@ var state = {
 	"fest_left": 120,
 	"previous_fest": -1,
 	"book": {},
-	"version": 10,
+	"version": 11,
+	"perks": {},
+	"energy": 0,
+	"archive": [0, 0],
+	"cycles": {"0": 0},
+	"records": {},
+	"waiting": {},
+	"mentor_rest": 0.,
 	"evolution_credit": [0, 0],
 	"tips": [],
 	"last_site": "",
@@ -103,7 +111,7 @@ func critical_power(n = extra("impact")):
 
 
 func offline_limit(n = extra("shift")):
-	return U.BASE_LIMIT + n * U.EXTRA.shift.step
+	return U.BASE_LIMIT + int(Evo.value(state, "time")) + n * U.EXTRA.shift.step
 
 
 func hundred(n = extra("jubilee")):
@@ -126,7 +134,7 @@ func price(i):
 
 
 func discount():
-	return N.new(1 - pets.mods.get("discount", 0) * .01)
+	return N.new((1 - pets.mods.get("discount", 0) * .01) * (1. - Evo.value(state, "cost") * .01))
 
 
 func quote(i, mode = 1):
@@ -140,17 +148,34 @@ func boost(levels = state.levels):
 
 
 func tap(levels = state.levels):
-	return boost(levels).mul(N.new(R.TAP * life.bonus[1] * (1 + levels[0]) * pets.factor("tap")))
+	return boost(levels).mul(
+		N.new(
+			R.TAP * Evo.factor(state, "tap") * life.bonus[1] * (1 + levels[0]) * pets.factor("tap")
+		)
+	)
 
 
 const B = preload("res://scripts/enterprise.gd")
 
 
 func passive(levels = state.levels):
-	var raw = pets.income * life.bonus[2] + R.AUTO * life.bonus[3] * levels[1] * pets.factor("auto")
+	var raw = (
+		pets.income * team_scale(pets.mods.raw) * life.bonus[2]
+		+ R.AUTO * life.bonus[3] * levels[1] * pets.factor("auto")
+	)
 	return (
 		boost(levels)
-		. mul(N.new(raw * passive_scale() * bank_factor() * pets.factor("passive")))
+		. mul(
+			N.new(
+				(
+					raw
+					* Evo.factor(state, "rate")
+					* passive_scale()
+					* bank_factor()
+					* pets.factor("passive")
+				)
+			)
+		)
 		. add(B.total(state))
 	)
 
@@ -183,6 +208,7 @@ func combo(chain = streak):
 			mult = R.COMBO[k]
 	return (
 		mult
+		* (Evo.factor(state, "chain") if mult > 1 else 1.)
 		* (1.65 if chain >= 200 and state.stage >= 7 else 1.)
 		* (pets.factor("combo") if chain >= 200 else 1.)
 		* (pets.factor("series") if chain >= 50 else 1.)
@@ -455,44 +481,21 @@ func restore():
 	Store.restore(self)
 
 
-# Future unlocks only. No navigation into unfinished worlds in v0.1.
-func rebirth(factor):
-	state.rebirths += 1
-	state.global = N.unpack(state.global).mul(factor).pack()
-	money = N.new()
-	state.levels = [0, 0, 0, 0, 0]
-	state.legacy_bank = 0.
-	state.extras = {}
-	state.hundred_count = 0
-	save()
+func lifetime():
+	return N.unpack(state.archive).add(total)
 
 
-func transition(index, bonus):
-	if index < 0 or index >= R.WORLDS.size() or index == state.world:
-		return
-	state.worlds[str(int(state.world))] = [
-		money.pack(),
-		total.pack(),
-		state.levels.duplicate(),
-		state.stage,
-		state.legacy_bank,
-		state.extras.duplicate(),
-		state.hundred_count
-	]
-	var key = str(index)
-	if not state.worlds.has(key):
-		state.global = N.unpack(state.global).mul(bonus).pack()
-		state.worlds[key] = [[0, 0], [0, 0], [0, 0, 0, 0, 0], 1]
-	var snapshot = state.worlds[key]
-	state.world = index
-	money = N.unpack(snapshot[0])
-	total = N.unpack(snapshot[1])
-	state.levels = snapshot[2].duplicate()
-	state.stage = snapshot[3]
-	state.legacy_bank = snapshot[4] if snapshot.size() > 4 else R.BANK * state.levels[2]
-	state.extras = snapshot[5].duplicate() if snapshot.size() > 5 else {}
-	state.hundred_count = int(snapshot[6]) if snapshot.size() > 6 else 0
-	save()
+func rebirth(token):
+	return Evo.reset(self, token)
+
+
+func transition(index):
+	if index == state.world or not Evo.can_visit(state, index) or not state.worlds.has(str(index)):
+		return false
+	var ledger = preload("res://scripts/world_ledger.gd")
+	var now = Time.get_unix_time_from_system()
+	ledger.pause_world(self, now, R.WORLDS[state.world][0])
+	return ledger.resume_world(self, index, now, R.WORLDS[index][0])
 
 
 # Project the next level without mutating inventory, currency or save data.
@@ -520,7 +523,12 @@ func benefit(i, increment = 0):
 		1:
 			return passive(levels).fmt()
 		3:
-			return "%d%%" % roundi(100 * crit_chance(levels))
+			return (
+				String.num(100 * crit_chance(levels), 1).trim_suffix(".0").replace(
+					".", "." if state.en else ","
+				)
+				+ "%"
+			)
 		_:
 			return (
 				"×"
@@ -531,18 +539,35 @@ func benefit(i, increment = 0):
 
 
 func crit_chance(levels):
-	return minf(.99, minf(R.MAX_CRIT, R.CRIT + R.STEP * levels[3]) + pets.mods.get("crit", 0) * .01)
+	return minf(
+		.99,
+		(
+			minf(R.MAX_CRIT, R.CRIT + R.STEP * levels[3])
+			+ (pets.mods.get("crit", 0) + Evo.value(state, "crit")) * .01
+		)
+	)
 
 
 func team_bonus():
 	return team_base().mul(team_factor())
 
 
+func team_scale(raw):
+	if state.rebirths == 0 or state.stage > Evo.START_TEAM.size():
+		return 1.
+	var base = Evo.START_TEAM[state.stage - 1]
+	if raw <= base:
+		return 1.
+	return (base + log(1. + raw - base) * .07) / raw
+
+
 func team_factor():
 	return boost().mul(
 		N.new(
 			(
-				passive_scale()
+				team_scale(pets.mods.raw)
+				* passive_scale()
+				* Evo.factor(state, "rate")
 				* life.bonus[2]
 				* bank_factor()
 				* pets.factor("passive")

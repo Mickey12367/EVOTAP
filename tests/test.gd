@@ -21,7 +21,7 @@ func _initialize():
 	assert(g.streak == 0)
 	g.earn(N.new(50))
 	var progress = g.progress()
-	for j in [0,1,3,4]:
+	for j in [0, 1, 3, 4]:
 		var cost = g.price(j)
 		assert(g.buy(j))
 		assert(g.price(j).cmp(cost) > 0)
@@ -46,11 +46,11 @@ func _initialize():
 	assert(R.chances("egg")[7] > .0000099 and R.chances("egg")[7] < .0000101)
 	assert(R.roll("egg", 1, 1000).size() == 1000)
 	assert(R.chances("egg", 2)[7] > R.chances("egg")[7])
-	g.rebirth(N.new(2500))
+	g.state.stage = 15
+	assert(g.rebirth("0:0"))
 	g.earn(N.new(17))
-	g.transition(1, N.new(10))
-	g.transition(0, N.new(10))
-	assert(N.unpack(g.state.global).fmt() == "25K ₽" and g.money.fmt() == "17 ₽")
+	assert(not g.transition(1) and not g.transition(0))
+	assert(N.unpack(g.state.global).fmt() == "2 ₽" and g.money.fmt() == "17 ₽")
 	print("ECONOMY PASS")
 	run.call_deferred()
 

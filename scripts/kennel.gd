@@ -99,7 +99,7 @@ func base(i, level = -1, stars = -1):
 
 func stats(ids):
 	var m = {
-		"luck": s.extra_luck + (5 if 15 in s.badges else 0),
+		"luck": minf(100., s.extra_luck + g.Evo.value(s, "luck") + (5 if 15 in s.badges else 0)),
 		"team": (5 if 5 in s.badges else 0) + (10 if 25 in s.badges else 0),
 		"all": 10 if 30 in s.badges else 0
 	}
@@ -311,14 +311,20 @@ func scores(ids):
 	var rate = (
 		all
 		* (
-			g.life.bonus[2] * m.raw * (1 + .01 * m.team)
+			g.life.bonus[2] * g.team_scale(m.raw) * m.raw * (1 + .01 * m.team)
 			+ g.life.bonus[3] * g.R.AUTO * lv[1] * (1 + .01 * m.get("auto", 0))
 		)
 		* g.bank_factor(m)
 		* g.passive_scale()
 		* (1 + .01 * m.get("passive", 0))
 	)
-	var crit = minf(.99, minf(g.R.MAX_CRIT, g.R.CRIT + lv[3] * g.R.STEP) + m.get("crit", 0) * .01)
+	var crit = minf(
+		.99,
+		(
+			minf(g.R.MAX_CRIT, g.R.CRIT + lv[3] * g.R.STEP)
+			+ (m.get("crit", 0) + g.Evo.value(s, "crit")) * .01
+		)
+	)
 	var hit = (
 		all
 		* g.life.bonus[1]
@@ -338,7 +344,8 @@ func scores(ids):
 			)
 		)
 	)
-	hit *= g.R.TAP * (1 + lv[0])
+	rate *= g.Evo.factor(s, "rate")
+	hit *= g.Evo.factor(s, "tap") * g.R.TAP * (1 + lv[0])
 	var balanced = (
 		log(1 + rate)
 		+ log(1 + 5 * hit)

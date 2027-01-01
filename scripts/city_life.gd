@@ -39,9 +39,10 @@ func refresh(s):
 	bonus = [1., 1., 1., 1., 1.]
 	for i in STAFF.size():
 		var id = C.BUSINESS[i][0]
-		var j = int(s.directors.get(id, -1))
+		var j = int(s.directors.get(id, s.waiting.get(id, -1)))
 		if j not in range(3) or s.businesses.get(id, 0) < AT[j]:
 			continue
+		s.waiting.erase(id)
 		valid[id] = j
 		var r = STAFF[i][j]
 		if r[2]:

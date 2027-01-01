@@ -316,6 +316,14 @@ func options():
 					+ pct(g.rabbit_percent(p.mods[key]) if key == "bank" else p.mods[key])
 				)
 			)
+	if g.team_scale(p.mods.raw) < 1.:
+		line(
+			(
+				t("Вклад команды на старте · ", "Early team yield · ")
+				+ String.num(g.team_scale(p.mods.raw) * 100, 2)
+				+ "%"
+			)
+		)
 	line(
 		(
 			t("База команды  ", "Team base  ")

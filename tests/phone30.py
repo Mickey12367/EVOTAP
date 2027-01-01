@@ -38,7 +38,7 @@ with w.sync_playwright() as pw, w.tempfile.TemporaryDirectory() as path:
     print("WebGL", p.evaluate("buffers"))
     assert p.evaluate("localStorage.getItem('EVOTAP.save.v4')") == "sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v5')")
-    assert p.evaluate("JSON.parse(localStorage.getItem('preview50rc1.EVOTAP.save.v10').slice(65)).taps") == 1
+    assert p.evaluate("JSON.parse(localStorage.getItem('preview50rc1.EVOTAP.save.v11').slice(65)).taps") == 1
     assert p.evaluate("localStorage.getItem('preview30rc4.EVOTAP.save.v5')") == "rc4-sentinel"
     assert not p.evaluate("localStorage.getItem('EVOTAP.save.v6')")
     assert p.evaluate("localStorage.getItem('preview30rc5.EVOTAP.save.v6')") == "rc5-sentinel"

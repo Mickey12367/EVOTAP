@@ -12,10 +12,7 @@ const XP = {
 	"first_business": 100,
 	"evolution": 150
 }
-const FUTURE = {
-	40: ["Улучшения", "Upgrades"],
-	75: ["Особый питомец", "Exclusive pet"]
-}
+const FUTURE = {40: ["Улучшения", "Upgrades"], 75: ["Особый питомец", "Exclusive pet"]}
 
 
 static func need(level):
@@ -25,6 +22,10 @@ static func need(level):
 static func gain(s, amount):
 	if amount <= 0 or s.level >= CAP:
 		return
+	if s.get("perks", {}).has("xp"):
+		var v = amount * preload("res://scripts/evolution.gd").factor(s, "xp") + s.mentor_rest
+		amount = floori(v + .00000001)
+		s.mentor_rest = maxf(0., v - amount)
 	s.xp += amount
 	while s.level < CAP and s.xp >= need(s.level):
 		s.xp -= need(s.level)

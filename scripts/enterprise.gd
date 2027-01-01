@@ -19,7 +19,13 @@ static func income(row, n):
 
 
 static func managed(s, row, n):
-	return income(row, n).mul(N.new(preload("res://scripts/city_life.gd").site(s, row, n)))
+	var evo = preload("res://scripts/evolution.gd")
+	return (
+		income(row, n)
+		. mul(N.unpack(s.global))
+		. mul(N.new(evo.factor(s, "site") * evo.factor(s, "rate")))
+		. mul(N.new(preload("res://scripts/city_life.gd").site(s, row, n)))
+	)
 
 
 static func total(s):
@@ -73,16 +79,20 @@ static func buy(g, id, expected):
 		g.money = N.new() if cash.cmp(price) == 0 else cash.sub(price)
 		if not s.businesses:
 			P.event(s, "first_business")
+		var before = g.passive()
 		s.businesses[id] = expected + 1
+		if s.waiting.has(id):
+			g.life.refresh(s)
 		s.last_site = id
 		P.gain(s, bonus(row, expected + 1))
 		g.rewards.paid("build", 1)
 		if g.Store.save(g):
-			var added = managed(s, row, expected + 1).sub(managed(s, row, expected))
+			var added = g.passive().sub(before)
 			g.partial_site = g.partial_site.add(added.mul(N.new(g.fraction)))
 			return true
 		g.money = cash
 		s.clear()
 		s.merge(old)
+		g.life.refresh(s)
 		return false
 	return false

@@ -310,13 +310,13 @@ func stats():
 		"tap": s.taps,
 		"combo": s.peak,
 		"crit": s.crits,
-		"stage": s.stage,
+		"stage": maxi(s.stage, s.records.get("stage", 0)),
 		"level": s.level,
 		"pets": s.pets.size(),
 		"egg": s.opened,
 		"train": high,
-		"sites": s.businesses.size(),
-		"build": sum
+		"sites": maxi(s.businesses.size(), s.records.get("sites", 0)),
+		"build": maxi(sum, s.records.get("build", 0))
 	}
 
 

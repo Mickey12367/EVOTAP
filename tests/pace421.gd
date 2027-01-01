@@ -49,23 +49,28 @@ func snapshot(g, t):
 	]
 
 
-func run(mode, strategy, k):
-	seed(k)
-	var g = G.new(false, true)
-	g.PATH = "user://pace"
-	g.rewards = Clock.new(g)
+func run(mode, strategy, k, previous = null, offset = 0):
+	if not previous:
+		seed(k)
+	var g = previous if previous else G.new(false, true)
+	if not previous:
+		g.PATH = "user://pace"
+		g.rewards = Clock.new(g)
 	var taps = 0.
 	var levels = 0.
 	var rebuild_xp = 0
 	var trace = [snapshot(g, 0)]
-	var mass = strategy in ["burst", "max", "rush"]
-	var fast = strategy in ["burst", "rush"]
-	var speed = {"two": 2, "six": 6, "eight": 8, "burst": 8, "rush": 12}.get(strategy, 4)
+	var mass = strategy in ["burst", "max", "rush", "repeat"]
+	var fast = strategy in ["burst", "rush", "repeat"]
+	var speed = {"repeat": 5, "two": 2, "six": 6, "eight": 8, "burst": 8, "rush": 12}.get(
+		strategy, 4
+	)
 	var max_jump = 0
 	var max_claim = 0.
 	var s = g.state
-	g.pets.rng.seed = k
-	g.life.rng.seed = k + 1000
+	if not previous:
+		g.pets.rng.seed = k
+		g.life.rng.seed = k + 1000
 	if strategy == "lucky":
 		var e = preload("res://scripts/eggs.gd")
 		var table = e.table(0, 0, true)
@@ -87,7 +92,7 @@ func run(mode, strategy, k):
 	var calendar = tasks
 	var day = -1
 	var q = g.get("rewards")
-	if q:
+	if q and not previous:
 		q.clock = 1900022400
 		q.rng.seed = k
 		s.book = {}
@@ -109,7 +114,7 @@ func run(mode, strategy, k):
 			time += period - age
 			g.streak = 0
 		if q:
-			q.clock = 1900022400 + time
+			q.clock = 1900022400 + offset + time
 			q.ensure()
 			if calendar and floori(q.clock / 86400.) != day:
 				day = floori(q.clock / 86400.)
@@ -284,4 +289,6 @@ func run(mode, strategy, k):
 	result.share = share.div(g.total).pack()
 	result.directors = s.directors
 	result.owned = s.businesses
-	print(JSON.stringify(result))
+	if not previous:
+		print(JSON.stringify(result))
+	return result

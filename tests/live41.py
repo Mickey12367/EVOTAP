@@ -6,7 +6,7 @@ url="https://mickey12367.github.io/EVOTAP/test-0.5.0-rc1/"
 if local:
     import web30
     url=web30.url
-key="preview50rc1.EVOTAP.save.v10"
+key="preview50rc1.EVOTAP.save.v11"
 def ready(p):
     p.wait_for_function("!document.querySelector('#status') && !!document.querySelector('canvas')",timeout=120000)
     p.wait_for_timeout(2400)

@@ -37,7 +37,7 @@ func _initialize():
 	var g = G.new()
 	g.PATH = a.PATH
 	g.restore()
-	assert(FileAccess.file_exists(g.PATH + ".pre-v10") and not g.state.businesses)
+	assert(FileAccess.file_exists(g.PATH + ".pre-v11") and not g.state.businesses)
 	assert(g.extra("shift") == 8 and g.state.legacy_bank == 8.2)
 	assert(not B.buy(g, "bad", 0))
 	var base = g.passive()

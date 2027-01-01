@@ -1,7 +1,7 @@
 extends RefCounted
 const P = preload("res://scripts/progression.gd")
-const V = 10
-const KEY = "EVOTAP.save.v10"
+const V = 11
+const KEY = "EVOTAP.save.v11"
 
 
 static func web(key, payload = null):
@@ -131,7 +131,7 @@ static func save(g):
 	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview50rc1"]:
 		var js = (
 			"""(function(){try{
-			const k='preview50rc1.EVOTAP.save.v10';
+			const k='preview50rc1.EVOTAP.save.v11';
 			if ((localStorage.getItem(k)||'').slice(0,64)!==%s)return -1;
 			localStorage.setItem(k,%s);
 			return 1;
@@ -175,6 +175,7 @@ static func restore(g):
 		candidates.append_array(
 			[
 				current,
+				web("EVOTAP.save.v10"),
 				web("EVOTAP.save.v9"),
 				web("EVOTAP.save.v8"),
 				web("EVOTAP.save.v7"),
@@ -201,16 +202,16 @@ static func restore(g):
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
-		var backup = g.PATH + ".pre-v10"
+		var backup = g.PATH + ".pre-v11"
 		var ok = (
 			FileAccess.file_exists(backup) and decode(FileAccess.get_file_as_string(backup)) != null
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
 		if g.PATH in ["user://evotap", "user://preview50rc1"] and OS.has_feature("web"):
-			if not web("EVOTAP.pre-v10"):
-				web("EVOTAP.pre-v10", original)
-			ok = ok or decode(web("EVOTAP.pre-v10")) != null
+			if not web("EVOTAP.pre-v11"):
+				web("EVOTAP.pre-v11", original)
+			ok = decode(web("EVOTAP.pre-v11")) != null
 		g.read_only = not ok
 		if g.read_only:
 			push_error("Migration backup unavailable. Saving disabled.")
@@ -220,6 +221,9 @@ static func restore(g):
 	s.merge(d, true)
 	if d.version < 8:
 		s.book = {}
+	if d.version < 11:
+		s.cycles = {"0": int(s.rebirths)}
+	g.Evo.normalize(s)
 	g.B.normalize(s)
 	g.life.refresh(s)
 	for key in [
@@ -268,7 +272,7 @@ static func restore(g):
 		s.avatar = -1
 	g.money = g.N.unpack(s.money)
 	g.total = g.N.unpack(s.total)
-	if migrating:
+	if d.version < 10:
 		g.migrate_bar(g.RC412_GOALS if d.version == 9 else g.LEGACY_GOALS)
 		s.tips = ["veteran"]
 	g.rewards.ensure()
