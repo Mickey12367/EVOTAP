@@ -261,6 +261,7 @@ var grid_y = 0
 
 
 func inspect(id):
+	cfg.return_tab = 1 if u.tab == 1 else 0
 	if is_instance_valid(sc):
 		cfg.offset = sc.scroll_vertical
 	u.select_pet(id)
@@ -359,6 +360,13 @@ func replace_team():
 		)
 
 
+func select_member():
+	cfg.offset = 0
+	cfg.filter = 0
+	cfg.query = ""
+	go(1)
+
+
 func team():
 	if not 0 in s.pets:
 		var cat = btn(root, 48, 342, 854, 270, "", inspect.bind(0), "e4eff7")
@@ -382,11 +390,17 @@ func team():
 			(
 				t("Команда ", "Team ")
 				+ "%d/%d  ·  +" % [s.active.size(), s.slots]
-				+ g.team_bonus().fmt()
+				+ g.team_bonus().fmt(s.en)
 				+ t("/с", "/s")
 			),
 			46
 		)
+		if s.active.is_empty() and s.pets:
+			var note = u.box(root, 222, 401, 675, 152, "e9effb", 29)
+			txt(
+				note, 5, 11, 665, 60, t("Выбери питомца или нажми", "Choose a pet or tap"), 42, NAVY
+			)
+			txt(note, 5, 76, 665, 60, t("«Лучшая команда»", "“Best team”"), 43, BLUE)
 		for j in mini(5, s.active.size() + 1):
 			var x = 50 + j * 171
 			if j < s.active.size():
@@ -395,7 +409,7 @@ func team():
 				u.box(cell, 5, 5, 142, 142, "c8deed", 28)
 				u.picture(cell, "portrait%d" % id, 5, 4, 142, 142)
 			elif j < s.slots:
-				btn(root, x, 401, 152, 152, "+", go.bind(1), BLUE, 68)
+				btn(root, x, 401, 152, 152, "+", select_member, BLUE, 68)
 			else:
 				lock(btn(root, x, 401, 152, 152, "", go.bind(9), "617891"), 50, 42)
 		btn(root, 47, 575, 696, 120, t("Лучшая команда", "Best team"), quick_best, BLUE, 42)
@@ -1269,7 +1283,7 @@ func profile():
 		s.pets.filter(func(id): return C.RARITY[id] == 5).size(),
 		s.pet_levels.max() if s.pets else 0,
 		s.stars.count(5),
-		g.team_bonus().fmt() + t("/с", "/s"),
+		g.team_bonus().fmt(s.en) + t("/с", "/s"),
 		pct(p.mods.luck),
 		int(s.playtime / 60)
 	]

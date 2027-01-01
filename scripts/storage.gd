@@ -225,6 +225,8 @@ static func restore(g):
 		s.cycles = {"0": int(s.rebirths)}
 	g.Evo.normalize(s)
 	g.B.normalize(s)
+	for id in s.waiting:
+		s.waiting[id] = int(s.waiting[id])
 	g.life.refresh(s)
 	for key in [
 		"level",

@@ -66,6 +66,8 @@ var tab = 0
 var focus_id = 0
 var pet_cost
 var preview
+var preview_pause = 0.
+var pointer = -1
 var portrait
 var diagnostics
 var current_streak
@@ -646,7 +648,10 @@ func animate(dt):
 	if tutorial.visible:
 		tutorial.position.y = size.y * .5 - 521 + 10 * sin(t * 3)
 	if page == 11 and is_instance_valid(preview):
-		preview.rotation.y += dt * .68
+		if pointer == -1:
+			preview_pause = maxf(0., preview_pause - dt)
+			if preview_pause == 0.:
+				preview.rotation.y += dt * .68
 		preview.clock += dt
 		preview.pose()
 	if notice_time > 0.:
@@ -848,8 +853,7 @@ func open(i, requested_tab = -1):
 	icon(
 		header, [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 14, 1, 7, 7, 7, 1, 5, 1, 1, 6, 6, 6][i], 22, 11, 113
 	)
-	var has_f = game.demo and (i == 1 and tab == 2 or is_instance_valid(trace))
-	var start_x = 276 if has_f else 136
+	var start_x = 136
 	popup_title = label(header, "", start_x, 0, 763 - start_x, 128, 60, INK)
 	fit(popup_title, title(i), 60)
 	box(popup, 55, 164, 840, 3, "e8e4de", 1)
@@ -874,8 +878,6 @@ func open(i, requested_tab = -1):
 		)
 		backdrop.modulate.a = .43
 		backdrop.create_tween().tween_property(backdrop, "modulate:a", 1., .139)
-	if has_f:
-		action(popup, 164, 37, 122, 103, "F", manual_f)
 	row_y = 196
 	match i:
 		0:
@@ -1426,6 +1428,24 @@ func show_rendered(view, image, placeholder, started):
 	placeholder.queue_free()
 
 
+func turn_pet(e):
+	if page != 11 or not is_instance_valid(preview):
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed and pointer == -1:
+			pointer = e.index
+		elif not e.pressed and e.index == pointer:
+			pointer = -1
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and pointer < 0:
+		pointer = -2 if e.pressed else -1
+	elif (
+		(e is InputEventScreenDrag and e.index == pointer)
+		or (e is InputEventMouseMotion and pointer == -2)
+	):
+		preview.rotation.y += e.relative.x * TAU / 836.
+		preview_pause = 2.5
+
+
 func inspect_pet():
 	var started = Time.get_ticks_usec()
 	var id = focus_id
@@ -1459,7 +1479,11 @@ func inspect_pet():
 	image.modulate.a = 0
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	show_rendered(view, image, placeholder, started)
-	preview.rotation.y = .56
+	pointer = -1
+	preview_pause = 2.5 if id == 16 else 0.
+	preview.rotation.y = .63 if id == 16 else .56
+	panel.mouse_filter = MOUSE_FILTER_STOP
+	panel.gui_input.connect(turn_pet)
 	var own = id in state.pets
 	var active = id in state.active
 	var st = state.stars[id]
@@ -1493,7 +1517,16 @@ func inspect_pet():
 		)
 	)
 	text_at(popup, 42, 807, 866, 69, 42, panel_api.ability(id), BLUE)
-	action(popup, 55, 1362, 840, 120, tr2("К питомцам", "My pets"), open.bind(1, 0), "536c87")
+	action(
+		popup,
+		55,
+		1362,
+		840,
+		120,
+		tr2("К коллекции", "Back to collection"),
+		open.bind(1, pc.get("return_tab", 0)),
+		"536c87"
+	)
 	if not own:
 		pet_cost = text_at(popup, 48, 974, 850, 75, 43, "")
 		update_cost()
@@ -2500,7 +2533,15 @@ func benchmark():
 		)
 	row_y += 136
 	row(tr2("200 тапов · 20/с", "200 taps · 20/s"), controller.stress)
-	var field = place(popup, TextEdit.new(), 55, row_y, 840, 477)
+	row(
+		(
+			tr2("F · Отчёт о жестах", "F · Gesture report")
+			if is_instance_valid(trace)
+			else tr2("F · Жесты и открытие яиц", "F · Gestures and hatching")
+		),
+		manual_f
+	)
+	var field = place(popup, TextEdit.new(), 55, row_y, 840, 341)
 	field.editable = false
 	field.add_theme_stylebox_override("read_only", style("142c51", 25))
 	field.add_theme_color_override("font_readonly_color", Color.WHITE)
@@ -2511,7 +2552,7 @@ func benchmark():
 	field.placeholder_text = tr2(
 		"5 с на прогрев. Результаты появятся здесь.", "5 s warmup. Results appear here."
 	)
-	row_y += 505
+	row_y += 369
 	action(
 		popup,
 		55,

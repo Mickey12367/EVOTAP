@@ -20,7 +20,10 @@ with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
   except Exception:
    snap('failure');print(p.evaluate('window.evoF'));raise
  def snap(n):p.screenshot(path=str(out/(str(n)+'.jpg')))
- for x,y in [(345,807),(180,526),(111,801),(279,231),(103,176)]:tap(x,y,1500)
+ def test_menu():
+  for x,y in [(350,806),(195,573),(118,603),(195,482)]:tap(x,y,1500)
+ for x,y in [(345,807),(180,526)]:tap(x,y,1500)
+ test_menu()
  snap('start')
  ready('evoF.egg===0')
  c=b.new_cdp_session(p)
@@ -58,7 +61,8 @@ with w.sync_playwright() as pw,w.tempfile.TemporaryDirectory() as path:
  ready('evoF.egg===1')
  p.keyboard.press('ArrowLeft')
  ready('evoF.egg===0')
- tap(103,176)
+ tap(340,176,1000)
+ test_menu()
  result=p.evaluate('evoF')
  print(result,flush=True)
  assert result['opened']==14 and result['revision']==3

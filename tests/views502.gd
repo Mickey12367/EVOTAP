@@ -62,6 +62,10 @@ func run():
 			await shot("map")
 			u.open(19)
 			await shot("energy")
+			u.Energy.explain(u, u.shop_body, "luck")
+			await shot("luck", 3)
+			u.popup.get_node("Explanation").queue_free()
+			await process_frame
 			u.shop_body.get_parent().scroll_vertical = 3000
 			await shot("bottom", 3)
 			u.open(1, 2)
@@ -79,6 +83,11 @@ func run():
 			u.confirm_birth("0:5")
 			m.cinematic.complete()
 			await shot("reward")
+			m.cinematic.finish()
+			u.Energy.preview(u, 1)
+			m.ui.confirm_birth("0:0")
+			m.cinematic.complete()
+			await shot("first", 3)
 			m.cinematic.finish()
 			print(prefix, " PASS")
 	quit()

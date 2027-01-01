@@ -59,8 +59,8 @@ const HELP = {
 	[
 		"Вес редких исходов",
 		"Rare outcome weight",
-		"Увеличивает относительный вес редких и более ценных питомцев. Сумма шансов остаётся 100%. Нулевые шансы не меняются. Точные значения видны у каждого яйца.",
-		"Increases the relative weight of rare and higher tiers. Odds are normalized to 100%. Zero chances stay zero. See each egg for exact odds."
+		"Повышает вес редких и более ценных исходов. Сумма шансов остаётся 100%. Нулевые шансы не меняются.",
+		"Increases the relative weight of rare and higher tiers. The total stays at 100%. Zero chances stay zero."
 	],
 	"time":
 	[
@@ -170,14 +170,14 @@ static func explain(u, body, id):
 	var shade = u.box(u.popup, 0, 0, 950, 1560, "101e42a8", 56)
 	shade.name = "Explanation"
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel = u.box(shade, 56, 413, 838, 728, "fffbf3", 45, 2, 15)
+	var panel = u.box(shade, 56, 364, 838, 826, "fffbf3", 45, 2, 15)
 	u.text_at(panel, 23, 40, 792, 85, 56, E.ITEMS[id][int(u.state.en)], INK)
 	var n = E.level(u.state, id)
 	var pair = u.values_line(panel, 30, 133, 778, 83, 56, PURPLE, true)
 	pair.display(value(u, id, n), value(u, id, n + 1) if n < E.ITEMS[id][2] else "")
-	var text = u.label(panel, HELP[id][2 + int(u.state.en)], 44, 217, 750, 304, 41, INK)
+	var text = u.label(panel, HELP[id][2 + int(u.state.en)], 44, 217, 750, 402, 41, INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var ok = u.action(panel, 54, 544, 730, 139, u.tr2("Понятно", "Got it"), shade.queue_free)
+	var ok = u.action(panel, 54, 642, 730, 139, u.tr2("Понятно", "Got it"), shade.queue_free)
 	ok.get_parent().grab_focus()
 
 
