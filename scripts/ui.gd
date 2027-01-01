@@ -401,6 +401,7 @@ func layout():
 	position.x = (v.x - 1080) / 2
 	size = Vector2(1080, v.y)
 	layout_amount(maxf(0, sides.x - position.x), maxf(0, sides.y - position.x))
+	world.street.layout_flight(world, self)
 	footer.position.y = v.y - 505
 	combo.position.y = 451
 	combo.position.x = 250

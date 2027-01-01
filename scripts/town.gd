@@ -70,6 +70,8 @@ func pane(x, y, z, w, h, d, c):
 
 
 func batch(x, y, z, w, h, d, c, round_shape = false, tier = 0, angle = 0., style = 0):
+	if z < -10. and y + h * .5 > 2.:
+		street.include_roof(x, y, z, w, h, d, cam)
 	var custom = mats.get(c) is ShaderMaterial
 	var key = [c if custom else "", round_shape, tier, chunk(x), style]
 	if not custom:

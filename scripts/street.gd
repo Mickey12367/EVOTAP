@@ -43,6 +43,7 @@ const HAIR = ["492e29", "272139", "974b25", "ffcf60"]
 func setup(w, sky_material):
 	sky = sky_material
 	rich = w.rich
+	compact_sky = w.stage >= 13
 	panes = ShaderMaterial.new()
 	panes.shader = preload("res://assets/shaders/lit_panes.gdshader")
 	glass = panes.duplicate()
@@ -111,6 +112,81 @@ func setup(w, sky_material):
 		obj.reparent(balloon, false)
 		obj.position.y = b[1]
 	balloon.visible = false
+
+
+# The orthographic camera looks down onto the roofs. Reserve the top
+# projected silhouette of every roof/antenna crossing the flight strip.
+const FLIGHT_PERIOD = 12.
+var roof = -INF
+var route_center = Vector3.ZERO
+var route_radii = Vector2.ZERO
+var flight_scale = 0.
+var inflating = 0.
+var flight_rect = Rect2()
+var sky_bottom = 0.
+
+
+func include_roof(x, y, z, width, height, depth, camera):
+	if x + width * .5 < 2.64 or (x - width * .5 > 4.52 and compact_sky):
+		return
+	var edge = Vector3(0, y + height * .5, z - depth * .5)
+	roof = maxf(roof, edge.dot(camera.basis.y))
+
+
+# Distant row grows above the close skyline from stage 13. Stay inside
+# the first gap, even if the screen is wide enough to show more roofs.
+var compact_sky = false
+
+
+func layout_flight(w, ui):
+	var v = w.get_viewport().get_visible_rect().size
+	var unit = v.x / w.cam.size
+	var center = v * .5
+	sky_bottom = center.y + (w.cam.position.dot(w.cam.basis.y) - roof) * unit
+	# Below the gear, outside the balance and above the portal. On a
+	# desktop extend into the non-HUD margin. All coordinates are logical.
+	var left = ui.position.x + maxf(902., ui.balance.get_rect().end.x + 12.)
+	var right = minf(v.x - 10., center.x + unit * (4.50 if compact_sky else 10.))
+	var top = ui.position.y + ui.settings_button.get_rect().end.y + 12.
+	var bottom = minf(ui.position.y + 310., sky_bottom - 10.)
+	if right - ui.position.x > 1250. and not compact_sky:
+		left = ui.position.x + 1100.
+		top = ui.position.y + 24.
+	# In a very short skyline take the smaller pocket between logo and gear.
+	if bottom - top < 79. or right - left < 80.:
+		left = ui.position.x + 845.
+		right = ui.position.x + ui.settings_button.position.x - 8.
+		top = ui.position.y + 4.
+		bottom = minf(sky_bottom - 9., ui.position.y + 96.)
+	flight_rect = Rect2(left, top, right - left, bottom - top)
+	# Conservative extents in world units, including the basket corners.
+	flight_scale = clampf(
+		minf((right - left) / (unit * .96), (bottom - top) / (unit * 1.39)), 0., 1.06
+	)
+	if flight_scale < .39:
+		flight_scale = 0.
+		return
+	var delta = flight_rect.get_center() - center
+	var depth = -9.56 if rich else -7.18
+	var up = w.cam.basis.y
+	var height = (w.cam.position.dot(up) - delta.y / unit - up.z * depth) / up.y
+	route_center = Vector3(delta.x / unit, height + .107 * flight_scale, depth)
+	route_radii = Vector2(
+		flight_rect.size.x / (2. * unit) - .342 * flight_scale,
+		(flight_rect.size.y / (2. * unit) - .597 * flight_scale) / up.y
+	)
+
+
+func fly(t, event, dt):
+	inflating = move_toward(inflating, float(event >= 0), dt * 1.8)
+	balloon.visible = inflating > .001 and flight_scale > 0.
+	if not balloon.visible:
+		return
+	var phase = t * TAU / FLIGHT_PERIOD
+	balloon.scale = Vector3.ONE * flight_scale * maxf(.001, smoothstep(0., 1., inflating))
+	balloon.position = (
+		route_center + Vector3(route_radii.x * cos(phase), route_radii.y * sin(phase), 0.)
+	)
 
 
 func entry(target):
@@ -251,11 +327,9 @@ func update(w, seconds, event, dt):
 	if absf(weather - seconds) > .35 or weather < 0:
 		illuminate(w, seconds)
 		weather = seconds
+	fly(elapsed, event, dt)
 	if accumulator < 1. / [18., 26., 40.][w.quality]:
 		return
 	accumulator = 0.
 	traffic(w, elapsed)
 	crowd(w, elapsed)
-	balloon.visible = event >= 0
-	if balloon.visible:
-		balloon.position = Vector3(3.92 * cos(elapsed * .22), 5.17 + .32 * sin(elapsed * .55), -13.)

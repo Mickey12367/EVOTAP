@@ -154,6 +154,7 @@ func rebuild():
 	world.setup(game.state.active)
 	world.property_site(game.state)
 	ui.world = world
+	world.street.layout_flight(world, ui)
 	apply_settings()
 	ui.open(2)
 	ui.refresh()
