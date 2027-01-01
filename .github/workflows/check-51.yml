@@ -1,0 +1,39 @@
+name: Verify isolated 0.5.1 RC1 preview
+on:
+  push:
+    branches: [develop/v0.5.1]
+    paths: ['.github/workflows/check-51.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c2e88a66f587711fa7e34b15a6d2bec247bf55cb
+          path: published
+          persist-credentials: false
+      - name: Compare HTTPS assets to the test commit and render on Chrome
+        run: |
+          zip -0j EVOTAP-Web.zip published/test-0.5.1-rc1/index.*
+          python -m pip install pillow selenium playwright
+          PYTHONPATH=.github/pages python - <<'PY'
+          import check_site
+          check_site.URL += 'test-0.5.1-rc1/'
+          # Allow time for the Pages deployment to serve the new preview.
+          for attempt in range(2):
+              try:
+                  check_site.verify_release()
+                  break
+              except (OSError, AssertionError):
+                  if attempt:
+                      raise
+          check_site.check_render('chrome')
+          PY
+          python tests/live41.py
+          python tests/live51.py
