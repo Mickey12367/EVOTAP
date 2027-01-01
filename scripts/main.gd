@@ -90,7 +90,7 @@ func mount(first = false, scene = null):
 		ui.get_parent().hide()
 		ui.get_parent().queue_free()
 	effects.clear()
-	journal_taps = game.state.taps
+	journal_taps = game.state.mine.hits if game.state.world == 1 else game.state.taps
 	applied_tier = -1
 	batch_count = 0
 	pending = null
@@ -572,6 +572,11 @@ func dig(point):
 	var result = Game.Mine.hit(game, randf())
 	world.strike(point, result[2] > 0)
 	ui.hit(result)
+	if result[2] and OS.has_feature("web") and not game.demo:
+		# Commit the split and its bonus together, even inside a burst.
+		Game.Store.journal(game)
+		journal_taps = game.state.mine.hits
+		journal_time = Time.get_ticks_msec() + 330
 	if noise <= 0. or result[2] > 0:
 		noise = .061
 		audio.play(16 if result[2] else 17 if game.state.stage >= 3 else 15, game.state)

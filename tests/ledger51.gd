@@ -26,6 +26,8 @@ func _initialize():
 	g.pets.refresh()
 	g.life.refresh(s)
 	var rate = g.passive()
+	g.tick(.31)
+	var carry = M.scalar(g.live_passive()) * .31
 	var t = Time.get_unix_time_from_system()
 	g.PATH = "user://missing-dir/mine"
 	assert(not g.transition(1) and not s.world and not s.worlds)
@@ -66,8 +68,8 @@ func _initialize():
 			and b.state.active == [0]
 		)
 	)
-	print("city ",b.money.pack()," rate ",rate.pack())
-	assert(absf(M.scalar(b.money) - 231. - 25 * M.scalar(rate)) < .001)
+	print("city ", b.money.pack(), " rate ", rate.pack())
+	assert(absf(M.scalar(b.money) - 231. - carry - 25 * M.scalar(rate)) < .001)
 	assert(b.transition(1, t + 300))
 	assert(absf(M.scalar(b.money) - M.scalar(ore) - 50 * M.scalar(drill)) < .01)
 	for i in 50:

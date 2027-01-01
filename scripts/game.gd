@@ -540,6 +540,12 @@ func transition(index, now = Time.get_unix_time_from_system()):
 	tmp.total = total
 	tmp.life.refresh(tmp.state)
 	tmp.pets.refresh()
+	# Settle only the already played fraction, at the departing city's live rate.
+	# Inactive time starts at the portal with the ordinary passive rate.
+	if state.world == 0 and fraction > 0.:
+		var carry = live_passive().mul(N.new(fraction)).sub(partial_site)
+		if carry.m > 0.:
+			tmp.earn(carry)
 	var dest = R.WORLDS[index][0]
 	if not tmp.state.worlds.has(str(index)):
 		if index != 1:

@@ -71,6 +71,7 @@ static func journal(g):
 	if g.state.world == 1:
 		delta.mine = g.state.mine
 		delta.at = Time.get_unix_time_from_system()
+		delta.mentor_rest = g.state.mentor_rest
 	for k in [
 		"taps",
 		"xp",
@@ -107,6 +108,7 @@ static func recover(d, raw):
 		return false
 	if changes.has("mine") and d.world == 1:
 		d.mine = changes.mine
+		d.mentor_rest = changes.get("mentor_rest", d.get("mentor_rest", 0.))
 		d.last = maxf(changes.at, d.last)
 	for k in [
 		"money",
@@ -291,6 +293,7 @@ static func restore(g):
 		g.migrate_bar(g.RC412_GOALS if d.version == 9 else g.LEGACY_GOALS)
 		s.tips = ["veteran"]
 	if s.world == 1:
+		s.book.frames = s.book.frames.map(func(i): return int(i))
 		s.mine.tools = s.mine.tools.map(func(n): return int(n))
 		s.mine.hits = int(s.mine.hits)
 		s.mine.breaks = int(s.mine.breaks)
