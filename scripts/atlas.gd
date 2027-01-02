@@ -76,16 +76,16 @@ static func card(u, body, y, second, opened):
 	if enter:
 		var enter_btn = u.box(c, 549, 33, 258, 109, "087855", 32)
 		u.text_at(enter_btn, 0, 0, 258, 109, 48, u.tr2("Войти", "Enter"), "ffffff")
-	if not second and enter:
-		u.text_at(c, 15, 311, 812, 70, 53, u.tr2("Империя денег", "Money Empire"), "ffffff")
-		u.text_at(c, 15, 381, 812, 60, 40, u.tr2("Вернуться в город", "Return to town"), "ffdc9a")
-		return
-	if not second:
-		var chip = u.box(c, 26, 24, 202, 70, "09765a", 35, 3)
-		u.label(chip, u.tr2("Здесь", "Here"), 0, 0, 202, 70, 39)
-		u.label(c, u.tr2("Империя денег", "Money Empire"), 29, 314, 496, 66, 50).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		u.map_title = u.label(c, u.world_percent(), 30, 382, 515, 57, 37, "b6dafe")
-		u.map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if here or opened:
+		if here:
+			var chip = u.box(c, 26, 24, 202, 70, "09765a", 35, 3)
+			u.label(chip, u.tr2("Здесь", "Here"), 0, 0, 202, 70, 39)
+		var title = (
+			u.tr2("Эпоха металлов", "Age of Metals")
+			if second
+			else u.tr2("Империя денег", "Money Empire")
+		)
+		u.label(c, title, 29, 312, 504, 66, 48).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		u.text_at(
 			c,
 			507,
@@ -93,37 +93,17 @@ static func card(u, body, y, second, opened):
 			309,
 			62,
 			38,
-			u.tr2("Перерождения · ", "Rebirths · ") + str(int(u.state.cycles.get("0", 0))),
+			u.tr2("Перерождения · ", "Rebirths · ") + str(int(u.state.cycles.get(str(target), 0))),
 			"c4d9ff"
 		)
-		u.map_rate = u.text_at(
-			c,
-			525,
-			379,
-			282,
-			62,
-			39,
-			"+" + u.game.live_passive().fmt(u.state.en) + u.tr2("/с", "/s"),
-			"7affd3"
-		)
+		var info = u.label(c, "", 28, 380, 486, 62, 38, "b6dafe")
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		u.map_fields[target] = [info, u.label(c, "", 510, 379, 316, 62, 39, "7affd3")]
 		return
-	if not opened:
-		u.label(c, "?", 282, 0, 278, 294, 228, "fff7dc", 16)
-		var badge = u.box(c, 706, 30, 106, 106, "211947", 53, 4)
-		u.icon(badge, 14, 13, 12, 80)
-	u.label(
-		c,
-		(
-			u.tr2("Эпоха металлов", "Age of Metals")
-			if opened
-			else u.tr2("Неизвестный мир", "Unknown world")
-		),
-		13,
-		311,
-		816,
-		70,
-		53
-	)
+	u.label(c, "?", 282, 0, 278, 294, 228, "fff7dc", 16)
+	var badge = u.box(c, 706, 30, 106, 106, "211947", 53, 4)
+	u.icon(badge, 14, 13, 12, 80)
+	u.label(c, u.tr2("Неизвестный мир", "Unknown world"), 13, 311, 816, 70, 53)
 	u.text_at(
 		c,
 		20,
@@ -131,13 +111,62 @@ static func card(u, body, y, second, opened):
 		802,
 		60,
 		40,
-		(
-			(u.tr2("Вы здесь", "You are here") if here else u.tr2("В карьер", "Enter quarry"))
-			if opened
-			else u.tr2("Переродись в первом мире 1 раз", "Rebirth once in the first world")
-		),
-		"ffdc9a" if opened else "daccff"
+		u.tr2("Переродись в первом мире 1 раз", "Rebirth once in the first world"),
+		"daccff"
 	)
+
+
+# Project the inactive ledger without consuming the offline interval.
+static func progress_at(g, id, now):
+	var s = g.state
+	var N = g.N
+	if s.world == id:
+		return [
+			s.stage,
+			g.Mine.progress(g) if id else g.progress(),
+			g.passive() if id else g.live_passive()
+		]
+	if not s.worlds.has(str(id)):
+		return [1, 0., N.new()]
+	var slot = s.worlds[str(id)]
+	var dt = clampf(now - slot.at, 0., slot.limit)
+	var rate = N.unpack(slot.rate).mul(N.new(slot.eff * .01))
+	var earned = N.unpack(slot.earned).add(rate.mul(N.new(dt)))
+	var n = int(slot.data.stage)
+	var start = 0.
+	var end = 1.
+	if id:
+		start = g.Mine.GOALS[n - 2] if n > 1 else 0.
+		end = g.Mine.GOALS[n - 1]
+	elif n < 15:
+		start = g.C.DENOMINATIONS[n - 1][4]
+		end = g.C.DENOMINATIONS[n][4]
+		earned = earned.add(N.unpack(slot.data.evolution_credit))
+	var pct = (
+		1.
+		if not id and n == 15
+		else clampf((g.Mine.scalar(earned) - start) / (end - start), 0., 1.)
+	)
+	return [n, pct, rate if dt < slot.limit else N.new()]
+
+
+static func refresh(u):
+	for id in u.map_fields:
+		var pair = u.map_fields[id]
+		if not is_instance_valid(pair[0]):
+			continue
+		var reading = progress_at(u.game, id, Time.get_unix_time_from_system())
+		u.fit(
+			pair[0],
+			u.tr2("Этап ", "Stage ") + str(reading[0]) + "/15   ·   " + u.stage_percent(reading[1]),
+			39
+		)
+		var units = (
+			u.game.Mine.mass(u.game.Mine.scalar(reading[2]), u.state.en)
+			if id
+			else reading[2].fmt(u.state.en)
+		)
+		u.fit(pair[1], "+" + units + u.tr2("/с", "/s"), 39)
 
 
 static func scroll(u, y, h):
@@ -152,6 +181,7 @@ static func scroll(u, y, h):
 
 
 static func build(u):
+	u.map_fields.clear()
 	var wallet = u.button(u.popup, 54, 187, 842, 130, "ece6ff", u.open.bind(19), 34)
 	u.text_at(wallet, 4, 5, 346, 56, 38, u.tr2("Перерождение", "Rebirth"), "483977")
 	u.text_at(
@@ -176,6 +206,7 @@ static func build(u):
 		u.box(body, 442, 480 + i * 16, 10, 10, "9287da", 5)
 	u.icon(body, 6, 405, 494, 84)
 	card(u, body, 596, true, u.game.Evo.unlocked(u.state, 1))
+	refresh(u)
 
 	if (
 		u.state.cycles.get("1", 0) > 0

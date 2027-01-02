@@ -23,6 +23,18 @@ var tool_qty = 1
 var share
 var cap_label
 var impact_sum = 0.
+var group_left = 0.
+var impact_count = 0
+var critical_count = 0
+var split_sum = 0.
+var split_count = 0
+var split_left = 0.
+var armed_role = []
+var displayed_role = []
+var stock_caption
+var goal_status
+var demo_check = {}
+
 var intro_shown = false
 
 
@@ -107,7 +119,7 @@ func build():
 	portal = button(head, 861, 26, 153, 153, "493778", open.bind(6), 76)
 	icon(portal, 6, 15, 15, 123)
 	balance = label(head, "", 187, 83, 670, 102, 80, GOLD)
-	txt(head, 307, 180, 426, 52, 40, tr2("Запас", "Stock"), LIGHT)
+	stock_caption = txt(head, 307, 180, 426, 52, 40, tr2("Запас", "Stock"), LIGHT)
 	var strip = box(head, 23, 244, 996, 89, "263f5a", 35)
 	emblem(strip, 0, 14, 9, 71)
 	tap = label(strip, "", 82, 0, 412, 89, 44)
@@ -116,7 +128,9 @@ func build():
 	rate = label(strip, "", 582, 0, 412, 89, 44, LIGHT)
 	status_label = label(self, "", 85, 420, 910, 82, 52, WHITE, 14)
 	split_label = label(self, "", 60, 511, 960, 87, 56, "ffdb75", 16)
-	combo = label(self, "", 132, 615, 816, 67, 41, "fff9d9", 11)
+	combo = label(self, "", 70, 615, 940, 70, 43, "fff9d9", 11)
+	for receipt in [combo, status_label, split_label]:
+		receipt.add_theme_stylebox_override("normal", style("14243dbb", 32))
 	footer = place(self, Control.new(), 0, 0, 1080, 524)
 	var base = button(footer, 34, 8, 1012, 135, "172b45f5", open.bind(3), 42)
 	ore_label = label(base, "", 15, 3, 698, 85, 51, WHITE)
@@ -125,7 +139,15 @@ func build():
 	meter = label(base, "", 727, 3, 254, 85, 48, GOLD)
 	box(base, 42, 90, 928, 23, "455b74", 12)
 	bar = clipped_fill(base, 42, 90, 928, 23, "41eab6")
-	quick = button(footer, 36, 164, 1008, 138, MINT, primary, 36)
+	quick = button(footer, 36, 164, 1008, 138, MINT, quick_release, 36)
+	quick.gui_input.connect(
+		func(event):
+			if (
+				(event is InputEventMouseButton and event.button_index == 1 and event.pressed)
+				or (event is InputEventKey and event.is_action_pressed("ui_accept"))
+			):
+				armed_role = displayed_role if quick.get_meta("available", true) else []
+	)
 	upgrade = label(quick, "", 0, 0, 1008, 138, 52)
 	var nav = box(footer, 12, 329, 1056, 172, MobileStyle.PAPER, 44, 0, 10)
 	for i in 5:
@@ -134,7 +156,7 @@ func build():
 		)
 		emblem(btn, i, 57, 1, 89)
 		label(btn, title(i), 0, 93, 203, 49, 31 if i == 0 else 36, WHITE if i == 2 else INK)
-	diagnostics = label(self, "", 20, 0, 1040, 54, 34, WHITE, 9)
+	diagnostics = label(head, "", 101, 193, 840, 47, 32, LIGHT)
 	diagnostics.visible = state.show_fps
 	intro_skip = (
 		action(self, 660, 402, 377, 115, tr2("Пропустить", "Skip"), skip_flight, "344567")
@@ -153,10 +175,14 @@ func skip_flight():
 
 func layout_mine():
 	footer.position.y = size.y - 520
-	diagnostics.position.y = footer.position.y - 58
-	combo.position.y = size.y * .713
-	status_label.position.y = size.y * .315
-	split_label.position.y = status_label.position.y + 79
+	# Reserve a fixed lane. Include outline, shadow and a full CSS gap.
+	var gap = ceilf(8 * pixel_scale) + combo.get_theme_constant("outline_size") + 4
+	var edge = footer.position.y + ore_label.get_parent().position.y
+	var bottom = edge - gap - combo.size.y
+	var compact = bottom < size.y * .724
+	combo.position.y = 394 if compact else bottom
+	status_label.position.y = 494 if compact else clampf(size.y * .286, 404., size.y * .395 - 193)
+	split_label.position.y = status_label.position.y + 110
 	if is_instance_valid(backdrop):
 		backdrop.position = -position
 		backdrop.size = get_viewport_rect().size
@@ -164,19 +190,81 @@ func layout_mine():
 		popup.position.y = (size.y - popup.size.y) * .5
 
 
+func counted(n, ru, en):
+	var form = 2
+	if n % 100 not in [11, 12, 13, 14]:
+		if n % 10 == 1:
+			form = 0
+		elif n % 10 in [2, 3, 4]:
+			form = 1
+	return str(n) + " " + tr2(ru[form], en)
+
+
+func receipt_fit(node, content, pt):
+	if content == node.text:
+		return
+	node.size.x = 980
+	fit(node, content, pt)
+	var width = (
+		node
+		. get_theme_font("font")
+		. get_string_size(content, 0, -1, node.get_theme_font_size("font_size"))
+		. x
+	)
+	node.size.x = minf(980, ceilf(width) + 68)
+	node.position.x = floorf((1080 - node.size.x) * .5)
+
+
+func reset_hits():
+	group_left = 0.
+	split_left = 0.
+	flash_time = 0.
+	split_time = 0.
+	status_label.modulate.a = 0
+	split_label.modulate.a = 0
+	status_label.text = ""
+	split_label.text = ""
+
+
 func hit(value):
 	if not state.fx:
 		return
-	var base = value[0]
-	if flash_time < .29:
+	# Windows start at the first event and never extend on later taps.
+	if group_left <= 0.:
+		group_left = .32
+		impact_count = 0
+		critical_count = 0
 		impact_sum = 0.
-	impact_sum += base
-	flash_time = .46
-	fit(status_label, (tr2("Крит  ", "Crit  ") if game.crit else "") + "+" + mass(impact_sum), 54)
-	status_label.add_theme_color_override("font_color", Color(GOLD if game.crit else WHITE))
+	impact_count += 1
+	critical_count += int(game.crit)
+	impact_sum += value[0]
+	flash_time = .48
+	var prefix = (
+		counted(impact_count, ["удар", "удара", "ударов"], "hits") + "  ·  "
+		if impact_count > 1
+		else ""
+	)
+	var suffix = (
+		tr2("  ·  крит", "  ·  crit") + (" ×" + str(critical_count) if impact_count > 1 else "")
+		if critical_count
+		else ""
+	)
+	receipt_fit(status_label, prefix + "+" + mass(impact_sum) + suffix, 52)
+	status_label.add_theme_color_override("font_color", Color(GOLD if critical_count else WHITE))
 	if value[2]:
-		fit(split_label, tr2("Раскол  +", "Split  +") + mass(value[1]), 55)
-		split_time = .82
+		if split_left <= 0.:
+			split_left = .38
+			split_count = 0
+			split_sum = 0.
+		split_count += value[2]
+		split_sum += value[1]
+		var desc = (
+			tr2("Раскол", "Split")
+			if split_count == 1
+			else counted(split_count, ["раскол", "раскола", "расколов"], "splits")
+		)
+		receipt_fit(split_label, desc + "  ·  +" + mass(split_sum), 50)
+		split_time = .44
 
 
 func animate(dt):
@@ -187,10 +275,12 @@ func animate(dt):
 		notice_time -= dt
 		if notice_time <= 0:
 			clear_feedback()
+	group_left -= dt
+	split_left -= dt
 	flash_time -= dt
 	split_time -= dt
 	status_label.modulate.a = clampf(flash_time * 7, 0., 1.)
-	status_label.position.y = size.y * .315 + maxf(0, flash_time) * 63
+	stock_caption.visible = not state.show_fps
 	split_label.modulate.a = clampf(split_time * 5., 0., 1.)
 	ticker += dt
 	if ticker >= .09:
@@ -209,11 +299,16 @@ func refresh():
 	meter.text = stage_percent(p)
 	badge_level.text = str(state.level)
 	ring.update(.09, 1. if state.level >= 100 else state.xp / float(P.need(state.level)))
-	combo.text = (
-		tr2("Серия  ", "Streak  ") + str(game.streak) + "    ×" + number(M.combo(game))
-		if game.streak >= 10
-		else ""
+	receipt_fit(
+		combo,
+		(
+			tr2("Серия  ", "Streak  ") + str(game.streak) + "    ×" + number(M.combo(game))
+			if game.streak >= 10
+			else ""
+		),
+		43
 	)
+	combo.visible = game.streak >= 10
 	var ready = M.ready(game)
 	if game.final_stage():
 		state.quarry_done = true
@@ -243,6 +338,7 @@ func refresh():
 			),
 			50
 		)
+	displayed_role = role()
 	availability(quick, ready or q.ok or not q.amount, 36)
 	if page == 0:
 		refresh_tools()
@@ -250,6 +346,19 @@ func refresh():
 		refresh_stats()
 	if page == 3:
 		refresh_growth_mine()
+	if page == 6:
+		Atlas51.refresh(self)
+
+
+func role():
+	return [state.stage, M.ready(game), state.mine.tools[0]]
+
+
+func quick_release():
+	var pressed = armed_role
+	armed_role = []
+	if pressed == displayed_role and pressed == role():
+		primary()
 
 
 func primary():
@@ -351,7 +460,16 @@ func open(i, requested_tab = -1):
 				840,
 				75,
 				48,
-				tr2("Уровень ", "Level ") + str(state.level) + "   ·   " + str(state.xp) + " XP"
+				(
+					tr2("Уровень ", "Level ")
+					+ str(state.level)
+					+ "   ·   "
+					+ (
+						tr2("Максимальный уровень", "Max level")
+						if state.level >= 100
+						else str(int(state.xp)) + " / " + str(P.need(state.level)) + " XP"
+					)
+				)
 			)
 			txt(
 				popup,
@@ -428,7 +546,10 @@ func open(i, requested_tab = -1):
 				open.bind(2),
 				MINT
 			)
-			action(popup, 55, 1234, 840, 136, title(6), open.bind(6))
+			if game.demo and demo_check:
+				action(popup, 55, 1234, 840, 136, tr2("Проверить город", "Check town"), verify_town)
+			else:
+				action(popup, 55, 1234, 840, 136, title(6), open.bind(6))
 
 
 func mine_setting(k):
@@ -478,7 +599,8 @@ func tools_panel():
 				pair,
 				buy,
 				label(buy, "", 0, 5, 311, 59, 38),
-				label(buy, "", 0, 61, 311, 67, 43)
+				label(buy, "", 0, 61, 311, 67, 43),
+				label(line, "", 6, 110, 521, 51, 34, "a13832")
 			]
 		)
 	refresh_tools()
@@ -513,10 +635,19 @@ func refresh_tools():
 		fit(row[0], M.TOOLS[i][int(state.en)] + "  ·  %d/%d" % [n, M.TOOLS[i][4]], 46)
 		row[1].display(effect(i, n), effect(i, n + q.amount) if q.amount else "")
 		availability(row[2], q.ok)
+		var missing = q.cost - M.scalar(game.money)
+		var shortfall = q.amount and not q.ok
+		row[0].position.y = -8 if shortfall else 0
+		row[1].position.y = 50 if shortfall else 79
+		fit(
+			row[5],
+			tr2("Не хватает ", "Short by ") + mass(maxf(1e-10, missing)) if shortfall else "",
+			35
+		)
 		fit(
 			row[3],
 			(
-				(tr2("Купить ", "Buy ") if q.ok else tr2("Нужно ", "Need ")) + str(q.amount)
+				(tr2("Купить ×", "Buy ×") if q.ok else tr2("Цена ×", "Cost ×")) + str(q.amount)
 				if q.amount
 				else ""
 			),
@@ -548,39 +679,36 @@ func purchase_commit(cb):
 
 func statistics():
 	detail_rows.clear()
-	for i in 8:
-		var row = box(popup, 47, 190 + 108 * i, 856, 99, "eaf0f6" if i % 2 == 0 else "f6f0e9", 23)
-		txt(
-			row,
-			6,
-			0,
-			441,
-			99,
-			42,
-			tr2(
-				[
-					"Порода",
-					"Прочность",
-					"За раскол",
-					"За удар",
-					"Бур в секунду",
-					"Урон",
-					"Крит",
-					"Множитель"
-				],
-				[
-					"Deposit",
-					"Strength",
-					"Split bonus",
-					"Per hit",
-					"Drill per sec",
-					"Damage",
-					"Crit",
-					"Shared bonus"
-				]
-			)[i]
-		)
-		detail_rows.append(label(row, "", 443, 0, 406, 99, 43, "206176"))
+	var names = tr2(
+		[
+			"Порода",
+			"Прочность",
+			"За раскол",
+			"За удар",
+			"Бур в секунду",
+			"Урон",
+			"Шанс крита",
+			"Сила крита",
+			"Серия",
+			"Общий бонус"
+		],
+		[
+			"Deposit",
+			"Strength",
+			"Split bonus",
+			"Per hit",
+			"Drill per sec",
+			"Damage",
+			"Crit chance",
+			"Critical hit",
+			"Streak",
+			"Shared bonus"
+		]
+	)
+	for i in names.size():
+		var tile = box(popup, 47, 190 + 88 * i, 856, 82, "eaf0f6" if i % 2 == 0 else "f6f0e9", 23)
+		txt(tile, 6, 0, 441, 82, 42, names[i])
+		detail_rows.append(label(tile, "", 443, 0, 406, 82, 43, "206176"))
 	txt(
 		popup,
 		52,
@@ -606,7 +734,11 @@ func statistics():
 		846,
 		70,
 		39,
-		tr2("Вне карьера · 25% за ограниченное время", "Away · 25% up to the offline limit")
+		(
+			tr2("Вне карьера · 25% от бура до ", "Away · 25% of drill yield for up to ")
+			+ number(game.offline_limit() / 3600.)
+			+ tr2(" ч", " h")
+		)
 	)
 	action(popup, 55, 1351, 840, 133, title(0), open.bind(0))
 	refresh_stats()
@@ -621,26 +753,19 @@ func refresh_stats():
 		mass(M.stat(game, 0)),
 		mass(M.stat(game, 1)),
 		number(M.stat(game, 2)),
-		number(M.stat(game, 3) * 100) + "%  ·  ×" + number(M.stat(game, 4)),
+		number(M.stat(game, 3) * 100) + "%",
+		combo_number(M.stat(game, 4)),
+		combo_number(M.combo(game)),
 		combo_number(game.Evo.multiplier(state.rebirths))
 	]
-	for i in 8:
+	for i in vals.size():
 		fit(detail_rows[i], vals[i], 43)
 
 
 func deposit():
-	txt(
-		popup,
-		38,
-		235,
-		874,
-		78,
-		51,
-		tr2("Месторождение ", "Deposit ") + str(state.stage) + " / 15",
-		"52718b"
-	)
+	txt(popup, 38, 235, 874, 78, 51, tr2("Этап ", "Stage ") + str(state.stage) + " / 15", "52718b")
 	txt(popup, 48, 327, 854, 113, 80, ore_name())
-	txt(popup, 47, 524, 856, 73, 43, tr2("Суммарная добыча", "Total mined"))
+	goal_status = txt(popup, 47, 511, 856, 82, 50, "", "087855")
 	growth_label = label(popup, "", 40, 612, 870, 95, 52, "246282")
 	box(popup, 91, 732, 768, 38, "d4dfe8", 19)
 	share = clipped_fill(popup, 91, 732, 768, 38, MINT)
@@ -664,28 +789,85 @@ func deposit():
 
 func refresh_growth_mine():
 	var ready = M.ready(game)
-	fit(growth_label, mass(M.scalar(game.total)) + " / " + mass(M.GOALS[state.stage - 1]), 53)
+	var total = M.scalar(game.total)
+	var goal = M.GOALS[state.stage - 1]
+	var unit = 1000. if goal >= 1000 else 1.
+	var suffix = tr2(" т", " t") if unit > 1 else tr2(" кг", " kg")
+	fit(
+		goal_status,
+		(
+			tr2("Цель достигнута", "Goal reached")
+			if ready
+			else tr2("Цель  ", "Goal  ") + number(goal / unit) + suffix
+		),
+		50
+	)
+	fit(
+		growth_label,
+		(
+			tr2("Добыто  ", "Mined  ")
+			+ (
+				mass(total)
+				if ready
+				else game.N.decimal(total / unit, 5 if unit > 1 else 2, state.en) + suffix
+			)
+		),
+		49
+	)
 	share.size.x = 768 * M.progress(game)
 	availability(growth_button.get_parent(), ready)
 	fit(
 		growth_button,
 		(
-			(tr2("Перейти", "Advance") if state.stage < 15 else title(20))
+			(
+				tr2(
+					(
+						"Перейти к "
+						+ [
+							"углю",
+							"олову",
+							"меди",
+							"железу",
+							"алюминию",
+							"никелю",
+							"цинку",
+							"серебру",
+							"золоту",
+							"титану",
+							"платине",
+							"вольфраму",
+							"иридию",
+							"осмию"
+						][state.stage - 1]
+					),
+					"Advance to " + ore_name(state.stage + 1)
+				)
+				if state.stage < 15
+				else title(20)
+			)
 			if ready
-			else tr2("Осталось  ", "Left  ") + mass(M.GOALS[state.stage - 1] - M.scalar(game.total))
+			else (
+				tr2("Осталось  ", "Left  ")
+				+ (
+					game.N.decimal((goal - total) / unit, 5 if unit > 1 else 2, state.en) + suffix
+					if goal - total >= .005
+					else mass(maxf(1e-10, goal - total))
+				)
+			)
 		),
 		48
 	)
 
 
 func go_next(id):
-	if id != state.stage:
+	if id != state.stage or not M.ready(game):
 		return
 	primary()
 
 
 func advance_ore(id):
 	if M.advance(game, id):
+		reset_hits()
 		world.set_stage(state.stage)
 		audio.play(4, state)
 		open(2)
@@ -747,6 +929,7 @@ func rebirth_pit(token):
 	transact(
 		func():
 			if game.rebirth(token):
+				reset_hits()
 				world.set_stage(1)
 				open(21)
 				audio.play(4, state)
@@ -785,17 +968,62 @@ func demo_pit():
 	action(
 		popup,
 		49,
-		1299,
+		1401,
 		850,
-		132,
+		119,
 		tr2("Вернуться в город", "Return to town"),
 		Atlas51.travel.bind(self, 0)
+	)
+
+	action(
+		popup,
+		49,
+		1260,
+		850,
+		121,
+		tr2("Финиш и проверка города", "Finish and verify town"),
+		demo_finish,
+		MINT
+	)
+
+
+func demo_finish():
+	if not game.demo:
+		return
+	demo_ore(15, 4)
+	demo_check = {
+		"town": state.worlds["0"].duplicate(true),
+		"pets": state.pets.duplicate(),
+		"n": state.rebirths,
+		"energy": state.energy
+	}
+	open(20)
+
+
+func verify_town():
+	if not game.demo or not demo_check:
+		return
+	var ok = (
+		demo_check.town == state.worlds["0"]
+		and state.pets == demo_check.pets
+		and state.rebirths == demo_check.n + 1
+		and state.energy == demo_check.energy + game.Evo.grant(state.rebirths)
+	)
+	controller.portal_to(0)
+	if state.world != 0:
+		return
+	var city = controller.ui
+	city.open(6)
+	city.flash(
+		tr2("Город сохранён", "Town intact") if ok else tr2("Проверьте данные", "Check data"),
+		not ok
 	)
 
 
 func demo_ore(id, scenario = 0):
 	if not game.demo:
 		return
+	demo_check = {}
 	state.stage = id
 	state.mine = M.fresh()
 	state.mine.dusk = scenario if scenario in [2, 3] else 1
@@ -804,6 +1032,7 @@ func demo_ore(id, scenario = 0):
 	game.total = game.N.new(M.GOALS[id - 1] if scenario == 4 else M.GOALS[id - 2] if id > 1 else 0.)
 	game.money = game.total
 	game.streak = 0
+	reset_hits()
 	world.set_stage(id)
 	open(2)
 	refresh()

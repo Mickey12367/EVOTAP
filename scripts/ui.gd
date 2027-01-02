@@ -52,7 +52,7 @@ var shop_body
 var transaction = false
 var transaction_lock
 const Energy = preload("res://scripts/energy_panel.gd")
-var map_title
+var map_fields = {}
 var ring
 var badge_level
 var dot
@@ -637,9 +637,8 @@ func refresh():
 		panel.refresh_wallet()
 	if page == 0:
 		refresh_shop()
-	if page == 6 and is_instance_valid(map_title):
-		map_title.text = world_percent()
-		fit(map_rate, "+" + game.live_passive().fmt(state.en) + tr2("/с", "/s"), 39)
+	if page == 6:
+		Atlas.refresh(self)
 
 
 var meter_goal = 0.
@@ -2335,7 +2334,6 @@ func world_percent():
 
 
 const Atlas = preload("res://scripts/atlas.gd")
-var map_rate
 
 
 func world_map():

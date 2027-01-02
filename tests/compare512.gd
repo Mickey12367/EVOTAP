@@ -46,7 +46,7 @@ func run():
 	await shot("fps", 4)
 	g.money = g.N.new(436.11)
 	g.total = g.N.new(1360.)
-	g.state.mine.tools = [9, 0, 8, 0, 2, 1]
+	g.state.mine.tools = [9, 0, 8, 0, 0, 1]
 	for i in [0, 1, 3, 6, 8, 9]:
 		u.open(i)
 		await shot("ui%d" % i)
