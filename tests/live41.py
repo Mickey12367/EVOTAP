@@ -67,6 +67,7 @@ with sync_playwright() as pw:
         open_gift(p)
         if local:p.screenshot(path="build/pending412.jpg")
         tap(p,300,310)
+        p.wait_for_function("key=>'tap.0' in JSON.parse(localStorage[key].slice(65)).book.taken",arg=key,timeout=15000)
         assert "tap.0" in saved(p)["book"]["taken"],saved(p)["book"]
         p.reload(timeout=120000)
         ready(p)

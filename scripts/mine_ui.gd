@@ -164,6 +164,7 @@ func build():
 	)
 	intro_shown = world.intro > 0
 	intro_skip.visible = intro_shown
+	reset_hits()
 	layout()
 	refresh()
 
@@ -879,15 +880,8 @@ func advance_ore(id):
 func confirm_quarry():
 	var n = state.rebirths
 	txt(popup, 42, 262, 866, 82, 51, tr2("Сбросить только карьер?", "Reset the quarry only?"))
-	txt(
-		popup,
-		45,
-		401,
-		860,
-		90,
-		66,
-		combo_number(game.Evo.multiplier(n)) + "   /   " + combo_number(game.Evo.multiplier(n + 1)),
-		"553ba4"
+	values_line(popup, 45, 401, 860, 90, 66, "553ba4", true).display(
+		combo_number(game.Evo.multiplier(n)), combo_number(game.Evo.multiplier(n + 1))
 	)
 	txt(
 		popup, 45, 510, 860, 78, 48, tr2("Кристаллы  +", "Crystals  +") + str(game.Evo.grant(n + 1))

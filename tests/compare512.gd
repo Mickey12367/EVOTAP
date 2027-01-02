@@ -35,20 +35,32 @@ func run():
 			g.state.mine.time = 3.0
 			await shot("ore%d-%d" % [id, t], 8)
 	u.demo_ore(1)
+	seed(512)
 	for i in 48:
 		m.dig(Vector2(.32, .08))
-		if i % 6 == 5:
-			await process_frame
+		if i < 47:
+			for j in 3:
+				await process_frame
 	u.refresh()
-	await shot("combo", 2)
+	await shot("combo", 1)
 	g.state.show_fps = true
 	u.diagnostics.visible = true
 	await shot("fps", 4)
+	g.state.level = 100
+	g.state.xp = 0
 	g.money = g.N.new(436.11)
 	g.total = g.N.new(1360.)
 	g.state.mine.tools = [9, 0, 8, 0, 0, 1]
 	for i in [0, 1, 3, 6, 8, 9]:
 		u.open(i)
 		await shot("ui%d" % i)
+	u.open(0)
+	u.choose_qty(10)
+	await shot("x10")
+	u.choose_qty(-1)
+	await shot("max")
+	u.demo_ore(2)
+	u.open(3)
+	await shot("target")
 	print("PASS compare ", path)
 	quit()
