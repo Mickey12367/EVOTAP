@@ -4,6 +4,7 @@ var st
 var mat = StandardMaterial3D.new()
 var rng = RandomNumberGenerator.new()
 var actors = []
+var beacons = []
 var bulbs = StandardMaterial3D.new()
 var level
 var lamps = []
@@ -98,7 +99,7 @@ func finish():
 
 func field():
 	# Rock benches with irregular split faces, exposed strata and ledges.
-	box(Vector3(0, -.55, 0), Vector3(70, 1, 65), "af8363")
+	box(Vector3(0, -.55, 0), Vector3(70, 1, 65), "b3a08c")
 	remote = true
 	var strata = ["915e48", "ae7050", "da9766", "b67850", "825142", "dc9e72", "b16a4d", "704439"]
 	for tier in 5:
@@ -123,6 +124,7 @@ func field():
 					var col = Color(strata[[tier % 3, 6, 3 + tier % 2, 5][k]]).darkened(
 						rand(0, .24)
 					)
+					col = col.lerp(Color("8293a1"), .11 + tier * .074)
 					tri(left[k], edge[k], left[k + 1], col)
 					tri(edge[k], edge[k + 1], left[k + 1], col.lightened(.025))
 				quad(
@@ -130,7 +132,7 @@ func field():
 					edge[4],
 					edge[4] - Vector3(0, 0, 6),
 					left[4] - Vector3(0, 0, 6),
-					Color("cc9369")
+					Color("ad947b").lerp(Color("8393a2"), tier * .13)
 				)
 			left = edge
 	for j in 42:
@@ -165,8 +167,8 @@ func field():
 	remote = false
 	# Compacted gravel and a sunken, chipped plinth
 	ring(Vector3(0, -.05, 0), 4.4, .15, "7e5946", 19, .98, Vector3.UP, .035)
-	ring(Vector3(0, .09, 0), 4.07, .13, "ba8c68", 24, .98, Vector3.UP, .03)
-	ring(Vector3(0, .21, 0), 3.12, .025, "936c53", 19, .99, Vector3.UP, .05)
+	ring(Vector3(0, .09, 0), 4.07, .13, "baa080", 24, .98, Vector3.UP, .03)
+	ring(Vector3(0, .21, 0), 3.12, .025, "887462", 19, .99, Vector3.UP, .05)
 	ring(Vector3(0, .23, 0), 2.65, .018, "5f493e", 19, .99)
 	for j in 620:
 		var x = rand(-10, 10)
@@ -192,6 +194,7 @@ func field():
 	for x in [-4.24, 4.24]:
 		for j in 5:
 			box(Vector3(x, .47, j * 1.6 - 1), Vector3(.19, 1.2, .19), "805137")
+			box(Vector3(x, .79, j * 1.6 - 1), Vector3(.20, .10, .20), "f2dba0")
 			box(Vector3(x, 1.04, j * 1.6 - 1), Vector3(.21, .17, .22), "efb13a")
 		for y in [.47, .91]:
 			box(Vector3(x, y, 2.2), Vector3(.12, .12, 6.51), "855138")
@@ -248,6 +251,12 @@ func headframe(x, z, y, h):
 	box(p + Vector3(0, h - .3, 0), Vector3(1.95, .32, 1.65), "ef9c24")
 	for a in range(-3, 4):
 		box(p + Vector3(.275 * a, h - .3, .839), Vector3(.13, .33, .02), "413738", -.31)
+	for sign_x in [-1, 1]:
+		var tip = p + Vector3(.82 * sign_x, h + .12, .78)
+		box(tip, Vector3(.39, .38, .28), "344354")
+		lamps.append(beyond(tip + Vector3(0, 0, .17)))
+	for j in 9:
+		box(p + Vector3(-.84 + j * .047, .32 + j * .429, .599), Vector3(.31, .059, .074), "ffb54c")
 	ring(p + Vector3(0, h + .25, .04), .62, .24, "543e33", 14, 1., Vector3.BACK)
 	ring(p + Vector3(0, h + .25, .29), .43, .04, "eb9236", 14, 1., Vector3.BACK)
 	rod(p + Vector3(.46, h + .63, .2), p + Vector3(2.64, .1, .2), .045, "251f26")
@@ -256,6 +265,8 @@ func headframe(x, z, y, h):
 func factory(x, y, z, w, h, color):
 	var p = Vector3(x, y, z)
 	box(p + Vector3(0, h * .49, 0), Vector3(w, h, 1.8), color)
+	for j in range(1, int(w / .25)):
+		box(p + Vector3(-w * .5 + .25 * j, h * .86, .912), Vector3(.143, .19, .04), "24394c")
 	box(p + Vector3(0, h, 0), Vector3(w + .18, .22, 2.05), "293745")
 	for j in range(1, int(w / .47)):
 		box(p + Vector3(j * .47 - w * .5, h * .67, .91), Vector3(.34, .55, .13), "213447")
@@ -283,8 +294,8 @@ func works():
 			var p = a.lerp(b, j / 8.)
 			rod(Vector3(p.x, 0, p.z), p, .115, "3f3d42")
 	if level >= 8:
-		for j in 11:
-			var p = Vector3(-5.3 + j * 1.01, 2.9, -12.1)
+		for j in range(-10, 11):
+			var p = Vector3(j * 1.01, 2.9, -12.1)
 			box(p + Vector3(0, .22, 0), Vector3(1.1, .35, 1.87), "594f48")
 			box(p + Vector3(0, .71, .83), Vector3(.06, .68, .06), "dc8827")
 			box(p + Vector3(0, 1.04, .83), Vector3(1.08, .06, .06), "eeb243")
@@ -324,13 +335,26 @@ func works():
 			lamps.append(beyond(p + Vector3(0, 5.45, 0)))
 
 
+func running_lights(vehicle, points):
+	begin()
+	for pt in points:
+		box(pt, Vector3(.138, .114, .092), "ffcb76")
+	var beam = finish()
+	beam.reparent(vehicle, false)
+	beam.material_override = bulbs
+	beacons.append(beam)
+
+
 func machines():
 	begin()
 	box(Vector3(0, .35, 0), Vector3(1.76, .18, 1.), "433943")
 	for x in [-.56, .56]:
-		for z in [.27, -.55]:
-			ring(Vector3(x, .22, z), .23, .22, "2c2d34", 11, 1., Vector3.BACK)
-			ring(Vector3(x, .22, z + .225), .105, .02, "938780", 9, 1., Vector3.BACK)
+		for z in [.32, -.54]:
+			ring(Vector3(x, .23, z), .23, .22, "2c2d34", 12, 1., Vector3.BACK)
+			ring(Vector3(x, .23, z + .225), .105, .02, "938780", 9, 1., Vector3.BACK)
+	for x in [-.89, .89]:
+		box(Vector3(x, .41, 0), Vector3(.138, .21, 1.08), "343441")
+		box(Vector3(x, .61, 0), Vector3(.094, .16, .89), "f7a932")
 	for i in 3:
 		box(
 			Vector3(0, .51 + i * .25, 0),
@@ -343,7 +367,13 @@ func machines():
 		ring(
 			Vector3(rand(-.71, .71), 1.11, rand(-.28, .28)), .275, rand(.19, .42), "4d4848", 5, .53
 		)
-	actors.append([finish(), 0, 0])
+	for x in [-.58, .58]:
+		for y in [.56, .78, 1.]:
+			ring(Vector3(x, y, .61), .043, .038, "d3bda5", 6, 1., Vector3.BACK)
+		box(Vector3(x, .46, .56), Vector3(.26, .2, .11), "263442")
+	var cart = finish()
+	actors.append([cart, 0, 0])
+	running_lights(cart, [Vector3(-.58, .46, .645), Vector3(.58, .46, .645)])
 	if level >= 7:
 		for j in 8:
 			begin()
@@ -357,11 +387,20 @@ func machines():
 			box(Vector3(-1.3 + .39 * k, 1., .733), Vector3(.13, .68, .08), "bf711a", -.15)
 		box(Vector3(1, 1.02, 0), Vector3(.82, 1., 1.24), "e38920")
 		box(Vector3(1, 1.35, .05), Vector3(.77, .41, 1.26), "284356")
+		box(Vector3(1.24, 1.75, 0), Vector3(.18, .09, .18), "433937")
 		box(Vector3(1, 1.66, 0), Vector3(1., .13, 1.42), "ffe062")
 		for x in [-1, -.28, 1.02]:
-			ring(Vector3(x, .31, -.77), .35, 1.55, "292d37", 12, 1., Vector3.BACK)
-			ring(Vector3(x, .31, .8), .19, .06, "e9a323", 10, 1., Vector3.BACK)
-		actors.append([finish(), 2, 0])
+			ring(Vector3(x, .35, -.77), .35, 1.55, "292d37", 12, 1., Vector3.BACK)
+			ring(Vector3(x, .35, .8), .19, .06, "e9a323", 10, 1., Vector3.BACK)
+		for z in [-.65, .65]:
+			box(Vector3(.97, .83, z), Vector3(.71, .061, .035), "ffe8a6")
+			box(Vector3(.76, 1.36, z), Vector3(.043, .44, .055), "523e36")
+			box(Vector3(1.33, .68, z), Vector3(.19, .21, .08), "423d35")
+		var truck = finish()
+		actors.append([truck, 2, 0])
+		running_lights(
+			truck, [Vector3(1.36, .68, .71), Vector3(1.36, .68, -.71), Vector3(1.24, 1.8, 0)]
+		)
 	if level >= 12:
 		begin()
 		ring(Vector3.ZERO, .27, .68, "413b3c", 9, 1.63)
@@ -390,7 +429,9 @@ func ring_receiver():
 
 
 func animate(t, night):
-	bulbs.emission_energy_multiplier = .18 + night * 2.8
+	bulbs.emission_energy_multiplier = .025 + night * .89
+	for beam in beacons:
+		beam.visible = night > .12
 	for node in lamps:
 		node.visible = night > .16
 	for entry in actors:
@@ -398,13 +439,13 @@ func animate(t, night):
 		var j = entry[2]
 		match entry[1]:
 			0:
-				a.position = Vector3(2.54 if level < 4 else 6.1 * sin(t * .4), .23, -5.04)
+				a.position = Vector3(3.19 if level < 4 else 6.1 * sin(t * .4), .2435, -5.04)
 			1:
 				a.position = Vector3(-4, 4., -7.42).lerp(
 					Vector3(2.8, 2.16, -7.42), fmod(t * .17 + j * .125, 1.)
 				)
 			2:
-				a.position = Vector3(10 * sin(.28 * t), 3.3, -12.23)
+				a.position = Vector3(8.6 * sin(.28 * t), 3.295, -12.19)
 				a.rotation.y = 0. if cos(t * .28) > 0 else PI
 			3:
 				var k = (1 - cos(t * 1.12)) * .5
@@ -436,8 +477,8 @@ func build(stage):
 	remote = false
 	finish()
 	bulbs.emission_enabled = true
-	bulbs.emission = Color("ffbf64")
-	bulbs.albedo_color = Color("ffe2a1")
+	bulbs.emission = Color("ed8a38")
+	bulbs.albedo_color = Color("db9e4e")
 	begin()
 	for point in lamps:
 		box(point, Vector3(.29, .18, .06), "ffe2a1")
@@ -452,6 +493,6 @@ func build(stage):
 		spot.light_color = Color("ffda9a")
 		spot.spot_angle = 28.
 		spot.spot_range = 10
-		spot.light_energy = 8.
+		spot.light_energy = 5.5
 		lamps.append(spot)
 	machines()

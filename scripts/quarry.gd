@@ -21,6 +21,7 @@ const WIDTH = [
 	.014, 0., .019, .098, .044, .036, .034, .014, .057, .091, .012, .014, .026, .032, .016
 ]
 var cam
+var task_light
 var pit
 var env
 var sun
@@ -59,7 +60,10 @@ func setup(state, first = false):
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.fog_enabled = true
-	env.fog_density = .002
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 26.
+	env.fog_depth_end = 56.
+	env.fog_density = .38
 	env.fog_sky_affect = .1
 	cam.environment = env
 	sun = DirectionalLight3D.new()
@@ -69,6 +73,13 @@ func setup(state, first = false):
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_opacity = .63
 	sun.shadow_bias = .1
+	task_light = OmniLight3D.new()
+	add_child(task_light)
+	task_light.position = Vector3(-2.2, 5.6, 3.8)
+	task_light.omni_range = 10.
+	task_light.omni_attenuation = 1.28
+	task_light.light_color = Color("e0edff")
+	task_light.light_specular = .44
 	if not grain:
 		var noise = FastNoiseLite.new()
 		noise.frequency = .034
@@ -107,6 +118,8 @@ func set_stage(id):
 	mat.set_shader_parameter("fissures", preload("res://assets/quarry/crack.svg"))
 	mat.set_shader_parameter("metal", Color(VEIN[id - 1]))
 	mat.set_shader_parameter("seam", WIDTH[id - 1])
+	mat.set_shader_parameter("carbon", float(stage == 2))
+	mat.set_shader_parameter("gold", float(stage == 10))
 	ore.material_override = mat
 	shatter_mat = mat.duplicate()
 	shards.material_override = shatter_mat
@@ -120,7 +133,7 @@ func set_stage(id):
 
 func scars():
 	var d = s.mine.damage / Mine.cap(stage)
-	mat.set_shader_parameter("level", .0 if d <= 0 else .19 + .81 * d)
+	mat.set_shader_parameter("level", .0 if d <= 0 or s.mine.get("clean", false) else .19 + .81 * d)
 	var first = s.mine.get("origin", [0., 0.])
 	mat.set_shader_parameter("origin", Vector2(first[0], first[1]))
 	var last = s.mine.get("dent", [0., 0.])
@@ -175,9 +188,15 @@ func strike(p, broken):
 		intro = 0.
 	kick = 1.
 	var uv = p.limit_length(2.27)
-	if not s.mine.has("origin") or broken:
+	if broken:
+		s.mine.erase("origin")
+		s.mine.erase("dent")
+		s.mine.clean = true
+	else:
+		s.mine.erase("clean")
+		s.mine.dent = [uv.x, uv.y]
+	if not broken and not s.mine.has("origin"):
 		s.mine.origin = [uv.x * .52, uv.y * .52]
-	s.mine.dent = [uv.x, uv.y]
 	scars()
 	if broken:
 		if not reduced:
@@ -186,7 +205,14 @@ func strike(p, broken):
 			shatter_mat.set_shader_parameter("night", phase)
 			shards.show()
 		split = 1.
+		var old = rock.rotation.y
 		rock.rotation.y = .18 * sin(s.mine.breaks * 2.7)
+		shards.rotation.y = old - rock.rotation.y
+	elif split > 0:
+		# Give the next strike a full target immediately.
+		split = 0.
+		if flight >= 0:
+			flight = maxf(flight, .145)
 	if reduced:
 		return
 	chips[0].node.material_override.albedo_color = light_color.darkened(.49)
@@ -224,12 +250,13 @@ func update(dt):
 	phase = night
 	var sky = Color("8bcced").lerp(Color("fda36b"), dusk * dusk).lerp(Color("162544"), night)
 	env.background_color = sky
-	env.fog_light_color = sky
+	env.fog_light_color = Color("bcd6e1").lerp(Color("ddafa0"), dusk).lerp(Color("5576aa"), night)
+	task_light.light_energy = .94 + 1.6 * night + .5 * dusk
 	env.fog_light_energy = .94
 	env.ambient_light_color = Color("dbdeff").lerp(Color("acc9ff"), night)
-	env.ambient_light_energy = .43 - night * .06
-	sun.light_color = Color("fff2d6").lerp(Color("ffa372"), dusk).lerp(Color("8badff"), night)
-	sun.light_energy = .79 - night * .45
+	env.ambient_light_energy = .46 + .036 * night
+	sun.light_color = Color("fff2d6").lerp(Color("ffc99e"), dusk).lerp(Color("8badff"), night)
+	sun.light_energy = .79 - night * .31
 	mat.set_shader_parameter("night", night)
 	pit.animate(clock.time, night)
 	intro = maxf(0., intro - dt)
@@ -240,19 +267,19 @@ func update(dt):
 	cam.position = focus + Vector3(8 * w, 8.5 + 6 * w, 22.)
 	cam.look_at(focus)
 	kick = maxf(0., kick - dt * 7.)
-	split = maxf(0., split - dt * 3.)
-	ore.scale = (
-		Vector3.ONE
-		* (1. - (.012 if reduced else .045) * kick - (.07 if reduced else .77) * split * split)
-	)
+	split = maxf(0., split - dt * 4.7)
+	var emerge = smoothstep(.22, 1., 1. - split) if not reduced else 1. - .045 * split
+	ore.scale = Vector3.ONE * maxf(.001, emerge) * (1. - (.012 if reduced else .045) * kick)
 	if flight >= 0.:
 		flight += dt
-		if flight >= .59:
+		if flight >= .34 or reduced:
 			flight = -1.
 			shards.hide()
 		else:
 			shatter_mat.set_shader_parameter("flight", flight)
-	mat.set_shader_parameter("pulse", kick * (.24 if reduced else 1.))
+	mat.set_shader_parameter(
+		"pulse", 0. if s.mine.get("clean", false) else kick * (.24 if reduced else 1.)
+	)
 	for c in chips:
 		if c.ttl <= 0:
 			continue

@@ -130,7 +130,7 @@ func build():
 	split_label = label(self, "", 60, 511, 960, 87, 56, "ffdb75", 16)
 	combo = label(self, "", 70, 615, 940, 70, 43, "fff9d9", 11)
 	for receipt in [combo, status_label, split_label]:
-		receipt.add_theme_stylebox_override("normal", style("14243dbb", 32))
+		receipt.add_theme_stylebox_override("normal", style("14243ddd", 32))
 	footer = place(self, Control.new(), 0, 0, 1080, 524)
 	var base = button(footer, 34, 8, 1012, 135, "172b45f5", open.bind(3), 42)
 	ore_label = label(base, "", 15, 3, 698, 85, 51, WHITE)
