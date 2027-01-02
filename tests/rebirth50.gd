@@ -40,6 +40,8 @@ func _initialize():
 	assert(
 		s.pets.size() == 31 and s.directors.coffee == 2 and s.stars[2] == 4 and s.book.visits == 12
 	)
+	# The archived UTC day may be in the past. Exercise repeat protection today.
+	s.gift = s.book.day
 	var total = g.total.pack()
 	var snap = g.Store.pack(s)
 	g.PATH = "user://missing-dir/blocked"

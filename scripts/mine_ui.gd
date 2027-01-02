@@ -318,7 +318,7 @@ func open(i, requested_tab = -1):
 				38,
 				tr2("Рублёвые награды ждут в городе", "Claim rouble rewards in town")
 			)
-			txt(popup, 40, 1396, 870, 66, 42, "EVOTAP  0.5.1 RC1", "657894")
+			txt(popup, 40, 1396, 870, 66, 42, "EVOTAP  0.5.1 RC2", "657894")
 		6:
 			Atlas51.build(self)
 		7:

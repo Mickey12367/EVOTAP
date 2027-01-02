@@ -977,7 +977,7 @@ func open(i, requested_tab = -1):
 			suite_panel()
 		4:
 			face(popup, 387, 181, 176)
-			label(popup, "EVOTAP  v0.5.1 RC1", 55, 350, 840, 85, 56, INK)
+			label(popup, "EVOTAP  v0.5.1 RC2", 55, 350, 840, 85, 56, INK)
 			label(
 				popup,
 				(
@@ -1017,9 +1017,14 @@ func open(i, requested_tab = -1):
 				and not game.total.m
 				and not state.pets
 				and not state.get("imported", false)
-				and game.Store.legacy()
 			):
-				row(tr2("Импорт копии 0.5.0 RC2", "Import a 0.5.0 RC2 copy"), ask_copy, "7352be")
+				for entry in [["preview50rc2", "0.5.0 RC2"], ["preview51rc1", "0.5.1 RC1"]]:
+					if game.Store.legacy(entry[0]):
+						row(
+							tr2("Импорт копии ", "Import copy ") + entry[1],
+							ask_copy.bind(entry[0], entry[1]),
+							"7352be"
+						)
 		5:
 			game.rewards.ensure()
 			if requested_tab < 0:
@@ -2464,7 +2469,7 @@ func settings():
 		cycle_scale
 	)
 	action(popup, 559, 1550, 337, 102, tr2("Ещё", "More"), set_tab.bind(1), BLUE)
-	label(popup, "EVOTAP  0.5.1 RC1", 55, 1665, 840, 45, 28, "6182a4")
+	label(popup, "EVOTAP  0.5.1 RC2", 55, 1665, 840, 45, 28, "6182a4")
 
 
 func cycle_scale():
@@ -2756,7 +2761,7 @@ func transact(commit):
 				commit.call()
 	)
 	JavaScriptBridge.get_interface("navigator").locks.request(
-		"preview51rc1.reward", transaction_lock
+		"preview51rc2.reward", transaction_lock
 	)
 
 
@@ -2774,11 +2779,11 @@ func confirm_birth(token):
 	)
 
 
-func ask_copy():
+func ask_copy(source, version):
 	var shade = box(popup, 0, 0, 950, 1305, "19264cbb", 53)
 	shade.mouse_filter = MOUSE_FILTER_STOP
 	var card = box(shade, 57, 290, 836, 733, "fffaf3", 43)
-	text_at(card, 15, 51, 806, 79, 53, tr2("Скопировать профиль RC2?", "Copy your RC2 profile?"))
+	text_at(card, 15, 51, 806, 79, 53, tr2("Копия профиля ", "Copy profile ") + version + "?")
 	text_at(
 		card,
 		15,
@@ -2795,16 +2800,16 @@ func ask_copy():
 		806,
 		73,
 		43,
-		tr2("Исходный прогресс останется в RC2.", "The original stays in RC2.")
+		tr2("Исходный прогресс сохранится.", "The original stays intact.")
 	)
-	action(card, 58, 357, 720, 131, tr2("Импортировать", "Import"), do_copy, MINT)
+	action(card, 58, 357, 720, 131, tr2("Импортировать", "Import"), do_copy.bind(source), MINT)
 	action(card, 58, 524, 720, 131, tr2("Отмена", "Cancel"), shade.queue_free, "526588")
 
 
-func do_copy():
+func do_copy(source):
 	transact(
 		func():
-			if game.Store.import_copy(game):
+			if game.Store.import_copy(game, source):
 				game.restore()
 				controller.mount()
 			else:

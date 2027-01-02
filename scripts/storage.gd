@@ -7,7 +7,7 @@ const KEY = "EVOTAP.save.v11"
 static func web(key, payload = null):
 	if not OS.has_feature("web"):
 		return null
-	key = "preview51rc1." + key
+	key = "preview51rc2." + key
 	var action = (
 		"return localStorage.getItem('%s')" % key
 		if payload == null
@@ -64,7 +64,7 @@ static func journal(g):
 		g.demo
 		or g.read_only
 		or not OS.has_feature("web")
-		or g.PATH not in ["user://evotap", "user://preview51rc1"]
+		or g.PATH not in ["user://evotap", "user://preview51rc2"]
 	):
 		return
 	var delta = {"base": g.state.get("last", 0.), "money": g.money.pack(), "total": g.total.pack()}
@@ -143,10 +143,10 @@ static func save(g):
 	g.state.total = g.total.pack()
 	var payload = pack(g.state)
 	var ok = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc2"]:
 		var js = (
 			"""(function(){try{
-			const k='preview51rc1.EVOTAP.save.v11';
+			const k='preview51rc2.EVOTAP.save.v11';
 			if ((localStorage.getItem(k)||'').slice(0,64)!==%s)return -1;
 			localStorage.setItem(k,%s);
 			return 1;
@@ -183,7 +183,7 @@ static func restore(g):
 	for suffix in ["", ".bak"]:
 		if FileAccess.file_exists(g.PATH + suffix):
 			candidates.append(FileAccess.get_file_as_string(g.PATH + suffix))
-	if g.PATH in ["user://evotap", "user://preview51rc1"]:
+	if g.PATH in ["user://evotap", "user://preview51rc2"]:
 		var current = web(KEY)
 		if current:
 			g.stamp = current.left(64)
@@ -209,11 +209,11 @@ static func restore(g):
 			d = item
 			original = raw
 	if d == null:
-		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
+		if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc2"]:
 			g.save()
 		return
 	var recovered = false
-	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc1"]:
+	if OS.has_feature("web") and g.PATH in ["user://evotap", "user://preview51rc2"]:
 		recovered = recover(d, web("EVOTAP.save.v%d.delta" % int(d.version)))
 	var migrating = d.version < V
 	if migrating:
@@ -223,7 +223,7 @@ static func restore(g):
 		)
 		if not ok:
 			ok = write(backup, original.strip_edges())
-		if g.PATH in ["user://evotap", "user://preview51rc1"] and OS.has_feature("web"):
+		if g.PATH in ["user://evotap", "user://preview51rc2"] and OS.has_feature("web"):
 			if not web("EVOTAP.pre-v11"):
 				web("EVOTAP.pre-v11", original)
 			ok = decode(web("EVOTAP.pre-v11")) != null
@@ -306,23 +306,36 @@ static func restore(g):
 		g.save()
 
 
-static func legacy():
+static func legacy(source = "preview50rc2"):
+	if source not in ["preview50rc2", "preview51rc1"]:
+		return null
 	if not OS.has_feature("web"):
 		return null
-	var raw = (
-		JavaScriptBridge
-		. eval(
-			"(()=>{try{return localStorage.getItem('preview50rc2.EVOTAP.save.v11')}catch(e){return null}})()"
+	var raw = JavaScriptBridge.eval(
+		(
+			"(()=>{try{return localStorage.getItem('%s.EVOTAP.save.v11')}catch(e){return null}})()"
+			% source
 		)
 	)
 	var s = decode(raw)
-	if not s or s.version != 11 or s.world != 0:
+	if not s or s.version != 11 or (source == "preview50rc2" and s.world != 0):
 		return null
-	recover(s, JavaScriptBridge.eval("localStorage.getItem('preview50rc2.EVOTAP.save.v11.delta')"))
+	recover(
+		s,
+		(
+			JavaScriptBridge
+			. eval(
+				(
+					"(()=>{try{return localStorage.getItem('%s.EVOTAP.save.v11.delta')}catch(e){return null}})()"
+					% source
+				)
+			)
+		)
+	)
 	return s
 
 
-static func import_copy(g):
+static func import_copy(g, source = "preview50rc2"):
 	if (
 		g.demo
 		or g.read_only
@@ -333,7 +346,7 @@ static func import_copy(g):
 		or g.state.get("imported", false)
 	):
 		return false
-	var data = legacy()
+	var data = legacy(source)
 	if not data:
 		return false
 	data.imported = true
@@ -345,6 +358,11 @@ static func import_copy(g):
 	# Reproduce pending city income from the source timestamp exactly once.
 	var now = Time.get_unix_time_from_system()
 	var s = copy.state
+	if s.world == 1:
+		var elapsed = clampf(now - maxf(s.last, s.away_until), 0, s.last_limit)
+		var mined = copy.N.unpack(s.last_income).mul(copy.N.new(elapsed * s.last_eff * .01))
+		s.away_until = maxf(now, s.away_until)
+		return g.Evo.publish(g, s, copy.money.add(mined), copy.total.add(mined), true)
 	var duration = clampi(
 		floori(now - maxf(s.last, s.away_until)), 0, maxi(0, s.last_limit - s.away_secs)
 	)

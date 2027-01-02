@@ -1,10 +1,10 @@
-"""Generate an RC2 profile in a disposable context. Then use only RC1's UI to import it."""
+"""Generate an RC2 profile in a disposable context. Then use only 0.5.1 RC2 UI to import it."""
 import os, json, hashlib, shutil
 from pathlib import Path
 import web30 as w
 
-key = "preview51rc1.EVOTAP.save.v11"
-old = key.replace("51rc1","50rc2")
+key = "preview51rc2.EVOTAP.save.v11"
+old = key.replace("51rc2","50rc2")
 seed = Path("build/rc2-fixture.save")
 def press(p, name, x,y, wait=1250):
     p.touchscreen.tap(x,y)

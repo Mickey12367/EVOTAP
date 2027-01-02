@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-url = "https://mickey12367.github.io/EVOTAP/test-0.5.1-rc1/"
+url = "https://mickey12367.github.io/EVOTAP/test-0.5.1-rc2/"
 if "--local" in sys.argv:
     import web30
     url = web30.url
@@ -26,7 +26,7 @@ def tap(x,y,wait=1250):
     page.wait_for_timeout(wait)
 
 def stock():
-    return page.evaluate("JSON.parse(localStorage['preview51rc1.EVOTAP.save.v11'].slice(65))")
+    return page.evaluate("JSON.parse(localStorage['preview51rc2.EVOTAP.save.v11'].slice(65))")
 
 def green(im):
     r,g,b=im.getpixel((40,716))
