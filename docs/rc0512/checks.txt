@@ -1,0 +1,125 @@
+Godot 4.7.2, 057a0c4. Linux Mesa llvmpipe. Run separately unless specified.
+
+41-rebirth50
+
+41-ledger51
+
+41-offline51
+
+lastHits512
+PASS rect 160 min gap CSS 9.02777777777778
+1 @5 net 1104.939 groups 50 breaks 28
+1 @12 net 1196.9892 groups 25 breaks 30
+2 @5 net 1705.727232 groups 50 breaks 26
+2 @12 net 1517.99604000001 groups 25 breaks 23
+4 @5 net 3011.03476185585 groups 50 breaks 18
+4 @12 net 3414.70983363821 groups 25 breaks 20
+10 @5 net 30993.5617503385 groups 50 breaks 12
+10 @12 net 31122.6275767059 groups 25 breaks 12
+15 @5 net 212371.145535074 groups 50 breaks 9
+15 @12 net 219048.308556357 groups 25 breaks 9
+PASS inputs 1000 ordinary 740 critical 260 splits 187
+PASS press guard, shortfall, demo finish and town
+
+r512
+PASS 6 hits / 19.2, crit group, 8 splits / 64, fresh ore, reduced FX, tiny deficit, max, extended cap, read-only map
+
+jfinal512
+PASS t=1798903510 town +60s 2364.48 x25.0% 231 -> 35698.2 -> 35697.965 drill +150s 41.3 + 0.96 x25% -> 77.3 damage 7.65
+reached 2 at 19s
+reached 3 at 89s
+reached 4 at 225s
+reached 5 at 450s
+reached 6 at 745s
+reached 7 at 1107s
+reached 8 at 1526s
+reached 9 at 2001s
+reached 10 at 2516s
+reached 11 at 3072s
+reached 12 at 3698s
+reached 13 at 4356s
+reached 14 at 5031s
+reached 15 at 5754s
+PASS single profile 6484s 300 frames, cancel, confirm, double press, x3.5, 11 crystals, restarted
+
+switchfinal512
+HITS 1000 SPLITS 144
+before {"cam":1,"mean":33.7058166666667,"nodes":140,"objects":2045.0,"p95":45.322,"static":92592518.0,"vp":1,"worst":121.303}
+round 20 nodes 141 bytes 95165030.0
+round 40 nodes 141 bytes 95165802.0
+round 60 nodes 141 bytes 95166770.0
+round 80 nodes 141 bytes 95167514.0
+round 100 nodes 141 bytes 95168642.0
+Switch ms (two frames) median/p95/max [173.62, 247.768, 800.326]
+after {"cam":1,"mean":33.5454166666667,"nodes":140,"objects":1985.0,"p95":47.148,"static":95167830.0,"vp":1,"worst":50.385}
+PASS input and 100 mounts
+
+arrival512
+PASS first cinematic skip and entry, 15 fracture meshes under load, immediate hit, 14 HUD transitions, rebirth and no repeat intro
+
+finalGallery512
+PASS views 1042RU
+PASS views 1042EN
+PASS views 1234RU
+PASS views 1234EN
+PASS views 1157RU
+PASS views 1157EN
+PASS views 1362RU
+PASS views 1362EN
+PASS views 3000RU
+PASS views 3000EN
+PASS gallery
+
+film512
+PASS fast film 576
+PASS v10 migration and backup, write failure, receipts, pending offline, archives, manager, milestones and restart
+PASS 10 paths to max, storage, XP fractions, caps, cash, combo, crit, event and global sum
+PASS independent balances, clock rollback, elapsed cap and single credit
+PASS 100 switches, 1000 hits, last hit reload, inactive income, failed save, 14 deposits, two-way reset
+PASS 6 quotes x10, MAX, stale button, no ore before visit, active and inactive offline cap, rollback, reload, no extra damage
+
+Economy comparison against RC1
+CITY_MATCH
+MINE_MATCH
+0aabfa19754e740d403f5501d13f348c05912afaa042dec45fc6a63b685440db  docs/rc0422/runs.jsonl
+67b7b9068457533535dbd78499d36eaaadbdd47833708f6c6c8ef2f2dbd01916  docs/rc051/pace.jsonl
+0aabfa19754e740d403f5501d13f348c05912afaa042dec45fc6a63b685440db  -
+67b7b9068457533535dbd78499d36eaaadbdd47833708f6c6c8ef2f2dbd01916  -
+
+isofinal512
+WebGL {'506x1097': 4, '780x1688': 16}
+ISOLATION PASS
+
+webfinal512
+Write failure rejected
+Badge tap.0 persisted
+PASS local/ calendar, duplicate and reload
+
+smokefinal512
+::notice::PASS local/ demo, quarry touch, first split, pickaxe price threshold, night factory, isolated reload
+
+burst512
+PASS import RC2 and preserve original
+mining {'breaks': 3, 'damage': 6.200000000000004, 'dent': [-0.17607662081718445, 0.09513550251722336], 'dusk': 0, 'finished': False, 'hits': 35, 'origin': [-0.09155984282493591, 0.049470461308956146], 'time': 12.74936666666667, 'tools': [0, 0, 0, 0, 0, 0]}
+PASS hit during split, upgrade, reload
+PASS round trip
+PASS failure, double tap, two tabs, reload, energy once
+
+recheckb512
+RC1 {'breaks': 3, 'damage': 6.200000000000004, 'dent': [-0.17607662081718445, 0.12028653174638748], 'dusk': 0, 'finished': False, 'hits': 35, 'origin': [-0.09155984282493591, 0.0625489965081215], 'time': 19.9107, 'tools': [0, 1, 0, 0, 0, 0]}
+PASS RC1 shaft, inactive city, 31 pets, drill and damage, old slots intact across reload
+PASS reload on portal commit
+DPR3 375 667 [1125, 2001]
+DPR3 390 844 [1170, 2532]
+DPR3 430 932 [1290, 2796]
+DPR3 430 727 [1290, 2181]
+PASS DPR3 resize, RU to EN, shop
+
+Actions 53318148292, Chrome
+PASS https://mickey12367.github.io/EVOTAP/test-0.5.1-rc2/ demo, quarry touch, first split, pickaxe price threshold, night factory, isolated reload
+Godot loader finished, active canvas: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', 'WebGL 2.0 (OpenGL ES 3.0 Chromium)', False]
+User agent, WebGL 2 and WASM: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36', True, True]
+Matched release index.pck 200 application/octet-stream 50292280 62cf45424faf15fc6aaaf856aaa6f7f2bbc00de856eef632355a0bb672686221
+Matched release index.wasm 200 application/wasm 39514754 fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0
+Matched release index.js 200 application/javascript 279815 33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba
+Matched release index.html 200 text/html 5438 8acc7f7d7b0473b74fb6fadd7ef15e6e9d15e534eaecc190fff56b837e23ab83
